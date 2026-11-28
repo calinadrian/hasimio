@@ -62,3 +62,10 @@
 .poster-fallback-title{position:relative;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;font:800 clamp(17px,14cqw,34px)/1.04 'Manrope Variable',Manrope,sans-serif;letter-spacing:-.025em;color:#f2f2f2;text-shadow:0 2px 18px #0006}
 .wide-card .poster-fallback{padding:7cqw 6cqw}
 .wide-card .poster-fallback-title{font-size:clamp(18px,8cqw,34px);-webkit-line-clamp:2}
+/* Continue watching: a remove button sits over the card's top-left corner. */
+.poster-slot{position:relative;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column}
+.poster-slot>.poster-card{flex:1}
+.poster-remove{position:absolute;top:8px;left:8px;z-index:2;width:30px;height:30px;display:grid;place-items:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s}
+.poster-slot:hover .poster-remove,.poster-slot:focus-within .poster-remove{opacity:1}
+.poster-remove:hover{background:#e0e0e0;color:#141414}
+@media(hover:none){.poster-remove{opacity:1}}

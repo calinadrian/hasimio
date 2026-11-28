@@ -223,7 +223,29 @@ export function titleProgress(meta:Meta,history:ProgressMap):CardProgress|undefi
   return {...latest,episode,status,percent:latest.completed?100:Math.min(100,Math.max(0,Math.floor(latest.position/latest.duration*100)))};
 }
 // Titles with unfinished playback, newest first. Only titles the app already knows can be shown.
-export function continueWatching(history:ProgressMap,metas:Meta[],limit=20):Meta[] {
+// Titles removed from Continue watching, with the newest playback time they had when removed.
+// Playing the title again after that brings it back.
+export const hiddenKey='hasimio:continue-hidden:v1';
+export type HiddenContinue=Record<string,number>;
+export function continueHidden():HiddenContinue{
+  try{
+    const value=JSON.parse(profileStorage.getItem(hiddenKey)??'{}');
+    if(!value||typeof value!=='object'||Array.isArray(value))return {};
+    return Object.fromEntries(Object.entries(value).filter(([,time])=>Number.isFinite(time))) as HiddenContinue;
+  }catch{return {};}
+}
+export function hideFromContinue(history:ProgressMap,titleKey:string):HiddenContinue{
+  const latest=Math.max(0,...Object.entries(history).filter(([key,p])=>(p.titleKey??key)===titleKey).map(([,p])=>p.updatedAt));
+  return saveContinueHidden({...continueHidden(),[titleKey]:latest});
+}
+export function saveContinueHidden(value:HiddenContinue):HiddenContinue{
+  const next=Object.fromEntries(Object.entries(value).sort((a,b)=>b[1]-a[1]).slice(0,progressLimit));
+  try{profileStorage.setItem(hiddenKey,JSON.stringify(next));}catch{/* Storage full: the row still updates for this visit. */}
+  // Device sync picks up the change.
+  if(typeof window!=='undefined')window.dispatchEvent(new Event('hasimio:local-data'));
+  return next;
+}
+export function continueWatching(history:ProgressMap,metas:Meta[],limit=20,hidden:HiddenContinue={}):Meta[] {
   const known=new Map<string,Meta>();
   for(const meta of metas){
     const key=progressKey(meta.type,meta.id),existing=known.get(key);
@@ -237,6 +259,7 @@ export function continueWatching(history:ProgressMap,metas:Meta[],limit=20):Meta
   const seen=new Set<string>(),result:Meta[]=[];
   for(const [key,p] of Object.entries(history).sort(newestFirst)){
     const titleKey=p.titleKey??key;if(seen.has(titleKey))continue;seen.add(titleKey);
+    if((hidden[titleKey]??-1)>=p.updatedAt)continue;
     const meta=known.get(titleKey);if(!meta)continue;
     if(meta.type==='movie'){
       if(p.completed||p.position===0)continue;

@@ -26,6 +26,7 @@ const NEW_SERIES_VOTES=100;
 // Raise when the build changes what an index contains, so existing installations rebuild.
 const INDEX_VERSION='3';
 const PAGE=50;
+const SIMILAR_VOTES=1000;
 const DAY_MS=24*60*60*1000;
 const REFRESH_MS=7*DAY_MS;
 // Popular compares vote counts with an index at least this old (see previousVotes).
@@ -34,11 +35,13 @@ const TREND_MIN_MS=3*DAY_MS;
 // campaign, say), so they follow the titles that have them.
 const TREND_VOTES=10000;
 const searchAndSkip=[{name:'search'},{name:'skip'}];
+// Titles that share genres with the one named in the required `similar` extra, so Discover never lists them as rows.
+export const similarCatalogs=['movie','series'].map(type=>({id:'similar',type,name:'More like this',extra:[{name:'similar',isRequired:true},{name:'skip'}]}));
 export const titleIndexManifest={
-  id:'org.hasimio.titles',name:'Hasimio Titles',version:'1.1.0',
+  id:'org.hasimio.titles',name:'Hasimio Titles',version:'1.2.0',
   description:'Hasimio’s own movie and series index, built locally from IMDb’s public datasets. Wikipedia adds movie posters; TVmaze adds series artwork and episode air dates.',
   types:['movie','series'],idPrefixes:['tt'],resources:['catalog','meta'],
-  catalogs:[{id:'popular',type:'movie',name:'Popular movies',extra:searchAndSkip},{id:'popular',type:'series',name:'Popular series',extra:searchAndSkip},{id:'new',type:'series',name:'New series',extra:[{name:'skip'}]},{id:'romanian',type:'series',name:'Romanian series',extra:[{name:'skip'}]},{id:'top-rated',type:'movie',name:'Top-rated movies',extra:[{name:'skip'}]},{id:'top-rated',type:'series',name:'Top-rated series',extra:[{name:'skip'}]}],
+  catalogs:[{id:'popular',type:'movie',name:'Popular movies',extra:searchAndSkip},{id:'popular',type:'series',name:'Popular series',extra:searchAndSkip},{id:'new',type:'series',name:'New series',extra:[{name:'skip'}]},{id:'romanian',type:'series',name:'Romanian series',extra:[{name:'skip'}]},{id:'top-rated',type:'movie',name:'Top-rated movies',extra:[{name:'skip'}]},{id:'top-rated',type:'series',name:'Top-rated series',extra:[{name:'skip'}]},...similarCatalogs],
 };
 
 export function normalize(value) { return String(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim(); }
@@ -340,6 +343,17 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     await Promise.race([Promise.all(lookups),new Promise(resolve=>setTimeout(resolve,budgetMs).unref?.())]);
     return metas.map(m=>Object.fromEntries(Object.entries(m).filter(([,v])=>v !== undefined)));
   }
+  // Most shared genres first (up to three, as IMDb lists them), then titles from a similar era, then the
+  // most watched and best rated. Titles must share at least two genres when the source has two or more.
+  function similarRows(index,type,sourceId,skip) {
+    if (!/^tt\d+$/.test(sourceId)) throw Object.assign(new Error('Invalid IMDb title ID.'),{status:400});
+    const source=index.prepare('SELECT * FROM titles WHERE id=?').get(sourceId);
+    const genres=source?.genres ? source.genres.split(',').slice(0,3) : [];
+    if (!genres.length) return [];
+    const overlap=genres.map(()=>"(instr(','||coalesce(genres,'')||',',','||?||',')>0)").join('+');
+    return index.prepare(`SELECT * FROM titles WHERE type=? AND id<>? AND votes>=? AND (${overlap})>=? ORDER BY (${overlap}) DESC,(abs(coalesce(start,0)-?)<=12) DESC,votes*coalesce(rating,5) DESC LIMIT ? OFFSET ?`)
+      .all(type,source.id,SIMILAR_VOTES,...genres,Math.min(2,genres.length),...genres,source.start??0,PAGE,skip);
+  }
   async function catalog(type, id, extras={}) {
     const skip=Math.max(0,Number(extras.skip)||0),query=normalize(extras.search ?? '');
     const online=type==='series' && query && skip===0 ? boundedSearch(String(extras.search).trim().slice(0,200)) : Promise.resolve([]);
@@ -371,6 +385,7 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     else if (id === 'new') { const year=new Date(now()).getFullYear(); found=index.prepare('SELECT * FROM titles WHERE type=? AND start BETWEEN ? AND ? AND votes>=? ORDER BY start DESC,votes DESC LIMIT ? OFFSET ?').all(type,year-1,year,NEW_SERIES_VOTES,PAGE,skip); }
     else if (id === 'romanian') found=index.prepare('SELECT * FROM titles WHERE type=? AND id IN (SELECT value FROM json_each(?)) ORDER BY votes DESC,start DESC LIMIT ? OFFSET ?').all(type,JSON.stringify(romanian.map(show=>show.id)),PAGE,skip);
     else if (id === 'top-rated') found=index.prepare('SELECT * FROM titles WHERE type=? AND votes>=25000 ORDER BY rating DESC,votes DESC LIMIT ? OFFSET ?').all(type,PAGE,skip);
+    else if (id === 'similar') found=similarRows(index,type,String(extras.similar??''),skip);
     else throw Object.assign(new Error('Unknown Hasimio catalog.'),{status:404});
     // Searches reach many rarely seen titles, and the client has fallback posters, so they wait less for artwork.
     const [metas,live]=await Promise.all([withArt(found.map(row=>titleMeta(row)),query ? 1500 : 3000,query ? 'high' : 'low'),online]);

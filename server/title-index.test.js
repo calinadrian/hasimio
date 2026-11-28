@@ -95,6 +95,20 @@ describe('Hasimio title index',()=>{
     await expect(titles.title('tt9')).rejects.toMatchObject({status:404});
     await titles.close();
   });
+  it('lists titles that share the most genres, never the title itself or rarely rated ones',async()=>{
+    const ratings=tsv(['tconst','averageRating','numVotes'],['tt70','8.0','90000'],['tt71','7.0','5000'],['tt72','7.5','80000'],['tt73','9.0','200000'],['tt74','8.0','500'],['tt75','6.0','3000']);
+    const basics=tsv(['tconst','titleType','primaryTitle','originalTitle','isAdult','startYear','endYear','runtimeMinutes','genres'],
+      ['tt70','movie','Source','Source','0','2020','\\N','100','Action,Crime,Thriller'],['tt71','movie','All Three','All Three','0','2019','\\N','100','Action,Crime,Thriller'],
+      ['tt72','movie','Two Shared','Two Shared','0','2018','\\N','100','Crime,Drama,Thriller'],['tt73','movie','One Shared','One Shared','0','2020','\\N','100','Action,Comedy'],
+      ['tt74','movie','Too Few Votes','Too Few Votes','0','2020','\\N','100','Action,Crime,Thriller'],['tt75','tvSeries','Other Type','Other Type','0','2020','\\N','50','Action,Crime,Thriller']);
+    dir=await mkdtemp(path.join(tmpdir(),'hasimio-titles-'));
+    const fetchImpl=async url=>{const name=String(url).split('/').at(-1);return String(url).startsWith('https://datasets.imdbws.com/')?new Response({'title.ratings.tsv.gz':ratings,'title.basics.tsv.gz':basics,'title.episode.tsv.gz':tsv(['tconst','parentTconst','seasonNumber','episodeNumber'])}[name]):new Response('',{status:404});};
+    const titles=createTitleIndex({dir,fetchImpl,now:()=>Date.parse('2026-10-28T00:00:00Z')});open=titles;
+    await titles.refresh();
+    expect((await titles.catalog('movie','similar',{similar:'tt70'})).metas.map(m=>m.id)).toEqual(['tt71','tt72']);
+    expect((await titles.catalog('movie','similar',{similar:'tt404'})).metas).toEqual([]);
+    await expect(titles.catalog('movie','similar',{similar:'x'})).rejects.toMatchObject({status:400});
+  });
   it('keeps lightly rated series, finds them by original title, and lists new and Romanian rows',async()=>{
     const ratings=tsv(['tconst','averageRating','numVotes'],['tt60','7.0','900'],['tt61','7.5','30'],['tt62','8.0','5'],['tt63','6.0','10'],['tt64','6.5','500'],['tt65','7.1','5000'],['tt66','7.2','300']);
     const basics=tsv(['tconst','titleType','primaryTitle','originalTitle','isAdult','startYear','endYear','runtimeMinutes','genres'],

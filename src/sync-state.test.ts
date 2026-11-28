@@ -1,6 +1,7 @@
 import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 import {emptyDocument,captureChanges,mergeDocuments,compactDocument,validDocument,localValues,applyDocument} from './sync-state';
 import {seal,unseal,randomKey,pairingKey,pairingFingerprint,sharedKey,serviceUrl} from './sync-crypto';
+import {continueHidden} from './playback-progress';
 import {yts,eztv,torrentDownloads,torrentClaw,builtinSourceUrls} from './catalogs';
 const a='a'.repeat(32),b='b'.repeat(32);
 let storage:Map<string,string>;
@@ -15,6 +16,17 @@ describe('offline device merging',()=>{
     expect([...builtinSourceUrls].sort()).toEqual(['/api/extensions/comet/manifest.json','/api/extensions/ext/manifest.json','/api/extensions/eztv/manifest.json','/api/extensions/piratebay/manifest.json','/api/extensions/titles/manifest.json','/api/extensions/torrentclaw/manifest.json','/api/extensions/torrentdownloads/manifest.json','/api/extensions/torrentio/manifest.json','/api/extensions/yts/manifest.json','builtin:open-cinema']);
     const unknown={...yts,url:'/api/extensions/unknown/manifest.json'};applyDocument(captureChanges(emptyDocument(),a,{},{['addon:'+yts.manifest.id]:unknown},100));
     expect(localValues()['addon:'+yts.manifest.id]).toBeUndefined();
+  });
+  it('syncs titles removed from Continue watching, and their return',()=>{
+    const removed=captureChanges(emptyDocument(),a,{},{'hidden:movie:tt1':50},100);
+    applyDocument(removed);
+    expect(continueHidden()).toEqual({'movie:tt1':50});
+    expect(localValues()['hidden:movie:tt1']).toBe(50);
+    // Undo on another device leaves a removal record that clears it here.
+    applyDocument(mergeDocuments(removed,captureChanges(removed,b,{'hidden:movie:tt1':50},{},200)));
+    expect(continueHidden()).toEqual({});
+    applyDocument(captureChanges(emptyDocument(),a,{},{'hidden:movie:tt2':'soon'},100));
+    expect(continueHidden()).toEqual({});
   });
   it('syncs TorrentClaw and its disabled setting',()=>{
     const source={...torrentClaw,enabled:false};applyDocument(captureChanges(emptyDocument(),a,{},{['addon:'+torrentClaw.manifest.id]:source},100));

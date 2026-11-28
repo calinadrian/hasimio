@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {lastPlayedEpisode,progressKey,resumePosition,savedProgress,saveProgress,titleProgress,playbackHistory,subscribeProgress,continueWatching,setWatched,restoreProgress,episodesBefore,nextEpisodeToWatch,upgradeCreditsBookmarks} from './playback-progress';
+import {lastPlayedEpisode,progressKey,resumePosition,savedProgress,saveProgress,titleProgress,playbackHistory,subscribeProgress,continueWatching,continueHidden,hideFromContinue,setWatched,restoreProgress,episodesBefore,nextEpisodeToWatch,upgradeCreditsBookmarks} from './playback-progress';
 
 let data:Map<string,string>;
 beforeEach(()=>{
@@ -169,6 +169,15 @@ describe('persistent playback progress',()=>{
     expect(continueWatching(history,[film,done,show]).map(m=>m.id)).toEqual(['tt3','tt1']);
     history['series:tt3:1:2']={...history['series:tt3:1:2'],position:100,completed:true,updatedAt:4};
     expect(continueWatching(history,[film,done,show]).map(m=>m.id)).toEqual(['tt1']);
+  });
+  it('keeps a removed title out of Continue watching until it is played again',()=>{
+    const film={id:'tt1',type:'movie',name:'Film'},other={id:'tt2',type:'movie',name:'Other'};
+    const history:Record<string,{position:number;duration:number;updatedAt:number;completed:boolean}>={'movie:tt1':{position:30,duration:100,updatedAt:5,completed:false},'movie:tt2':{position:30,duration:100,updatedAt:4,completed:false}};
+    const hidden=hideFromContinue(history,'movie:tt1');
+    expect(continueHidden()).toEqual({'movie:tt1':5});
+    expect(continueWatching(history,[film,other],20,hidden).map(m=>m.id)).toEqual(['tt2']);
+    history['movie:tt1']={...history['movie:tt1'],position:40,updatedAt:6};
+    expect(continueWatching(history,[film,other],20,hidden).map(m=>m.id)).toEqual(['tt1','tt2']);
   });
   it('removes bulk-watched series regardless of timestamp ties, episode order, or catalog previews',()=>{
     const show={id:'tt10',type:'series',name:'Finished',videos:[{id:'tt10:1:2',season:1,episode:2},{id:'tt10:1:1',season:1,episode:1}]};

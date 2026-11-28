@@ -1,5 +1,5 @@
 import type React from 'react';
-import {Check,Play} from 'lucide-react';
+import {Check,Play,X} from 'lucide-react';
 import {type Meta,safeHttp} from './media';
 import PosterImage,{ArtImage} from './PosterImage';
 import {backdropSources,posterSources} from './poster-artwork';
@@ -47,19 +47,26 @@ function ProgressTrack({meta,progress}:{meta:Meta;progress:CardProgress}){
   return <span className="poster-playback-track" role="progressbar" aria-label={`${meta.name}${progress.episode?` ${progress.episode}`:''} playback progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} aria-valuetext={`${playbackTime(progress.position)} of ${playbackTime(progress.duration)}`}><span style={{width:`${Math.max(3,progress.percent)}%`}}/></span>;
 }
 
+/** Continue watching cards can be removed. The button sits beside the card, since buttons cannot be nested. */
+export type Removable={onRemove?:()=>void;removeLabel?:string};
+function withRemove(meta:Meta,card:React.ReactElement,{onRemove,removeLabel}:Removable){
+  if(!onRemove)return card;
+  return <div className="poster-slot">{card}<button className="poster-remove" aria-label={removeLabel??`Remove ${meta.name}`} title={removeLabel??'Remove'} onClick={onRemove}><X size={15}/></button></div>;
+}
+
 /**
  * Every card has the same three parts (poster, one title line, one info line),
  * so cards in a row line up exactly. In progress, the info line says where you
  * are and how long is left, and the bar runs along the poster's bottom edge.
  * A ranked card (Top 10) puts its large outlined number beside the poster.
  */
-export default function Poster({meta,onClick,saved,progress,rank}:{meta:Meta;onClick:()=>void;saved:boolean;progress?:CardProgress;rank?:number}){
+export default function Poster({meta,onClick,saved,progress,rank,...removable}:{meta:Meta;onClick:()=>void;saved:boolean;progress?:CardProgress;rank?:number}&Removable){
   const label=mediaKind(meta);
   const status=progress?.status??(progress?.completed?'Watched':progress?.episode??'Continue');
   const accessibleLabel=[rank?`Number ${rank}`:'',meta.name,meta.releaseInfo||'Year unavailable',label,saved?'In your library':'',progress?status:''].filter(Boolean).join(', ');
   const watching=!!progress&&!progress.completed;
   const episode=watching?shortEpisode(progress.episode):undefined;
-  return <button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card'+(watching?' is-watching':'')+(rank?' ranked':'')} aria-label={accessibleLabel} onClick={onClick}>
+  return withRemove(meta,<button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card'+(watching?' is-watching':'')+(rank?' ranked':'')} aria-label={accessibleLabel} onClick={onClick}>
     {rank!==undefined&&<span className="rank-number" aria-hidden="true">{rank}</span>}
     <div className="poster-image">
       <PosterImage meta={meta}/>
@@ -73,19 +80,19 @@ export default function Poster({meta,onClick,saved,progress,rank}:{meta:Meta;onC
     {watching
       ?<span className="poster-meta is-progress" title={status}>{episode&&<><b>{episode}</b><i aria-hidden="true"/></>}{timeLeft(progress.duration-progress.position)}</span>
       :<span className="poster-meta">{meta.releaseInfo||'Year unavailable'}<i aria-hidden="true"/>{label}</span>}
-  </button>;
+  </button>,removable);
 }
 
 /**
  * Continue watching: a wide frame from the episode in progress (or the title's
  * backdrop), the progress bar along its edge, then the title and time left.
  */
-export function WideCard({meta,onClick,progress,still}:{meta:Meta;onClick:()=>void;progress?:CardProgress;still?:string}){
+export function WideCard({meta,onClick,progress,still,...removable}:{meta:Meta;onClick:()=>void;progress?:CardProgress;still?:string}&Removable){
   const watching=!!progress&&!progress.completed;
   const episode=watching?shortEpisode(progress.episode):undefined;
   const status=progress?.status??(progress?.completed?'Watched':progress?.episode??'Continue');
   const sources=[...new Set([safeHttp(still),...backdropSources(meta,'small'),...posterSources(meta)].filter((source):source is string=>!!source))];
-  return <button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card wide-card'+(watching?' is-watching':'')} aria-label={[meta.name,mediaKind(meta),progress?status:''].filter(Boolean).join(', ')} onClick={onClick}>
+  return withRemove(meta,<button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card wide-card'+(watching?' is-watching':'')} aria-label={[meta.name,mediaKind(meta),progress?status:''].filter(Boolean).join(', ')} onClick={onClick}>
     <div className="poster-image">
       <ArtImage sources={sources}/>
       <TitleCard meta={meta}/>
@@ -96,5 +103,5 @@ export function WideCard({meta,onClick,progress,still}:{meta:Meta;onClick:()=>vo
     {watching
       ?<span className="poster-meta is-progress" title={status}>{episode&&<><b>{episode}</b><i aria-hidden="true"/></>}{timeLeft(progress.duration-progress.position)}</span>
       :<span className="poster-meta">{meta.releaseInfo||'Year unavailable'}<i aria-hidden="true"/>{mediaKind(meta)}</span>}
-  </button>;
+  </button>,removable);
 }

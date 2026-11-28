@@ -9,6 +9,7 @@ export function cachedProgressTitles():Meta[]{
 export function storeProgressTitles(items:Meta[]){
   try{profileStorage.setItem(cacheKey,JSON.stringify(items));}catch{/* Metadata can be fetched again; history remains separate. */}
 }
+export const unknownTitleName='Title details unavailable';
 // Sync transfers history independently of library membership. Seed missing
 // identities so they can be hydrated even before their catalog is browsed.
 export function progressTitleSeeds(history:ProgressMap,known:Meta[]):Meta[]{
@@ -18,7 +19,7 @@ export function progressTitleSeeds(history:ProgressMap,known:Meta[]):Meta[]{
     const titleKey=p.titleKey??key,separator=titleKey.indexOf(':');
     const type=titleKey.slice(0,separator),id=titleKey.slice(separator+1);
     if(existing.has(titleKey)||!['movie','series','anime'].includes(type)||!id||id.length>300)continue;
-    seeds.set(titleKey,{id,type,name:'Title details unavailable',...(type==='anime'||id.startsWith('kitsu:')?{category:'anime' as const}:{}),metadataPartial:true});
+    seeds.set(titleKey,{id,type,name:unknownTitleName,...(type==='anime'||id.startsWith('kitsu:')?{category:'anime' as const}:{}),metadataPartial:true});
   }
   return [...seeds.values()];
 }

@@ -1,7 +1,7 @@
 import {profileStorage} from './profile-storage';
 import {readStoredJson} from './compact-json';
 import {type Meta,type Addon,validateManifest} from './media';
-import {playbackHistory,readProgress,progressSnapshot,removalLifetime,dropLivePosition,newestFirst,progressLimit,type PlaybackProgress} from './playback-progress';
+import {playbackHistory,readProgress,progressSnapshot,removalLifetime,dropLivePosition,newestFirst,progressLimit,continueHidden,hiddenKey,type PlaybackProgress} from './playback-progress';
 import {validSetting,settingsKey} from './preferences';
 import {builtinSourceUrls} from './catalogs';
 
@@ -22,6 +22,8 @@ function validValue(key:string,value:unknown){
   if(key.startsWith('addon:'))return source(value)&&key==='addon:'+value.manifest.id;
   if(key.startsWith('progress:'))return !!playbackHistory(JSON.stringify({entry:value})).entry;
   if(key.startsWith('setting:'))return validSetting(key.slice(8),value);
+  // A title removed from Continue watching, with its newest playback time when removed.
+  if(key.startsWith('hidden:'))return typeof value==='number'&&Number.isFinite(value)&&value>=0&&key.length<=310;
   return false;
 }
 export function validDocument(value:unknown):SyncDocument{
@@ -64,6 +66,7 @@ export function localValues():Record<string,unknown>{
   for(const addon of Array.isArray(addons)?addons:[])if(source(addon))values['addon:'+addon.manifest.id]=addon;
   for(const [key,value] of Object.entries(readProgress(progressSnapshot(),true)))values['progress:'+key]=typeof value==='number'?removedProgress:value;
   if(plain(settings))for(const [key,value] of Object.entries(settings))if(validSetting(key,value))values['setting:'+key]=value;
+  for(const [key,value] of Object.entries(continueHidden()))values['hidden:'+key]=value;
   return values;
 }
 export function captureChanges(document:SyncDocument,device:string,previous:Record<string,unknown>,current:Record<string,unknown>,clock=Date.now()):SyncDocument{
@@ -88,17 +91,18 @@ function sameEntries(text:string|null,values:Record<string,unknown>){try{return 
 function store(key:string,value:unknown,same=(text:string|null)=>text===JSON.stringify(value)){if(!same(profileStorage.getItem(key)))profileStorage.setItem(key,JSON.stringify(value));}
 export function applyDocument(document:SyncDocument){
   const existing=read('hasimio:library',[]) as Meta[];const metadata=new Map((Array.isArray(existing)?existing:[]).filter(title).map(meta=>[meta.type+':'+meta.id,meta]));
-  const saved=new Map<string,Meta>(),addons:Addon[]=[],progress:Record<string,unknown>={},settings:Record<string,unknown>={};
+  const saved=new Map<string,Meta>(),addons:Addon[]=[],progress:Record<string,unknown>={},settings:Record<string,unknown>={},hidden:Record<string,unknown>={};
   for(const [key,record] of Object.entries(document.records)){
     if(record.value===null||!validValue(key,record.value))continue;
     if(key.startsWith('library:')){const value=record.value as Meta,id=value.type+':'+value.id;saved.set(id,{...metadata.get(id),...value});}
     else if(key.startsWith('addon:'))addons.push(record.value as Addon);
     else if(key.startsWith('progress:'))progress[key.slice(9)]=record.value;
     else if(key.startsWith('setting:'))settings[key.slice(8)]=record.value;
+    else if(key.startsWith('hidden:'))hidden[key.slice(7)]=record.value;
   }
   // Keep this device's library order and append titles saved elsewhere.
   const library=[...[...metadata.keys()].filter(id=>saved.has(id)),...[...saved.keys()].filter(id=>!metadata.has(id))].map(id=>saved.get(id)!);
-  store('hasimio:library',library);store('hasimio:addons',addons);store(settingsKey,settings,text=>sameEntries(text,settings));
+  store('hasimio:library',library);store('hasimio:addons',addons);store(settingsKey,settings,text=>sameEntries(text,settings));store(hiddenKey,hidden,text=>sameEntries(text,hidden));
   // The playing position counts as stored: an upload that only carried it leaves the history file alone.
   if(!sameValues(playbackHistory(),progress)){profileStorage.setItem('hasimio:playback-progress:v1',JSON.stringify(progress));dropLivePosition();}
   window.dispatchEvent(new Event('hasimio:remote-data'));window.dispatchEvent(new Event('hasimio:playback-progress'));
