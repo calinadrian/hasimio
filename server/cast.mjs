@@ -145,6 +145,7 @@ class CastConnection {
     this.buffer=Buffer.concat([this.buffer,chunk]);
     while(this.buffer.length>=4){
       const length=this.buffer.readUInt32BE(0);
+      if(length>256*1024){this.buffer=Buffer.alloc(0);this.close();return;}
       if(this.buffer.length<4+length)return;
       const body=this.buffer.subarray(4,4+length);this.buffer=this.buffer.subarray(4+length);
       let message,json;
@@ -273,6 +274,14 @@ export function createCastController({fetchImpl=fetch,mediaOrigins,discoverMs=DI
   return {listDevices,start,stop,status,close};
 }
 
+async function readLimitedText(response,limit){
+  const reader=response.body?.getReader?.();
+  if(!reader){const text=await response.text();if(Buffer.byteLength(text,'utf8')>limit)throw new Error('Description too large.');return text;}
+  const chunks=[];let size=0;
+  try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>limit)throw new Error('Description too large.');chunks.push(Buffer.from(value));}}
+  catch(error){await reader.cancel().catch(()=>{});throw error;}
+  return Buffer.concat(chunks).toString('utf8');
+}
 async function discoverDevices({fetchImpl=fetch,timeout=DISCOVER_MS}={}){
   const locations=new Map();
   const socket=dgram.createSocket('udp4');
@@ -283,13 +292,13 @@ async function discoverDevices({fetchImpl=fetch,timeout=DISCOVER_MS}={}){
       socket.once('error',fail);
       socket.bind(0,()=>{socket.removeListener('error',fail);socket.on('error',()=>{/* Discovery is best effort. */});resolve();});
     });
-    socket.on('message',message=>{
+    socket.on('message',(message,rinfo)=>{
       try {
         const info=parseSsdpResponse(message.toString('utf8'));
         if(!info.location)return;
         const url=new URL(info.location);
         // Chromecast DIAL descriptions are served on 8008; other DIAL devices cannot run a Cast receiver.
-        if(url.port!=='8008')return;
+        if(url.protocol!=='http:'||url.port!=='8008'||!privateIPv4(url.hostname)||url.hostname!==rinfo.address)return;
         locations.set(url.hostname,info.location);
       } catch {/**/}
     });
@@ -303,9 +312,9 @@ async function discoverDevices({fetchImpl=fetch,timeout=DISCOVER_MS}={}){
   }
   const found=await Promise.all([...locations.values()].map(async location=>{
     try {
-      const response=await fetchImpl(location,{signal:AbortSignal.timeout(2500)});
+      const response=await fetchImpl(location,{redirect:'error',signal:AbortSignal.timeout(2500)});
       if(!response.ok)throw new Error('No description.');
-      return castDeviceInfo(await response.text(),location);
+      return castDeviceInfo(await readLimitedText(response,64*1024),location);
     } catch {
       const host=new URL(location).hostname;
       return {id:host,name:`Chromecast ${host}`,host};

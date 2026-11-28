@@ -3,15 +3,18 @@ export type Profile={id:string;name:string;color:number;createdAt:number};
 const registryKey='hasimio:profiles:v1';
 export const profileLimit=8;
 let active:Profile|undefined;
+let storageListenerAttached=false;
 const validId=(value:unknown):value is string=>typeof value==='string'&&(value==='default'||/^[a-f\d]{32}$/.test(value));
 
 export function profiles():Profile[]{
-  const text=localStorage.getItem(registryKey);
+  let text:string|null=null;
+  try{text=localStorage.getItem(registryKey);}catch{return [{id:'default',name:'My profile',color:0,createdAt:Date.now()}];}
   if(text===null){
     // The original profile keeps the existing keys in place: no copying large
     // sync documents, quota spikes, deletions or changes to its pairing identity.
     const initial=[{id:'default',name:'My profile',color:0,createdAt:Date.now()}];
-    localStorage.setItem(registryKey,JSON.stringify(initial));return initial;
+    try{localStorage.setItem(registryKey,JSON.stringify(initial));}catch{/* Storage may be full or restricted. */}
+    return initial;
   }
   let value:unknown;
   try{value=JSON.parse(text);}catch{throw Error('The saved profile list could not be read. Your saved data has been kept.');}
@@ -50,10 +53,14 @@ export function profilePickerRequested(){
 export function selectProfile(id:string){
   if(active&&active.id!==id)throw Error('Reopen the profile picker to switch profiles.');
   const profile=profiles().find(value=>value.id===id);if(!profile)throw Error('This profile is no longer available.');active=profile;
-  window.addEventListener('storage',event=>{
-    if(event.key!==registryKey&&event.key!==null)return;
-    try{if(!profiles().some(value=>value.id===id))location.reload();}catch{location.reload();}
-  });
+  if(!storageListenerAttached&&typeof window!=='undefined'){
+    storageListenerAttached=true;
+    window.addEventListener('storage',event=>{
+      if(event.key!==registryKey&&event.key!==null)return;
+      const currentId=active?.id;if(!currentId)return;
+      try{if(!profiles().some(value=>value.id===currentId))location.reload();}catch{location.reload();}
+    });
+  }
 }
 export function storageKey(key:string){return !active||active.id==='default'?key:'hasimio:profile:'+active.id+':'+key.replace(/^hasimio:/,'');}
 export function logicalStorageKey(key:string){return key.replace(/^hasimio:profile:[a-f\d]{32}:/,'hasimio:');}

@@ -16,14 +16,15 @@ const publicDevice=d=>({id:d.id,name:d.name,addedAt:d.addedAt,lastSeen:d.lastSee
 
 export function createSyncRelay({dataDir,publicUrl='',uiRoot,now=Date.now,trustProxy=false,onError=()=>{}}={}){
   if(!dataDir)throw Error('A persistent sync data directory is required.');
-  const root=path.resolve(dataDir),pairs=new Map(),invites=new Map(),limits=new Map();let queue=Promise.resolve();
+  const root=path.resolve(dataDir),pairs=new Map(),invites=new Map(),limits=new Map();let queue=Promise.resolve(),lastPruned=0;
   const mutate=task=>{const work=queue.catch(()=>{}).then(task);queue=work.catch(()=>{});return work;};
   const filename=space=>{if(typeof space!=='string'||!ID.test(space))fail(404,'Sync space not found.');return path.join(root,space+'.json');};
   async function load(space){try{return JSON.parse(await readFile(filename(space),'utf8'));}catch(error){if(error.status)throw error;fail(404,'Sync space not found.');}}
   async function save(space){await mkdir(root,{recursive:true});const target=filename(space.id),temp=target+'.tmp';await writeFile(temp,JSON.stringify(space),{mode:0o600,flush:true});for(let attempt=0;;attempt++){try{await rename(temp,target);break;}catch(error){if(attempt>=5||!['EPERM','EACCES','EBUSY'].includes(error.code))throw error;await new Promise(resolve=>setTimeout(resolve,25*(attempt+1)));}}}
-  function auth(space,req){const raw=/^Bearer (\S+)$/.exec(req.headers.authorization??'')?.[1];const device=space.devices.find(d=>tokenOK(raw)&&equal(raw,d.tokenHash));if(!device)fail(401,'This device is not linked, or its access was removed.');return device;}
+  function bearerToken(req){const raw=/^Bearer (\S+)$/.exec(req.headers.authorization??'')?.[1];if(!tokenOK(raw))fail(401,'This device is not linked, or its access was removed.');return raw;}
+  function auth(space,req){const raw=bearerToken(req);const device=space.devices.find(d=>equal(raw,d.tokenHash));if(!device)fail(401,'This device is not linked, or its access was removed.');return device;}
   function addDevice(space,body){if(space.devices.length>=20)fail(409,'This sync space already has 20 devices. Unlink one first.');const device=deviceInput(body);if(space.devices.some(d=>d.id===device.id))fail(409,'This device is already linked.');space.devices.push(device);return device;}
-  function prune(){for(const map of [pairs,invites])for(const [key,value] of map)if(value.expires<=now())map.delete(key);for(const [key,value] of limits)if(value.until<=now())limits.delete(key);}
+  function prune(force=false){const current=now();if(!force&&current-lastPruned<5000)return;lastPruned=current;for(const map of [pairs,invites])for(const [key,value] of map)if(value.expires<=current)map.delete(key);for(const [key,value] of limits)if(value.until<=current)limits.delete(key);}
   // The trusted proxy appends the address it saw, so only the last entry is not client-controlled.
   function limit(req,bucket,max=12,period=60000){prune();const ip=trustProxy?String(req.headers['x-forwarded-for']??req.socket?.remoteAddress??'unknown').split(',').at(-1).trim():req.socket?.remoteAddress??'unknown',key=bucket+':'+ip;let entry=limits.get(key);if(!entry){if(limits.size>=10000)limits.delete(limits.keys().next().value);entry={count:0,until:now()+period};limits.set(key,entry);}if(++entry.count>max)fail(429,'Too many attempts. Please wait a minute and try again.');}
   async function body(req){if(!req.headers['content-type']?.startsWith('application/json'))fail(415,'Send JSON.');const chunks=[];let size=0;for await(const part of req){const chunk=Buffer.from(part);size+=chunk.length;if(size>MAX_BODY)fail(413,'Sync data is too large.');chunks.push(chunk);}let value;try{value=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{fail(400,'Invalid JSON.');}if(!value||typeof value!=='object'||Array.isArray(value))fail(400,'Send a JSON object.');return value;}
@@ -63,14 +64,19 @@ export function createSyncRelay({dataDir,publicUrl='',uiRoot,now=Date.now,trustP
       if(!route)fail(404,'Sync endpoint not found.');
       const [,spaceId,resource,target]=route;
       // Idle devices poll with ?since=<revision> and skip the snapshot when nothing changed.
-      if(req.method==='GET'&&!resource){await queue;const space=await load(spaceId);auth(space,req);const devices=space.devices.map(publicDevice);return json(res,200,url.searchParams.get('since')===String(space.revision)?{revision:space.revision,unchanged:true,devices}:{revision:space.revision,data:space.data,devices});}
-      if(req.method==='GET'&&resource==='pairings'&&target){limit(req,'pair-preview',8);prune();const space=await load(spaceId);auth(space,req);const pair=pairs.get(target);if(!pair||pair.approval)fail(404,'Pairing code expired or was already approved.');return json(res,200,{deviceId:pair.deviceId,name:pair.name,publicKey:pair.publicKey,expires:pair.expires});}
+      if(req.method==='GET'&&!resource){limit(req,'space-get',120);bearerToken(req);await queue;const space=await load(spaceId);auth(space,req);const devices=space.devices.map(publicDevice);return json(res,200,url.searchParams.get('since')===String(space.revision)?{revision:space.revision,unchanged:true,devices}:{revision:space.revision,data:space.data,devices});}
+      if(req.method==='GET'&&resource==='pairings'&&target){limit(req,'pair-preview',8);prune(true);bearerToken(req);const space=await load(spaceId);auth(space,req);const pair=pairs.get(target);if(!pair||pair.approval)fail(404,'Pairing code expired or was already approved.');return json(res,200,{deviceId:pair.deviceId,name:pair.name,publicKey:pair.publicKey,expires:pair.expires});}
+      if(req.method==='PUT'&&!resource)limit(req,'space-put',60);
+      else if(req.method==='DELETE'&&resource==='devices'&&target)limit(req,'device-del',20);
+      else if(req.method==='POST'&&resource==='invites'&&!target)limit(req,'invite',10);
+      else if(req.method==='POST'&&resource==='pairings'&&target)limit(req,'pair-approve',8);
+      bearerToken(req);
       const input=['POST','PUT'].includes(req.method)?await body(req):{};
       const result=await mutate(async()=>{
         const space=await load(spaceId),device=auth(space,req);
         if(req.method==='PUT'&&!resource){const data=envelope(input.data);if(input.baseRevision!==space.revision)fail(409,'Sync changed on another device. Retrying merge.');space.data=data;space.revision++;device.lastSeen=now();await save(space);return {revision:space.revision};}
-        if(req.method==='POST'&&resource==='invites'&&!target){limit(req,'invite',10);if(invites.size>=1000)fail(503,'Pairing is busy.');const token=secret(),expires=now()+300000;invites.set(hash(token),{spaceId,by:device.id,expires});return {invite:token,expires};}
-        if(req.method==='POST'&&resource==='pairings'&&target){limit(req,'pair-approve',8);prune();const pair=pairs.get(target);if(!pair||pair.approval)fail(404,'Pairing code expired or was already approved.');const bundle=envelope(input.bundle),sender=publicKey(input.publicKey);addDevice(space,{deviceId:pair.deviceId,name:pair.name,deviceToken:input.deviceToken});await save(space);pair.approval={bundle,publicKey:sender};return {approved:true};}
+        if(req.method==='POST'&&resource==='invites'&&!target){if(invites.size>=1000)fail(503,'Pairing is busy.');const token=secret(),expires=now()+300000;invites.set(hash(token),{spaceId,by:device.id,expires});return {invite:token,expires};}
+        if(req.method==='POST'&&resource==='pairings'&&target){prune(true);const pair=pairs.get(target);if(!pair||pair.approval)fail(404,'Pairing code expired or was already approved.');const bundle=envelope(input.bundle),sender=publicKey(input.publicKey);addDevice(space,{deviceId:pair.deviceId,name:pair.name,deviceToken:input.deviceToken});await save(space);pair.approval={bundle,publicKey:sender};return {approved:true};}
         if(req.method==='DELETE'&&resource==='devices'&&target){space.devices=space.devices.filter(d=>d.id!==target);await save(space);for(const [key,invite] of invites)if(invite.spaceId===spaceId&&invite.by===target)invites.delete(key);return {unlinked:true};}
         fail(404,'Sync endpoint not found.');
       });return json(res,200,result);

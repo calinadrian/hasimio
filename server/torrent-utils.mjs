@@ -36,6 +36,7 @@ export function selectVideo(files,videoId,fileIdx) {
   return {files:videos,selected:[...videos].sort((a,b)=>b.length-a.length)[0]?.index};
 }
 export function byteRange(header,length) {
+  if(!Number.isSafeInteger(length)||length<=0)return null;
   if(!header)return {start:0,end:length-1,partial:false};
   const match=/^bytes=(\d*)-(\d*)$/.exec(header);
   if(!match || (!match[1]&&!match[2]))return null;

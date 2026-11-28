@@ -1,4 +1,6 @@
 import http from 'http';
+import {lookup} from 'dns';
+import {isIP} from 'net';
 import fs from 'fs';
 import path from 'path';
 import {pirateBayManifest,searchPirateBay} from '../../server/piratebay.mjs';
@@ -134,14 +136,37 @@ async function route(req,res){
   if(pathname==='/api/webos/stop'&&req.method==='POST'){await torrents.stop();json(res,200,{stopped:true});return;}
   if(pathname==='/api/webos/fetch'&&req.method==='GET'){
     const remote=new URL(url.searchParams.get('url'));
-    if(!['http:','https:'].includes(remote.protocol)||remote.username||remote.password||/^(localhost|127\.|0\.|169\.254\.|\[?::1\]?)/i.test(remote.hostname))throw Error('Invalid extension URL.');
+    const isPublicIp=(address,family)=>{
+      if(family===6)return /^[23][0-9a-f]{3}:/i.test(address)&&!/^2001:(?:0*:|db8:)/i.test(address)&&!/^2002:/i.test(address);
+      const [a,b]=address.split('.').map(Number);
+      return a>0&&a<224&&a!==10&&a!==127&&!(a===100&&b>=64&&b<=127)&&!(a===169&&b===254)&&!(a===172&&b>=16&&b<=31)&&!(a===192&&(b===168||b===0))&&!(a===198&&(b===18||b===19));
+    };
+    const assertPublic=async target=>{
+      if(!['http:','https:'].includes(target.protocol)||target.username||target.password)throw Error('Invalid extension URL.');
+      const host=target.hostname.replace(/^\[|\]$/g,'');
+      const rows=isIP(host)?[{address:host,family:isIP(host)}]:await new Promise((resolve,reject)=>lookup(host,{all:true},(err,list)=>err?reject(err):resolve(list)));
+      if(!rows.length||rows.some(({address,family})=>!isPublicIp(address,family)))throw Error('Invalid extension URL.');
+    };
+    await assertPublic(remote);
     const result=await cached('fetch:'+remote.href,async()=>{
-      const response=await fetch(remote.href,{signal:AbortSignal.timeout(20000)});
-      if(!response.ok)throw Error('The source returned HTTP '+response.status+'.');
-      const type=response.headers.get('content-type')||'text/plain';
-      return {type,text:await response.text()};
+      let current=remote;
+      for(let hop=0;hop<5;hop++){
+        await assertPublic(current);
+        const response=await fetch(current.href,{redirect:'manual',signal:AbortSignal.timeout(20000)});
+        if([301,302,303,307,308].includes(response.status)){
+          const next=response.headers.get('location');
+          await response.body?.cancel?.().catch(()=>{});
+          if(!next)throw Error('The source returned an invalid redirect.');
+          current=new URL(next,current);continue;
+        }
+        if(!response.ok)throw Error('The source returned HTTP '+response.status+'.');
+        const rawType=(response.headers.get('content-type')||'text/plain').split(';')[0].trim().toLowerCase();
+        const safeType=rawType==='application/json'?'application/json; charset=utf-8':'text/plain; charset=utf-8';
+        return {type:safeType,text:await response.text()};
+      }
+      throw Error('Too many redirects.');
     },60000);
-    res.writeHead(200,{'Content-Type':result.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(result.text);return;
+    res.writeHead(200,{'Content-Type':result.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':'sandbox'});res.end(result.text);return;
   }
   if(pathname==='/api/cast'){json(res,200,{available:false});return;}
   if(pathname==='/api/torrent-inspections'&&req.method==='POST'){await inspectSource(req,res);return;}

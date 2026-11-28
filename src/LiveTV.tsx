@@ -42,8 +42,8 @@ export default function LiveTV(){
   const channels=useMemo(()=>[...liveChannels,...iptv],[iptv]);
   const groups=useMemo(()=>[...new Set(iptv.map(channel=>channel.group).filter((value):value is string=>Boolean(value)))].sort(),[iptv]);
   const topRank=(channel:LiveChannel)=>channel.provider==='IPTV-org'?liveTvTopRank(channel.name):undefined;
-  const topCount=channels.filter(channel=>topRank(channel)!==undefined).length;
-  const favoriteCount=channels.filter(channel=>favorites.includes(channel.id)).length;
+  const topCount=useMemo(()=>channels.filter(channel=>channel.provider==='IPTV-org'&&liveTvTopRank(channel.name)!==undefined).length,[channels]);
+  const favoriteCount=useMemo(()=>channels.filter(channel=>favorites.includes(channel.id)).length,[channels,favorites]);
   const filtered=useMemo(()=>{
     const result=channels.filter(channel=>(collection==='all'||(collection==='top'?channel.provider==='IPTV-org'&&liveTvTopRank(channel.name)!==undefined:favorites.includes(channel.id)))&&(source==='all'||channel.provider===source)&&(!group||channel.group===group)&&(!query.trim()||(channel.name+' '+(channel.group||'')).toLowerCase().includes(query.trim().toLowerCase())));
     return collection==='top'?result.sort((a,b)=>liveTvTopRank(a.name)!-liveTvTopRank(b.name)!):result;
@@ -77,7 +77,7 @@ export default function LiveTV(){
         </div>
         {loading&&<p className="live-tv-catalog-status" role="status"><LoaderCircle size={15} className="spin"/>Loading channels…</p>}
         {error&&<div className="live-tv-catalog-status" role="status">{error}<button className="button secondary" onClick={()=>setReload(value=>value+1)}>Retry</button></div>}
-        <ul className="live-tv-channel-list" key={collection+':'+query+':'+source+':'+group}>
+        <ul className="live-tv-channel-list" key={collection+':'+source+':'+group}>
           {visible.map(channel=>{const rank=topRank(channel),active=selected.id===channel.id,isFavorite=favorites.includes(channel.id);return <li key={channel.id} className={active?'is-selected':''}>
             <button className="live-tv-channel-select" aria-pressed={active} onClick={()=>setSelected(channel)}>
               <span className="live-tv-channel-monogram" aria-hidden="true">{collection==='top'&&rank?'#'+rank:channel.name.replace(/[^a-z0-9 ]/gi,'').split(' ').filter(Boolean).slice(0,2).map(word=>word[0]).join('')}</span>

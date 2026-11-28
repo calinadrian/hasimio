@@ -102,9 +102,9 @@ async function start() {
   ipcMain.handle('hasimio:window-state',event=>{if(event.sender!==win?.webContents)throw Error('Invalid window');return {maximized:win.isMaximized(),fullscreen:win.isFullScreen()};});
   ipcMain.handle('hasimio:window-action',(event,action)=>{if(event.sender!==win?.webContents)throw Error('Invalid window');if(action==='minimize')win.minimize();else if(action==='maximize'){if(win.isMaximized())win.unmaximize();else win.maximize();}else if(action==='close')win.close();else throw Error('Invalid window action');});
   ipcMain.handle('hasimio:pip',(event,enabled)=>{if(event.sender!==win?.webContents||typeof enabled!=='boolean')throw Error('Invalid player window');return pictureInPicture.set(enabled);});
-  ipcMain.handle('hasimio:update-state',()=>updates.get());
-  ipcMain.handle('hasimio:update-check',()=>updates.check());
-  ipcMain.handle('hasimio:update-install',()=>installUpdate());
+  ipcMain.handle('hasimio:update-state',event=>{if(event.sender!==win?.webContents)throw Error('Invalid window');return updates.get();});
+  ipcMain.handle('hasimio:update-check',event=>{if(event.sender!==win?.webContents)throw Error('Invalid window');return updates.check();});
+  ipcMain.handle('hasimio:update-install',event=>{if(event.sender!==win?.webContents)throw Error('Invalid window');return installUpdate();});
   createWindow();
   if(afterUpdate&&afterUpdate.from!==app.getVersion())console.log(`[hasimio] updated from ${afterUpdate.from} to ${app.getVersion()}`);
   // Check soon after starting, hourly, and when Hasimio comes back to the front, so releases reach open copies quickly.
@@ -119,12 +119,16 @@ else {
 
 // Closing the window quits Hasimio. The engine stops first, so torrents and converted files are cleaned up.
 app.on('window-all-closed',()=>app.quit());
+let stoppingEngine=false;
 app.on('before-quit',event=>{
   quitting=true;
   if(!engine||engineStopped)return;
   event.preventDefault();
-  const done=()=>{engineStopped=true;app.quit();};
+  if(stoppingEngine)return;
+  stoppingEngine=true;
+  let finished=false;
+  const done=()=>{if(finished)return;finished=true;clearTimeout(killTimer);engine.removeListener('exit',done);engineStopped=true;app.quit();};
+  const killTimer=setTimeout(()=>{try{engine.kill();}catch{/**/}done();},5000);killTimer.unref();
   engine.once('exit',done);
-  setTimeout(()=>{engine.kill();done();},5000).unref();
   engine.postMessage({type:'stop'});
 });

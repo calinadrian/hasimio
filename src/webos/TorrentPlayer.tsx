@@ -32,10 +32,10 @@ export default function TVTorrentPlayer({startup,stream,videoId,onClose,title,pr
   const chosenFile=useRef(false);
   async function request(route:string,options?:RequestInit):Promise<Session>{const response=await fetch(engineUrl(route),options);const value=await response.json();if(!response.ok)throw Error(value.error||'The device service could not respond.');return value;}
   useEffect(()=>{
-    let live=true,timer:ReturnType<typeof setTimeout>,failures=0;const started=Date.now();
+    let live=true,timer:ReturnType<typeof setTimeout>,failures=0;const started=Date.now();const controller=new AbortController();
     setSession(undefined);setError('');chosenFile.current=false;
     // Check often until the video can start, then relax; one missed check must not stop a playing video.
-    async function poll(key:string){try{const value=await request('/api/torrents/'+key);if(!live)return;failures=0;setSession(value);
+    async function poll(key:string){try{const value=await request('/api/torrents/'+key,{signal:controller.signal});if(!live)return;failures=0;setSession(value);
       // Torrent indexes report stale seeder counts: a source can list hundreds of
       // seeders while its swarm is dead. Give up quickly so Play moves on to the
       // next source instead of showing "0 peers" for minutes.
@@ -44,9 +44,11 @@ export default function TVTorrentPlayer({startup,stream,videoId,onClose,title,pr
         if(value.numPeers===0&&waited>25000){showError('No one is sharing this source right now. Try another source.');return;}
         if(waited>60000){showError('This source is too slow to start. Try another source.');return;}
       }
-      if(value.error)setError(value.error);else timer=setTimeout(()=>void poll(key),torrentPollDelay(!value.mediaUrl,Date.now()-started,700,2000));}catch(problem){if(!live)return;if(++failures<POLL_FAILURE_LIMIT){timer=setTimeout(()=>void poll(key),2000);return;}setError(problem instanceof Error?problem.message:'Playback stopped.');}}
-    void request('/api/torrents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({infoHash:stream.infoHash,fileIdx:stream.fileIdx,videoId})}).then(value=>{if(!live){void fetch(engineUrl('/api/torrents/'+value.id),{method:'DELETE'});return;}id.current=value.id;setSession(value);void poll(value.id);}).catch(problem=>{if(live)setError(problem instanceof Error?problem.message:'Playback could not start.');});
-    return()=>{live=false;clearTimeout(timer);if(id.current){void fetch(engineUrl('/api/torrents/'+id.current),{method:'DELETE',keepalive:true}).catch(()=>{/* The next start or app exit stops it. */});id.current=undefined;}};
+      if(value.error)setError(value.error);else timer=setTimeout(()=>void poll(key),torrentPollDelay(!value.mediaUrl,Date.now()-started,700,2000));}catch(problem){if(!live||(problem as Error)?.name==='AbortError')return;if(++failures<POLL_FAILURE_LIMIT){timer=setTimeout(()=>void poll(key),2000);return;}setError(problem instanceof Error?problem.message:'Playback stopped.');}}
+    void request('/api/torrents',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({infoHash:stream.infoHash,fileIdx:stream.fileIdx,videoId})}).then(value=>{if(!live){void fetch(engineUrl('/api/torrents/'+value.id),{method:'DELETE',keepalive:true}).catch(()=>{});return;}id.current=value.id;setSession(value);void poll(value.id);}).catch(problem=>{if(live&&(problem as Error)?.name!=='AbortError')setError(problem instanceof Error?problem.message:'Playback could not start.');});
+    const leave=()=>{if(id.current){void fetch(engineUrl('/api/torrents/'+id.current),{method:'DELETE',keepalive:true}).catch(()=>{/* The next start or app exit stops it. */});id.current=undefined;}};
+    window.addEventListener('pagehide',leave);
+    return()=>{live=false;controller.abort();clearTimeout(timer);leave();window.removeEventListener('pagehide',leave);};
   },[stream.infoHash,stream.fileIdx,videoId,attempt]);
   useEffect(()=>{if(error)startup?.failed();},[error,startup]);
   const fileIdx=chosenFile.current?session?.selected:stream.fileIdx;

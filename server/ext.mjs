@@ -42,8 +42,18 @@ export async function searchExt(type,id,fetchImpl=fetch,lookupTitle){
     const response=await fetchImpl(target.href,{signal,redirect:'error',credentials:'omit',...options,headers:{Cookie:[...cookies].map(([k,v])=>`${k}=${v}`).join('; '),...options.headers}});
     if(!response.ok)throw new Error(response.status===403?'EXT requires browser verification. Other sources remain available.':`EXT returned HTTP ${response.status}.`);
     for(const cookie of response.headers?.getSetCookie?.()??[]){const pair=cookie.split(';')[0],index=pair.indexOf('=');if(index>0)cookies.set(pair.slice(0,index),pair.slice(index+1));}
-    const text=await response.text();
-    if(text.length>4*1024*1024)throw new Error('EXT returned an oversized page.');
+    const MAX_PAGE=4*1024*1024;
+    const reader=response.body?.getReader?.();
+    let text;
+    if(reader){
+      const chunks=[];let total=0;
+      try{while(true){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>MAX_PAGE)throw new Error('EXT returned an oversized page.');chunks.push(Buffer.from(value));}}
+      catch(error){await reader.cancel().catch(()=>{});throw error;}
+      text=Buffer.concat(chunks).toString('utf8');
+    }else{
+      text=await response.text();
+      if(text.length>MAX_PAGE)throw new Error('EXT returned an oversized page.');
+    }
     if(/window\._cf_chl_opt\s*=|<title[^>]*>\s*(?:Just a moment|Attention Required)/i.test(text))throw new Error('EXT requires browser verification. Other sources remain available.');
     return text;
   }

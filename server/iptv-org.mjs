@@ -1,6 +1,9 @@
 import {createHash} from 'node:crypto';
 import {lookup} from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import {isIP} from 'node:net';
+import {Readable} from 'node:stream';
 
 const playlistUrl='https://iptv-org.github.io/iptv/index.m3u';
 const hash=value=>createHash('sha256').update(value).digest('hex').slice(0,32);
@@ -18,6 +21,31 @@ async function publicHost(url){
   const hostname=url.hostname.replace(/^\[|\]$/g,'');
   const addresses=isIP(hostname)?[{address:hostname,family:isIP(hostname)}]:await new Promise((resolve,reject)=>lookup(hostname,{all:true},(error,rows)=>error?reject(error):resolve(rows)));
   if(!addresses.length||addresses.some(({address,family})=>!publicAddress(address,family)))throw Error('IPTV streams must use public servers.');
+}
+function pinnedRequest(url,signal){
+  const mod=url.protocol==='https:'?https:http;
+  return new Promise((resolve,reject)=>{
+    const req=mod.request(url,{
+      method:'GET',
+      signal,
+      lookup:(hostname,options,callback)=>{
+        const cb=typeof options==='function'?options:callback;
+        const opts=typeof options==='function'?{}:options;
+        lookup(hostname,{...opts,all:true},(error,rows)=>{
+          if(error)return cb(error);
+          if(!rows.length||rows.some(({address,family})=>!publicAddress(address,family)))return cb(Error('IPTV streams must use public servers.'));
+          if(opts.all)return cb(null,rows);
+          cb(null,rows[0].address,rows[0].family);
+        });
+      },
+    },res=>{
+      const headers=new Headers();
+      for(const [k,v] of Object.entries(res.headers))if(v!==undefined)headers.set(k,Array.isArray(v)?v.join(', '):v);
+      resolve({status:res.statusCode??0,ok:(res.statusCode??0)>=200&&(res.statusCode??0)<300,headers,body:Readable.toWeb(res)});
+    });
+    req.on('error',reject);
+    req.end();
+  });
 }
 async function read(response,limit){
   const reader=response.body?.getReader();if(!reader)throw Error('The IPTV server returned no data.');
@@ -56,8 +84,9 @@ export function createIptvOrg({fetchImpl=fetch,now=Date.now,catalogChannels}={})
   async function request(value,signal){
     let url=publicUrl(value);
     for(let redirects=0;redirects<6;redirects++){
-      await publicHost(url);
-      const response=await fetchImpl(url.href,{redirect:'manual',signal});
+      let response;
+      if(fetchImpl===fetch)response=await pinnedRequest(url,signal);
+      else{await publicHost(url);response=await fetchImpl(url.href,{redirect:'manual',signal});}
       if([301,302,303,307,308].includes(response.status)){
         const location=response.headers.get('location');await discard(response);
         if(!location)throw Error('The IPTV server returned an invalid redirect.');

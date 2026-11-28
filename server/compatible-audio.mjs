@@ -70,10 +70,11 @@ export function audioArguments(input,outputUrl,hevc=false,track=0,start=0) {
     '-f','hls','-hls_segment_type','fmp4','-hls_time','4','-hls_list_size',String(HLS_WINDOW),'-hls_flags','independent_segments',
     '-hls_fmp4_init_filename','init.mp4','-hls_segment_filename',outputUrl+'segment-%06d.m4s','-method','PUT','-http_persistent','1',outputUrl+'main.m3u8'];
 }
-export async function createAudioJob(id,index,input,filename='',track=0,start=0) {
+export async function createAudioJob(id,index,input,filename='',track=0,start=0,options={}) {
   if(!/^[a-f\d]{36}$/.test(id)||!Number.isInteger(index)||index<0)throw new Error('Invalid audio session.');
   await access(ffmpegPath);
-  const offset=start?await keyframeTime(input,start):0;
+  const offset=start?await keyframeTime(input,start,options.signal):0;
+  if(options.signal?.aborted)throw new Error('Audio preparation was cancelled.');
   const job={index,start,offset,track,generation:randomBytes(8).toString('hex'),state:'preparing',closed:false,stopping:false,log:''};
   function fail(message){
     if(job.stopping||job.state==='error')return;

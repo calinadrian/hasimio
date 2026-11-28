@@ -219,7 +219,7 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
         if(startedHere.current&&context.current.getCurrentSession())context.current.endCurrentSession(true);
       }
       // Native casts do not belong to a browser session, so stop them explicitly when this player started them.
-      if(startedHere.current)void fetch(engineUrl('/api/cast/stop'),{method:'POST',keepalive:true}).catch(()=>{});
+      if(startedHere.current&&!context.current)void fetch(engineUrl('/api/cast/stop'),{method:'POST',keepalive:true}).catch(()=>{});
     };
   },[]);
 
@@ -256,6 +256,7 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
       const request=new castApi.chrome.media.LoadRequest(mediaInfo);
       request.currentTime=Math.max(0,media.position||0);
       await session.loadMedia(request);
+      if(!mounted.current)return {ok:true,device:session.getCastDevice()?.friendlyName||'your TV'};
       startedHere.current=true;
       setStatus('connected');
       const name=session.getCastDevice()?.friendlyName||'your TV';
@@ -263,7 +264,7 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
       return {ok:true,device:name};
     }catch(error){
       const message=castErrorMessage(error);
-      setStatus(castContext.getCurrentSession()?'connected':'ready');
+      if(mounted.current)setStatus(castContext.getCurrentSession()?'connected':'ready');
       return {ok:false,error:message||undefined};
     }
   }

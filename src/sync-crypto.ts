@@ -18,15 +18,18 @@ export async function unseal<T>(value:Sealed,key:string,context='Hasimio sync v1
     return readJsonBytes<T>(new Uint8Array(data));
   }catch{throw Error('The sync data could not be decrypted. Check your recovery code or pair this device again.');}
 }
-export async function pairingKey(){const keys=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);return {privateKey:keys.privateKey,publicKey:await crypto.subtle.exportKey('jwk',keys.publicKey)};}
+export async function pairingKey(){const keys=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits','deriveKey']);return {privateKey:keys.privateKey,publicKey:await crypto.subtle.exportKey('jwk',keys.publicKey)};}
 export async function sharedKey(privateKey:CryptoKey,publicKey:JsonWebKey){
   const peer=await crypto.subtle.importKey('jwk',publicKey,{name:'ECDH',namedCurve:'P-256'},false,[]);
-  const key=await crypto.subtle.deriveKey({name:'ECDH',public:peer},privateKey,{name:'AES-GCM',length:256},true,['encrypt','decrypt']);
-  return encode(new Uint8Array(await crypto.subtle.exportKey('raw',key)));
+  const bits=await crypto.subtle.deriveBits({name:'ECDH',public:peer},privateKey,256);
+  const ikm=await crypto.subtle.importKey('raw',bits,'HKDF',false,['deriveBits']);
+  const derived=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:new TextEncoder().encode('Hasimio pairing v1')},ikm,256);
+  return encode(new Uint8Array(derived));
 }
 // Both screens show this so a relay cannot substitute its own pairing key.
 // 40 bits keeps brute-forcing a matching key impractical within the code lifetime.
 export async function pairingFingerprint(publicKey:JsonWebKey){
+  if(publicKey?.kty!=='EC'||publicKey.crv!=='P-256'||typeof publicKey.x!=='string'||!publicKey.x||typeof publicKey.y!=='string'||!publicKey.y)throw Error('Invalid pairing public key.');
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('Hasimio pairing v1|'+publicKey.x+'|'+publicKey.y)));
   let bits=0n;for(const byte of digest.subarray(0,5))bits=bits<<8n|BigInt(byte);
   const text=Array.from({length:8},(_,i)=>'0123456789ABCDEFGHJKMNPQRSTVWXYZ'[Number(bits>>BigInt(35-i*5)&31n)]).join('');

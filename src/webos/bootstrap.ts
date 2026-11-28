@@ -13,7 +13,7 @@ import './tv.css';
 // Vite handles syntax for Chromium 79. These newer web APIs need runtime
 // fallbacks too; merely lowering the JavaScript build target is insufficient.
 if(!AbortSignal.timeout)AbortSignal.timeout=milliseconds=>{
-  const controller=new AbortController();setTimeout(()=>controller.abort(),milliseconds);return controller.signal;
+  const controller=new AbortController();setTimeout(()=>{try{controller.abort(new DOMException('The operation timed out.','TimeoutError'));}catch{controller.abort();}},milliseconds);return controller.signal;
 };
 if(!AbortSignal.any)AbortSignal.any=signals=>{
   const controller=new AbortController();

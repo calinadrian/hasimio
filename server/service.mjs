@@ -43,7 +43,8 @@ let swept;
 const sweepCache=()=>swept??=Promise.all([cacheRoot,audioRoot].map(dir=>rm(dir,{recursive:true,force:true,maxRetries:3,retryDelay:200}).catch(()=>{})));
 export function createMediaService({clientFactory,inspectionClientFactory,fetchImpl=fetch,allowedOrigins=parseOrigins(process.env.HASIMIO_ALLOWED_ORIGINS),titles=createTitleIndex({dir:cacheDir('titles')}),lan=false,castMediaOrigins,pieceCache=pieceCacheBytes()}={}) {
   let clientPromise;let inspectionClientPromise;const scheduleInspection=createInspectionScheduler();let shuttingDown=false;const inspectionCache=new Map();
-  const sessions=new Map();const searches=new Map();
+  const sessions=new Map();const searches=new Map();let lifecycleQueue=Promise.resolve();
+  const serializeLifecycle=task=>{const work=lifecycleQueue.catch(()=>{}).then(task);lifecycleQueue=work.catch(()=>{});return work;};
   const onlineSubtitles=createOnlineSubtitleService({fetchImpl,romanian:createRomanianSubtitles({fetchImpl,extractRar:readRarSubtitles}),sources:[createSubsRo({fetchImpl,extractRar:readRarSubtitles}),createYify({fetchImpl}),createAddic7ed({fetchImpl})]});
   // Created on first use so engines that never cast do not open discovery sockets or TLS connections.
   let castController;
@@ -60,7 +61,7 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
     if(!promise){promise=(async()=>{await sweepCache();if(pieceCache===0)await mkdir(cacheRoot,{recursive:true});const {default:WebTorrent}=await import('webtorrent');const factory=inspection?inspectionClientFactory:clientFactory;const instance=factory?factory():new WebTorrent({natUpnp:false,natPmp:false,lsd:false,utp:false,maxConns:inspection?12:40,uploadLimit:UPLOAD_LIMIT});instance.on('error',error=>{for(const session of sessions.values())if(session.inspection===inspection)session.error=error.message;if(inspection)inspectionClientPromise=undefined;else clientPromise=undefined;});return instance;})().catch(error=>{if(inspection)inspectionClientPromise=undefined;else clientPromise=undefined;throw error;});if(inspection)inspectionClientPromise=promise;else clientPromise=promise;}
     return promise;
   }
-  async function clearAudio(session){if(session.audioPending){try{await session.audioPending;}catch{/* Failed startup still needs any completed job cleaned. */}}await stopAudioJob(session.audioJob);session.audioJob=undefined;}
+  async function clearAudio(session){session.audioAbort?.abort();session.audioAbort=undefined;if(session.audioPending){try{await session.audioPending;}catch{/* Failed startup still needs any completed job cleaned. */}}await stopAudioJob(session.audioJob);session.audioJob=undefined;}
   async function clearSubtitles(session){if(session.subtitleQueue)await session.subtitleQueue.catch(()=>{});await stopSubtitleJob(session.subtitleJob);session.subtitleJob=undefined;}
   async function stop(id) {const session=sessions.get(id);if(!session)return; sessions.delete(id);clearTimeout(session.timer);session.opening?.abort();session.probeController?.abort();if(session.audioQueue)await session.audioQueue.catch(()=>{});await clearAudio(session);await clearSubtitles(session);for(const stream of session.readers)stream.destroy();if(session.torrent&&!session.torrent.destroyed)await new Promise(resolve=>session.torrent.destroy({destroyStore:true},resolve));}
   function snapshot(session) {session.touched=Date.now();return {id:session.id,state:session.error?'error':session.ready?'ready':'buffering',error:session.error,files:session.files,selected:session.selected,duration:session.duration,audio:audioStatus(session.audioJob,session.id),audioTracks:session.audioTracks,subtitleTracks:session.subtitleTracks,subtitle:subtitleStatus(session.subtitleJob,session.id),numPeers:session.torrent?.numPeers ?? 0,downloadSpeed:session.torrent?.downloadSpeed ?? 0,downloaded:session.memory?session.torrent?.received ?? 0:session.torrent?.downloaded ?? 0,progress:session.memory?reached(session):session.torrent?.progress ?? 0,mediaUrl:session.ready&&session.selected!=null?`/api/torrents/${session.id}/files/${session.selected}`:undefined};}
@@ -80,7 +81,8 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
     },error=>{if(sessions.has(id))session.error=opening.signal.aborted?'Playback stopped.':error?.name==='TimeoutError'?'The debrid service took too long to answer. Try again or choose another source.':error?.message||'The debrid link could not be opened.';}).finally(()=>{session.opening=undefined;});
     return snapshot(session);
   }
-  async function start(input,inspection=false) {
+  function start(input,inspection=false) {return inspection?startInternal(input,true):serializeLifecycle(()=>startInternal(input,false));}
+  async function startInternal(input,inspection=false) {
     if(!inspection&&input?.url!==undefined&&input.infoHash===undefined)return startRemote(input);
     if(!validHash(input.infoHash))throw new Error('A valid torrent info hash is required.');
     const hash=input.infoHash.toLowerCase();
@@ -202,7 +204,7 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
         const [,resource,type,encoded,extras]=clawRoute,key=url.pathname;let item=searches.get(key);
         if(!item||item.expires<Date.now()){
           const id=decodeURIComponent(encoded),promise=resource==='catalog'?catalogTorrentClaw(type,id,Object.fromEntries(new URLSearchParams(extras??'')),fetchImpl):metadataTorrentClaw(type,id,fetchImpl);
-          item={expires:Date.now()+5*60*1000,promise};searches.set(key,item);promise.catch(()=>searches.delete(key));
+          item={expires:Date.now()+5*60*1000,promise};if(searches.size>=300)searches.delete(searches.keys().next().value);searches.set(key,item);promise.catch(()=>searches.delete(key));
         }
         try{return json(res,200,await item.promise);}catch(error){return json(res,502,{error:error.message});}
       }
@@ -212,7 +214,7 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
         const [,provider,type,encoded]=source,id=decodeURIComponent(encoded),debrid=provider==='torrentio'?parseDebrid(req.headers['x-hasimio-debrid']):undefined,key=`${provider}:${type}:${id}${debridTag(debrid)}`;let item=searches.get(key);
         if(!item||item.expires<Date.now()){
           const promise=provider==='ext'?searchExt(type,id,fetchImpl,lookupTitle):['torrentio','comet'].includes(provider)?searchStremioSource(provider,type,id,fetchImpl,debrid):provider==='torrentclaw'?searchTorrentClaw(type,id,fetchImpl):provider==='torrentdownloads'?searchTorrentDownloads(type,id,fetchImpl,lookupTitle):provider==='eztv'?searchEztv(type,id):provider==='yts'?searchYts(type,id,fetchImpl):searchPirateBay(type,id,fetchImpl,lookupTitle);
-          item={expires:Date.now()+5*60*1000,promise};searches.set(key,item);item.promise.catch(()=>searches.delete(key));
+          item={expires:Date.now()+5*60*1000,promise};if(searches.size>=300)searches.delete(searches.keys().next().value);searches.set(key,item);item.promise.catch(()=>searches.delete(key));
         }
         try{return json(res,200,await item.promise);}catch(error){return json(res,502,{error:error.message});}
       }
@@ -303,7 +305,7 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
             if(!Number.isFinite(start)||start<0||(session.duration && start>=session.duration))throw new Error('Choose a time within the video.');
             if(!Number.isInteger(track)||track<0||(track!==0&&!session.audioTracks?.some(item=>item.index===track)))throw new Error('Choose an available audio track.');
             if(session.audioJob?.track!==track||session.audioJob?.start!==start||session.audioJob?.attempt!==attempt)await clearAudio(session);
-            if(!session.audioJob){const index=session.selected;const mediaInput='http://127.0.0.1:'+req.socket.localPort+'/api/torrents/'+session.id+'/files/'+index;session.audioPending=createAudioJob(session.id,index,mediaInput,session.torrent.files[index].name,track,start).then(job=>{job.attempt=attempt;session.audioJob=job;}).finally(()=>{session.audioPending=undefined;});await session.audioPending;}
+            if(!session.audioJob){const index=session.selected;const mediaInput='http://127.0.0.1:'+req.socket.localPort+'/api/torrents/'+session.id+'/files/'+index;const abort=new AbortController();session.audioAbort=abort;session.audioPending=createAudioJob(session.id,index,mediaInput,session.torrent.files[index].name,track,start,{signal:abort.signal}).then(job=>{job.attempt=attempt;session.audioJob=job;}).finally(()=>{session.audioPending=undefined;if(session.audioAbort===abort)session.audioAbort=undefined;});await session.audioPending;}
           };
           const operation=(session.audioQueue??Promise.resolve()).catch(()=>{}).then(mutate);session.audioQueue=operation;await operation;
           return json(res,req.method==='POST'?202:200,snapshot(session));
@@ -328,6 +330,6 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
       return json(res,404,{error:'Unknown local streaming endpoint.'});
     }catch(error){if(!res.headersSent)json(res,400,{error:error.message || 'The local streaming service could not complete this request.'});else res.destroy();}
   }
-  async function close() {shuttingDown=true;clearInterval(cleanup);await actorPhotos.close();await people.close();await titles.close();if(castController)await castController.close();for(const id of [...sessions.keys()])await stop(id);for(const pending of [clientPromise,inspectionClientPromise])if(pending){const instance=await pending;if(!instance.destroyed)await new Promise(resolve=>instance.destroy(resolve));}}
+  async function close() {shuttingDown=true;clearInterval(cleanup);await actorPhotos.close();await people.close();await titles.close();if(castController)await castController.close();for(const id of [...sessions.keys()])await stop(id);for(const pending of [clientPromise,inspectionClientPromise])if(pending){try{const instance=await pending;if(instance&&!instance.destroyed)await new Promise(resolve=>instance.destroy(resolve));}catch{/* Ignore failed client initialization during shutdown. */}}}
   return {handle,close};
 }

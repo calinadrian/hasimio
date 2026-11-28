@@ -66,10 +66,19 @@ export async function searchOnlineSubtitles(id,filename,fetchImpl=fetch){
 }
 export async function downloadOnlineSubtitle(file,fetchImpl=fetch){
   if(!/^\d{1,12}$/.test(file))throw new Error('Choose a subtitle from the online list.');
-  let response;try{response=await fetchImpl(`https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/${file}`,{signal:AbortSignal.timeout(30000)});}catch{throw new Error('The subtitle download could not be reached. Try another subtitle.');}
+  let response;try{response=await fetchImpl(`https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/${file}`,{signal:AbortSignal.timeout(30000),redirect:'error'});}catch{throw new Error('The subtitle download could not be reached. Try another subtitle.');}
   if(!response.ok)throw new Error(`The subtitle download returned HTTP ${response.status}. Try another subtitle.`);
   if(Number(response.headers.get('content-length'))>MAX_SUBTITLE_BYTES)throw new Error('This subtitle file is too large.');
-  const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>MAX_SUBTITLE_BYTES)throw new Error('This subtitle file is too large.');
+  const reader=response.body?.getReader?.();
+  let bytes;
+  if(reader){
+    const chunks=[];let total=0;
+    try{while(true){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>MAX_SUBTITLE_BYTES)throw new Error('This subtitle file is too large.');chunks.push(value);}}
+    catch(error){await reader.cancel().catch(()=>{});throw error;}
+    bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+  }else{
+    bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>MAX_SUBTITLE_BYTES)throw new Error('This subtitle file is too large.');
+  }
   return new TextDecoder('utf-8').decode(bytes);
 }
 

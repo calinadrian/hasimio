@@ -177,8 +177,8 @@ export default function App() {
     return () => { live = false; controller.abort(); clearTimeout(timer); clearTimeout(retry); clearTimeout(store); };
   },[addons,query,filter,refresh]);
   useEffect(() => {
-    if (selected) dialog.current?.showModal(); else dialog.current?.close();
-  },[selected?.id]);
+    if (selected) { if (!dialog.current?.open) dialog.current?.showModal(); } else if (dialog.current?.open) dialog.current?.close();
+  },[Boolean(selected)]);
   useEffect(() => { if (!selected) return; const request = ++streamRequest.current; setStreams([]); setStreamError(''); setStreamLoading(true); const id = episode || selected.id; setStreamsFor(id);
     if (selected.type !== 'movie' && !episode) {setStreamLoading(false);return;}
     if (selected.id.startsWith('open:')) { setStreams(addons.some(a => a.builtin && a.enabled) ? demoStreams(selected.id) : []); setStreamLoading(false); return; }

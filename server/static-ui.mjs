@@ -20,7 +20,8 @@ export async function serveStatic(root,req,res) {
   let info;try {info=file&&await stat(file);}catch {/* Missing files are a 404 below. */}
   if(!info?.isFile()){res.writeHead(404,{...headers,'Content-Type':'text/plain; charset=utf-8'});return res.end('Not found.\n');}
   const type=TYPES[path.extname(file).toLowerCase()]||'application/octet-stream';
-  res.writeHead(200,{...headers,'Content-Type':type,'Content-Length':info.size,'Cache-Control':pathname.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache',...(type==='application/zip'?{'Content-Disposition':`attachment; filename="${path.basename(file)}"`}:{})});
+  const csp=type.startsWith('text/html')?{'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob:; media-src 'self' https: http: blob:; connect-src 'self' https: http: ws: wss:; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"}:{};
+  res.writeHead(200,{...headers,...csp,'Content-Type':type,'Content-Length':info.size,'Cache-Control':pathname.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache',...(type==='application/zip'?{'Content-Disposition':`attachment; filename="${path.basename(file)}"`}:{})});
   if(req.method==='HEAD')return res.end();
   const stream=createReadStream(file);stream.on('error',()=>res.destroy());res.once('close',()=>stream.destroy());stream.pipe(res);
 }
