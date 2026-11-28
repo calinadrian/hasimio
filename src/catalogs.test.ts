@@ -296,6 +296,17 @@ describe('search top results',()=>{
 });
 
  it('puts exact names and anime aliases ahead of more popular containing titles',()=>{
-  const items:Meta[]=[{id:'a',type:'movie',name:'From Dusk Till Dawn',votes:999999},{id:'b',type:'series',name:'From',votes:1000},{id:'c',type:'series',name:'Other Name',category:'anime',aliases:['From']}];
+  const items:Meta[]=[{id:'a',type:'movie',name:'From Dusk Till Dawn',votes:380000},{id:'b',type:'series',name:'From',votes:217000},{id:'c',type:'series',name:'Other Name',category:'anime',aliases:['From'],votes:40000}];
   expect(topResults([{items}],'From').map(m=>m.id)).toEqual(['b','c','a']);
+ });
+ it('lets a far more popular whole-word match lead over a little-seen exact name',()=>{
+  const items:Meta[]=[{id:'s',type:'series',name:'Star',votes:5668},{id:'w',type:'movie',name:'Star Wars',votes:1600000},{id:'g',type:'series',name:'Stargate SG-1',votes:150000}];
+  expect(topResults([{items}],'star').map(m=>m.id)).toEqual(['w','g','s']);
+  // Starting a longer word is not containing the query: Umbre keeps first place over The Umbrella Academy.
+  expect(topResults([{items:[{id:'u',type:'series',name:'The Umbrella Academy',votes:320000},{id:'r',type:'series',name:'Umbre',votes:12700}]}],'umbre').map(m=>m.id)).toEqual(['r','u']);
+ });
+ it('keeps only matching titles in Top results, but keeps a source’s looser matches in its own row',()=>{
+  const items:Meta[]=[{id:'f',type:'series',name:'Las Fierbinti',votes:3206},{id:'k',type:'series',name:'The Mysterious Cities of Gold',category:'anime',votes:1532}];
+  expect(topResults([{items}],'las fierbinti',12,{matchesOnly:true}).map(m=>m.id)).toEqual(['f']);
+  expect(topResults([{items}],'las fierbinti').map(m=>m.id)).toEqual(['f','k']);
  });

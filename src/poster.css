@@ -69,3 +69,19 @@
 .poster-slot:hover .poster-remove,.poster-slot:focus-within .poster-remove{opacity:1}
 .poster-remove:hover{background:#e0e0e0;color:#141414}
 @media(hover:none){.poster-remove{opacity:1}}
+
+/* Hover and keyboard focus reveal rating and genres at the foot of the artwork, so a title can be
+   judged without opening it. Cards that play on click (Continue watching) keep the Play glyph. */
+.poster-peek{position:absolute;right:0;bottom:0;left:0;z-index:2;display:flex;flex-direction:column;gap:3px;padding:44px 12px 11px;background:linear-gradient(0deg,#000000e6 0%,#000000b3 45%,#00000000 100%);color:#d6d6d6;font-size:12px;line-height:1.35;opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;pointer-events:none}
+.poster-peek>b{font-size:14px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.poster-peek>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.poster-card.is-watching .poster-peek{padding-bottom:14px}
+.poster-card.has-peek:focus-visible .poster-peek{opacity:1;transform:none}
+.poster-card.has-peek:focus-visible .poster-open{opacity:0}
+@media(hover:hover){
+  .poster-card.has-peek .poster-open{display:none}
+  .poster-card.has-peek:hover .poster-peek{opacity:1;transform:none}
+}
+:root[data-card-size=small] .poster-peek{padding:36px 9px 8px;font-size:11px}
+:root[data-card-size=small] .poster-peek>b{font-size:13px}
+@media(prefers-reduced-motion:reduce){.poster-peek{transition:none;transform:none}}

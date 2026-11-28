@@ -13,10 +13,16 @@ describe('Discover layout',() => {
     expect(discoverLayout(rows).map(r => r.key)).toEqual([
       'continue',
       'top-10','because:movie:tt1','org.hasimio.titles:movie:popular','org.hasimio.titles:movie:action','org.hasimio.titles:movie:comedy','org.hasimio.titles:movie:gems',
-      'because:series:tt2','org.hasimio.titles:series:popular','org.hasimio.titles:series:new','org.hasimio.titles:series:crime','org.hasimio.titles:series:top-rated',
+      'because:series:tt2','org.hasimio.titles:series:popular','org.hasimio.titles:series:new','org.hasimio.titles:series:crime',
       'org.hasimio.kitsu:anime:kitsu-anime-trending','org.hasimio.kitsu:anime:kitsu-anime-airing',
-      'other.addon:movie:top',
+      'org.hasimio.titles:series:top-rated','other.addon:movie:top',
     ]);
+    expect(discoverLayout(rows).map(r => r.section)).toEqual([undefined,'movie','movie','movie','movie','movie','movie','series','series','series','series','anime','anime','more','more']);
+  });
+  it('shows only the favourite category rows of each section on the home',() => {
+    const rows = ['action','comedy','thriller','scifi','horror','family'].map(id => t('movie',id));
+    const affinity = genreAffinity([meta('a',['Horror'])]);
+    expect(discoverLayout(rows,affinity,3).map(r => r.key)).toEqual(['horror','action','comedy'].map(id => `org.hasimio.titles:movie:${id}`));
   });
   it('leads the category rows with the genres watched most',() => {
     const rows = [t('movie','action'),t('series','crime'),t('movie','horror')];
@@ -27,7 +33,7 @@ describe('Discover layout',() => {
   });
   it('keeps every row, including ones it does not know, when no Hasimio rows are present',() => {
     const rows = [row('a'),row('b'),{title:'Starter picks',items:[meta('s')]}];
-    expect(discoverLayout(rows)).toEqual(rows);
+    expect(discoverLayout(rows)).toEqual(rows.map(r => ({...r,section:'more'})));
   });
 });
 

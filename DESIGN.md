@@ -138,7 +138,7 @@ Use native labeled selects with consistent grey field treatment and 48px minimum
 
 ### Browsing and feedback
 
-Poster shelves retain saved marks, keyboard focus and hover overlays. Toasts, buffering and extension settings inherit the grey surfaces. The torrent buffering screen keeps cancellation visible, supports file selection and shows actionable failure recovery. Its status strip shows actual peer and transfer data.
+Poster shelves retain saved marks (left off in the Library, where every title is saved), keyboard focus and hover overlays. Toasts, buffering and extension settings inherit the grey surfaces. The torrent buffering screen keeps cancellation visible, supports file selection and shows actionable failure recovery. Its status strip shows actual peer and transfer data.
 
 Removing a library title or an extension shows a toast with Undo; the toast pauses while hovered or focused and renders inside the details dialog when it is open.
 
@@ -190,15 +190,19 @@ Sync onboarding is progressive: Start syncing is the first-device action; Connec
 
 Discovery shelves use compact round arrows beside the shelf heading that advance almost one visible row, touch and trackpad scrolling, and left/right keyboard movement between focused covers. Load the next catalog page automatically near the end; keep a compact loading indicator and explicit retry on failure. Search and Library grids retain their layout and load near the last visible result. Remove Load more from row headings. Title details provide previous/next controls within the originating shelf, fetching another page when needed. Closing details retains shelf scroll; pending navigation must not reopen a closed dialog.
 
+Discover's All tab opens with Continue watching and New this week, then groups its rows under Movies, Series and Anime headings (30px Manrope, a thin divider above, and an "All movies/series/anime" link that switches to that tab). Each section leads with its Top 10, Because you watched, Popular and New rows, then the four category rows that best match recently watched genres, then hidden gems (and Romanian series). Rows from other extensions follow under More to explore. The Movies, Series and Anime tabs list every category and the all-time lists (Critically acclaimed, Popular and Top-rated anime) without headings. A title appears once on the page, in the first row that shows it near its start. Shelves scroll sideways only, so a mouse wheel over a row always scrolls the page.
+
+Hovering or keyboard-focusing a poster that opens details reveals its IMDb rating and first two genres along the foot of the artwork over a dark fade. Cards that start playback on click (Continue watching) keep the Play glyph instead. The TV keeps its own focus treatment.
+
 Poster cards keep title and year/type together without reserved blank title rows. Completed playback uses a small Watched badge on the cover, including episode context for series, rather than a 100% track. Unfinished playback shows a thin inset track at the bottom of the artwork and one compact episode/time-left line below the metadata. Controls never cover the artwork with tall side panels.
 
-Shelf headings open a dedicated full collection grid with automatic loading as the last row approaches and Back to Discover. Search orders normalized exact names and anime aliases first, then word matches and popularity. Include anime without IMDb vote counts in Top results; enforce exact priority in the local database before limiting the result page.
+Shelf headings open a dedicated full collection grid with automatic loading as the last row approaches and Back to Discover. Search orders normalized exact names and anime aliases first, unless a far more popular title holds the query as whole words (“star” opens with Star Wars, not a little-seen series called Star), then titles whose words match or start with the query, most popular first. Top results lists only such matches, never the fuzzy typo matches that sources add; each type row (Movies, Series, Anime) keeps them after its matches. Include anime without IMDb vote counts in Top results; enforce exact priority in the local database before limiting the result page.
 
 
 ### Shared Apple-inspired controls
 
 Action buttons use consistent 44px minimum heights, neutral primary/secondary fills, 12px corners and white keyboard focus. Icon actions are 44px circles. Segmented controls use an inset grey selected surface. All single-select dropdowns share the same rounded trigger and a dark 16px-radius, scrollable picker with grey hovered/selected options and white checkmarks; use native customizable select where supported, retaining native keyboard/type-ahead/change semantics and standard select fallback elsewhere. Apply the same system to genres, Live TV servers, seasons, source sorting/quality, Progress sorting, audio, subtitles and playback settings. Keep cards, calendar cells, media artwork, toggles and caption-color swatches semantically distinct.
 
-Cast uses horizontally scrollable neutral person buttons with actor name, character role and a simple avatar. Clicking opens an actor credit grid with a Movies/TV series filter and Back to Discover. Search lists Actors separately above title results. Expose index preparation, errors and Retry without blocking sources, episode selection or ordinary title search.
+Cast uses horizontally scrollable neutral person buttons with actor name, character role and a simple avatar. Clicking opens an actor credit grid with a Movies/TV series filter and Back to Discover. Search lists Actors separately, right after Top results, or first when no title matches (an actor's name). Expose index preparation, errors and Retry without blocking sources, episode selection or ordinary title search.
 
 Actor photos are fetched independently of credits, matched through IMDb IDs and cached in a separate photo database. Cast and actor-search cards use circular portraits; actor pages use a larger portrait and a visible photographer/license link to the Commons source. Fall back to the avatar on missing photos or failed images; keep actor navigation available throughout.

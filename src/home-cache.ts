@@ -7,8 +7,9 @@ import type {Addon,Meta} from './media';
 // The copy stays on this device: device sync only reads its own keys.
 const cacheKey='hasimio:home-rows:v1';
 const DESCRIPTION_LIMIT=320;
-// PC catalogs return up to 100 titles a page; the first screenfuls are enough to start on.
-const ITEM_LIMIT=40;
+// Catalogs return up to 50 titles a page; the first screenfuls are enough to start on, and the home
+// has about twenty rows, so keeping more would fill profile storage for titles nobody sees at launch.
+const ITEM_LIMIT=20;
 type SavedRow=Pick<CatalogRow,'key'|'title'|'source'|'items'|'skip'|'hasMore'>;
 
 const rowKey=(addon:Addon,catalog:CatalogRow['catalog'])=>`${addon.manifest.id}:${catalog.type}:${catalog.id}`;

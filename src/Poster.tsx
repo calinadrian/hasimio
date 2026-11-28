@@ -6,6 +6,7 @@ import {backdropSources,posterSources} from './poster-artwork';
 import {posterTitles} from './poster-registry';
 import {type CardProgress} from './playback-progress';
 import {playbackTime} from './player-utils';
+import {isWebOS} from './webos/platform';
 import './poster.css';
 
 /** "51m left", "1h 39m left": readable at a glance, unlike 1:39:26. */
@@ -43,6 +44,17 @@ function TitleCard({meta}:{meta:Meta}){
   </span>;
 }
 
+/** What hovering or focusing a card reveals: rating and the first genres, to judge a title before opening it. */
+export function peekLine(meta:Pick<Meta,'imdbRating'|'genres'>){
+  const rating=Number.parseFloat(String(meta.imdbRating??''));
+  return {rating:Number.isFinite(rating)&&rating>0?rating.toFixed(1):undefined,genres:(meta.genres??[]).slice(0,2)};
+}
+function Peek({meta}:{meta:Meta}){
+  const {rating,genres}=peekLine(meta);
+  if(!rating&&!genres.length)return null;
+  return <span className="poster-peek" aria-hidden="true">{rating&&<b>★ {rating}</b>}{genres.length>0&&<span>{genres.join(' · ')}</span>}</span>;
+}
+
 function ProgressTrack({meta,progress}:{meta:Meta;progress:CardProgress}){
   return <span className="poster-playback-track" role="progressbar" aria-label={`${meta.name}${progress.episode?` ${progress.episode}`:''} playback progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} aria-valuetext={`${playbackTime(progress.position)} of ${playbackTime(progress.duration)}`}><span style={{width:`${Math.max(3,progress.percent)}%`}}/></span>;
 }
@@ -60,19 +72,26 @@ function withRemove(meta:Meta,card:React.ReactElement,{onRemove,removeLabel}:Rem
  * are and how long is left, and the bar runs along the poster's bottom edge.
  * A ranked card (Top 10) puts its large outlined number beside the poster.
  */
-export default function Poster({meta,onClick,saved,progress,rank,...removable}:{meta:Meta;onClick:()=>void;saved:boolean;progress?:CardProgress;rank?:number}&Removable){
+/**
+ * `plays` marks cards whose click starts playback (Continue watching): they keep the Play glyph on
+ * hover. Every other card opens details, so hovering it shows the rating and genres instead.
+ */
+export default function Poster({meta,onClick,saved,progress,rank,plays=false,...removable}:{meta:Meta;onClick:()=>void;saved:boolean;progress?:CardProgress;rank?:number;plays?:boolean}&Removable){
+  // The TV moves by focus, not pointer, and keeps its own focus treatment.
+  const peek=!plays&&!isWebOS;
   const label=mediaKind(meta);
   const status=progress?.status??(progress?.completed?'Watched':progress?.episode??'Continue');
   const accessibleLabel=[rank?`Number ${rank}`:'',meta.name,meta.releaseInfo||'Year unavailable',label,saved?'In your library':'',progress?status:''].filter(Boolean).join(', ');
   const watching=!!progress&&!progress.completed;
   const episode=watching?shortEpisode(progress.episode):undefined;
-  return withRemove(meta,<button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card'+(watching?' is-watching':'')+(rank?' ranked':'')} aria-label={accessibleLabel} onClick={onClick}>
+  return withRemove(meta,<button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card'+(watching?' is-watching':'')+(rank?' ranked':'')+(peek?' has-peek':'')} aria-label={accessibleLabel} onClick={onClick}>
     {rank!==undefined&&<span className="rank-number" aria-hidden="true">{rank}</span>}
     <div className="poster-image">
       <PosterImage meta={meta}/>
       <TitleCard meta={meta}/>
       {saved&&<span className="saved-mark" title="In your library" aria-hidden="true"><Check size={13} strokeWidth={3}/></span>}
       <span className="poster-open" aria-hidden="true"><Play size={28} fill="currentColor" aria-hidden="true"/></span>
+      {peek&&<Peek meta={meta}/>}
       {progress?.completed&&<span className="poster-tag" title={status}><Check size={12} strokeWidth={3}/>{finishedTag(status)}</span>}
       {watching&&<ProgressTrack meta={meta} progress={progress}/>}
     </div>

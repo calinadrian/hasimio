@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {finishedTag,shortEpisode,timeLeft} from './Poster';
+import {finishedTag,peekLine,shortEpisode,timeLeft} from './Poster';
 
 describe('poster card info line',()=>{
   it('says how long is left in words',()=>{
@@ -19,5 +19,13 @@ describe('poster card info line',()=>{
     expect(finishedTag('Caught up')).toBe('Caught up');
     expect(finishedTag('Watched through S1 · E3/8')).toBe('Watched');
     expect(finishedTag('3/8 episodes watched')).toBe('3/8 watched');
+  });
+});
+
+describe('poster peek',()=>{
+  it('shows a one-decimal rating and at most two genres, and nothing it does not know',()=>{
+    expect(peekLine({imdbRating:'8',genres:['Action','Adventure','Sci-Fi']})).toEqual({rating:'8.0',genres:['Action','Adventure']});
+    expect(peekLine({imdbRating:'n/a'})).toEqual({rating:undefined,genres:[]});
+    expect(peekLine({imdbRating:'0',genres:[]})).toEqual({rating:undefined,genres:[]});
   });
 });

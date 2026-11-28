@@ -132,3 +132,16 @@ html.home-idle-off .hero-backdrop,html.home-idle-off .hero-keyart{visibility:hid
   .poster-row.ranked-row{grid-auto-columns:calc(42% * 1.32)}
 }
 @media(prefers-reduced-motion:reduce){.billboard .hero-backdrop{transition:none}}
+
+/* ---------- “All” home sections: Movies, Series, Anime ---------- */
+/* A quiet heading above each group of rows, larger than a row title, with a link to that tab. */
+.discover-section{display:flex;align-items:baseline;gap:16px;margin:56px 0 -6px;padding-top:22px;border-top:1px solid #262626}
+.discover-section>h2{font-size:30px;font-weight:700;letter-spacing:-.5px;color:#f2f2f2}
+.filter-bar{scroll-margin-top:88px}
+.discover-section>button{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 4px;font-size:14px;font-weight:600;color:#a8a8a8}
+.discover-section>button:hover{color:#fff}
+.discover-section>button>svg{transition:transform .15s}
+.discover-section>button:hover>svg{transform:translateX(3px)}
+.after-billboard .discover-section+.media-section{margin-top:14px}
+@media(max-width:760px){.discover-section{margin-top:40px;padding-top:16px}.discover-section>h2{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.discover-section>button>svg{transition:none}}

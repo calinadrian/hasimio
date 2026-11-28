@@ -4,6 +4,7 @@ import {kitsuCatalog,kitsuSeries} from '../shared/kitsu.mjs';
 import {groupAnimeSeries,imdbAnimeMatch} from './anime-series';
 import {torrentClawManifest} from '../shared/torrentclaw-manifest.mjs';
 import {titleCatalogs,titleCatalogsVersion,titleCategory} from '../shared/title-categories.mjs';
+import {rankSearch} from './search-rank';
 import { type Addon, type Meta, type Manifest, cinemetaUrl, kitsuUrl, titlesUrl, demoAddon, getJson, resourceUrl, supports, validRelease } from './media';
 
 // Hasimio owns its catalogs: anime through its Kitsu adapter, movies and series through its own title index.
@@ -69,16 +70,12 @@ export const sourceMigrations:[flag:string,apply:(existing:Addon[])=>Addon[]][] 
 export function addDefaultCatalogs(existing: Addon[]) {
   return [...existing,...[titles,kitsu].filter(source => !existing.some(a => a.manifest.id === source.manifest.id || a.url === source.url))];
 }
-// Search shows one row of the most popular matches across movies and series. Like the title index,
-// names whose words start with the query words come first, so “it” lists It ahead of Spirited Away.
-export function topResults(rows:{items:Meta[]}[], query:string, limit = 12) {
-  const words = (text:string) => text.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’]/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const wanted = words(query);
-  const wordStart = (meta:Meta) => [meta.name,meta.originalName].some(title => { const name = words(title??''); return wanted.every(word => name.some(part => part.startsWith(word))); });
-  const exact = (meta:Meta) => [meta.name,...(meta.aliases??[])].some(name=>words(name).join('')===wanted.join(''));
+// Search shows one row of the best matches across movies, series and anime (search-rank.ts): exact
+// names, unless a far more popular title contains the query as whole words, then word matches by
+// popularity. Each search row is ordered the same way, keeping the source's looser matches at its end.
+export function topResults(rows:{items:Meta[]}[], query:string, limit = 12, {matchesOnly = false}:{matchesOnly?:boolean} = {}) {
   const seen = new Set<string>();
-  return groupAnimeSeries(rows.flatMap(row => row.items).filter(meta => !seen.has(`${meta.type}:${meta.id}`) && seen.add(`${meta.type}:${meta.id}`))
-    .sort((a,b) => Number(exact(b))-Number(exact(a)) || Number(wordStart(b))-Number(wordStart(a)) || (b.votes??0)-(a.votes??0))).slice(0,limit);
+  return groupAnimeSeries(rankSearch(rows.flatMap(row => row.items).filter(meta => !seen.has(`${meta.type}:${meta.id}`) && seen.add(`${meta.type}:${meta.id}`)),query,{matchesOnly})).slice(0,limit);
 }
 export function removeBundledTitle(existing:Meta[]) {
   return existing.filter(meta=>!(meta.id==='tt28504410'&&meta.type==='series'));
@@ -91,9 +88,11 @@ export function catalogSelection(addons: Addon[], query: string, filter: string)
     if (filter === 'Movies' && c.type !== 'movie') return false;
     if (filter === 'Series' && c.type !== 'series') return false;
     if (query && !c.extra?.some(e => e.name === 'search')) return false;
-    // “All” shows the home categories (shared/title-categories.mjs); the Movies and Series tabs show every one.
+    // “All” shows the home categories (shared/title-categories.mjs); the Movies, Series and Anime tabs show
+    // every row, including the all-time lists that mostly repeat the categories' leaders.
     // The TV keeps its short home; category rows are for the Movies and Series tabs there.
-    if (filter === 'All' && !query && addon.manifest.id === titles.manifest.id && titleCategory(c.type,c.id) && (isWebOS || !titleCategory(c.type,c.id)!.home)) return false;
+    if (filter === 'All' && !query && addon.manifest.id === titles.manifest.id && (c.id === 'top-rated' && !isWebOS || titleCategory(c.type,c.id) && (isWebOS || !titleCategory(c.type,c.id)!.home))) return false;
+    if (filter === 'All' && !query && !isWebOS && addon.manifest.id === kitsu.manifest.id && (c.id === 'kitsu-anime-popular' || c.id === 'kitsu-anime-rating')) return false;
     return !c.extra?.some(e => e.isRequired && (e.name !== 'search' || !query));
   }).map(catalog => ({addon,catalog})));
 }
@@ -109,7 +108,8 @@ export async function loadCatalog(addon:Addon, catalog:Manifest['catalogs'][numb
   let items:Meta[] = result.metas.filter(m => m && typeof m.id === 'string' && typeof m.name === 'string').map(m => ({...m,type:m.type || catalog.type,category:anime ? 'anime' as const : m.category,sourceUrl:addon.url}));
   if(query)items=topResults([{items}],query,items.length);
   const label = anime ? 'Anime' : catalog.type === 'series' ? 'Series' : catalog.type === 'movie' ? 'Movies' : catalog.type;
-  const title = catalog.name ? /movie|series|anime/i.test(catalog.name) ? catalog.name : `${catalog.name} · ${label}` : `${addon.manifest.name} · ${label}`;
+  // Search results are named by what they hold; browsing keeps the catalog's own name.
+  const title = query ? label : catalog.name ? /movie|series|anime/i.test(catalog.name) ? catalog.name : `${catalog.name} · ${label}` : `${addon.manifest.name} · ${label}`;
   if(isWebOS)items=items.slice(0,30);
   return {key:`${addon.manifest.id}:${catalog.type}:${catalog.id}`,title,source:addon.manifest.name,items,addon,catalog,skip:'nextSkip' in result && Number.isSafeInteger(result.nextSkip) && Number(result.nextSkip)>skip ? Number(result.nextSkip) : skip+(isWebOS?Math.min(30,result.metas.length):result.metas.length),hasMore:(result.hasMore ?? items.length > 0) && !!catalog.extra?.some(e => e.name === 'skip')};
 }
