@@ -11,6 +11,7 @@ import {mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {removeStaleTemps,CACHE_PRAGMAS,INDEX_BUILD_PRAGMAS,writeCacheBatch} from './paths.mjs';
 import {romanianSeries,romanianSeriesIds,romanianCatalog} from '../shared/romanian-series.mjs';
+import {titleCatalogs,titleCatalogsVersion,titleCategory} from '../shared/title-categories.mjs';
 
 export const datasetBase='https://datasets.imdbws.com';
 export const tvmazeApi='https://api.tvmaze.com';
@@ -23,6 +24,7 @@ export const MIN_VOTES=1000;
 // often only reachable through this index, so series need far fewer. Romanian shows need none.
 export const MIN_SERIES_VOTES=25;
 const NEW_SERIES_VOTES=100;
+const NEW_MOVIE_VOTES=2000;
 // Raise when the build changes what an index contains, so existing installations rebuild.
 const INDEX_VERSION='3';
 const PAGE=50;
@@ -34,15 +36,32 @@ const TREND_MIN_MS=3*DAY_MS;
 // Titles with fewer votes can climb Popular on a burst of ratings from a small audience (a fan
 // campaign, say), so they follow the titles that have them.
 const TREND_VOTES=10000;
-const searchAndSkip=[{name:'search'},{name:'skip'}];
-// Titles that share genres with the one named in the required `similar` extra, so Discover never lists them as rows.
-export const similarCatalogs=['movie','series'].map(type=>({id:'similar',type,name:'More like this',extra:[{name:'similar',isRequired:true},{name:'skip'}]}));
 export const titleIndexManifest={
-  id:'org.hasimio.titles',name:'Hasimio Titles',version:'1.2.0',
+  id:'org.hasimio.titles',name:'Hasimio Titles',version:titleCatalogsVersion,
   description:'Hasimio’s own movie and series index, built locally from IMDb’s public datasets. Wikipedia adds movie posters; TVmaze adds series artwork and episode air dates.',
   types:['movie','series'],idPrefixes:['tt'],resources:['catalog','meta'],
-  catalogs:[{id:'popular',type:'movie',name:'Popular movies',extra:searchAndSkip},{id:'popular',type:'series',name:'Popular series',extra:searchAndSkip},{id:'new',type:'series',name:'New series',extra:[{name:'skip'}]},{id:'romanian',type:'series',name:'Romanian series',extra:[{name:'skip'}]},{id:'top-rated',type:'movie',name:'Top-rated movies',extra:[{name:'skip'}]},{id:'top-rated',type:'series',name:'Top-rated series',extra:[{name:'skip'}]},...similarCatalogs],
+  catalogs:titleCatalogs,
 };
+// Category rows (shared/title-categories.mjs) rank this many of their most rated matches.
+const CATEGORY_POOL=600;
+const hasGenre="instr(','||coalesce(genres,'')||',',','||?||',')>0";
+// A stable 0–1 value per title and day, so category rows shuffle a little each day but not while browsing.
+function dailyJitter(id,day){let hash=2166136261;const text=id+':'+day;for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}return (hash>>>0)/4294967296;}
+// Rating counts most, reach second (votes^0.3, so a fan-voted title cannot outrank a widely seen one on
+// rating alone), recent releases get a lift, and a ±10% daily jitter keeps the home from feeling static.
+export function rankCategory(rows,{year,day}){
+  const score=row=>Math.pow(row.rating??0,3)*Math.pow(row.votes,0.3)*(row.start>=year-3?1.3:row.start>=year-8?1.1:1)*(0.9+0.2*dailyJitter(row.id,day));
+  return rows.map(row=>({row,score:score(row)})).sort((a,b)=>b.score-a.score||(a.row.id<b.row.id?-1:1)).map(entry=>entry.row);
+}
+function categoryRows(index,category,now,skip){
+  const year=new Date(now).getFullYear(),where=['type=?','start>=?','votes>=?','rating IS NOT NULL'],params=[category.type,year-category.years,category.votes];
+  if(category.maxVotes){where.push('votes<=?');params.push(category.maxVotes);}
+  if(category.rating){where.push('rating>=?');params.push(category.rating);}
+  if(category.genres?.length){where.push(`(${category.genres.map(()=>hasGenre).join(' OR ')})`);params.push(...category.genres);}
+  if(category.exclude?.length){where.push(`NOT (${category.exclude.map(()=>hasGenre).join(' OR ')})`);params.push(...category.exclude);}
+  const pool=index.prepare(`SELECT * FROM titles WHERE ${where.join(' AND ')} ORDER BY votes DESC,id LIMIT ?`).all(...params,CATEGORY_POOL);
+  return rankCategory(pool,{year,day:Math.floor(now/86400000)}).slice(skip,skip+PAGE);
+}
 
 export function normalize(value) { return String(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim(); }
 const field = value => value === '\\N' || value === '' ? undefined : value;
@@ -382,10 +401,12 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
       found=index.prepare(`SELECT * FROM titles WHERE type=? AND start>=? ORDER BY ${trending ? `votes>=${TREND_VOTES} DESC,votes-coalesce(previous,0) DESC,` : ''}votes DESC,id LIMIT ? OFFSET ?`).all(type,new Date(now()).getFullYear()-2,PAGE,skip);
     }
     // IMDb only gives a start year, so this year's shows come first, most rated first.
-    else if (id === 'new') { const year=new Date(now()).getFullYear(); found=index.prepare('SELECT * FROM titles WHERE type=? AND start BETWEEN ? AND ? AND votes>=? ORDER BY start DESC,votes DESC LIMIT ? OFFSET ?').all(type,year-1,year,NEW_SERIES_VOTES,PAGE,skip); }
+    // Movies need more ratings than series to count as a release people are watching.
+    else if (id === 'new') { const year=new Date(now()).getFullYear(); found=index.prepare('SELECT * FROM titles WHERE type=? AND start BETWEEN ? AND ? AND votes>=? ORDER BY start DESC,votes DESC LIMIT ? OFFSET ?').all(type,year-1,year,type === 'movie' ? NEW_MOVIE_VOTES : NEW_SERIES_VOTES,PAGE,skip); }
     else if (id === 'romanian') found=index.prepare('SELECT * FROM titles WHERE type=? AND id IN (SELECT value FROM json_each(?)) ORDER BY votes DESC,start DESC LIMIT ? OFFSET ?').all(type,JSON.stringify(romanian.map(show=>show.id)),PAGE,skip);
     else if (id === 'top-rated') found=index.prepare('SELECT * FROM titles WHERE type=? AND votes>=25000 ORDER BY rating DESC,votes DESC LIMIT ? OFFSET ?').all(type,PAGE,skip);
     else if (id === 'similar') found=similarRows(index,type,String(extras.similar??''),skip);
+    else if (titleCategory(type,id)) found=categoryRows(index,titleCategory(type,id),now(),skip);
     else throw Object.assign(new Error('Unknown Hasimio catalog.'),{status:404});
     // Searches reach many rarely seen titles, and the client has fallback posters, so they wait less for artwork.
     const [metas,live]=await Promise.all([withArt(found.map(row=>titleMeta(row)),query ? 1500 : 3000,query ? 'high' : 'low'),online]);

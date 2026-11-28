@@ -3,7 +3,7 @@ import {gzipSync} from 'node:zlib';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {createTitleIndex,normalize,titleMeta,tvmazeEpisodes} from './title-index.mjs';
+import {createTitleIndex,normalize,rankCategory,titleMeta,tvmazeEpisodes} from './title-index.mjs';
 
 const tsv = (...lines) => gzipSync(lines.map(line=>line.join('\t')).join('\n')+'\n');
 const datasets = {
@@ -108,6 +108,27 @@ describe('Hasimio title index',()=>{
     expect((await titles.catalog('movie','similar',{similar:'tt70'})).metas.map(m=>m.id)).toEqual(['tt71','tt72']);
     expect((await titles.catalog('movie','similar',{similar:'tt404'})).metas).toEqual([]);
     await expect(titles.catalog('movie','similar',{similar:'x'})).rejects.toMatchObject({status:400});
+  });
+  it('serves category rows by genre, era and vote floor, ranked by rating and reach',async()=>{
+    const ratings=tsv(['tconst','averageRating','numVotes'],['tt80','8.0','100000'],['tt81','9.0','200000'],['tt82','7.0','30000'],['tt83','9.0','500000'],['tt84','8.5','20000'],['tt85','8.0','90000'],['tt86','8.6','9000']);
+    const basics=tsv(['tconst','titleType','primaryTitle','originalTitle','isAdult','startYear','endYear','runtimeMinutes','genres'],
+      ['tt80','movie','Hit','Hit','0','2020','\\N','100','Action,Crime'],['tt81','movie','Cartoon','Cartoon','0','2020','\\N','100','Action,Animation'],
+      ['tt82','movie','Quest','Quest','0','2024','\\N','100','Adventure'],['tt83','movie','Too Old','Too Old','0','1990','\\N','100','Action'],
+      ['tt84','movie','Too Few','Too Few','0','2022','\\N','100','Action'],['tt85','movie','Laughs','Laughs','0','2021','\\N','100','Comedy'],
+      ['tt86','movie','Gem','Gem','0','2023','\\N','100','Drama']);
+    dir=await mkdtemp(path.join(tmpdir(),'hasimio-titles-'));
+    const fetchImpl=async url=>{const name=String(url).split('/').at(-1);return String(url).startsWith('https://datasets.imdbws.com/')?new Response({'title.ratings.tsv.gz':ratings,'title.basics.tsv.gz':basics,'title.episode.tsv.gz':tsv(['tconst','parentTconst','seasonNumber','episodeNumber'])}[name]):new Response('',{status:404});};
+    const titles=createTitleIndex({dir,fetchImpl,now:()=>Date.parse('2026-10-28T00:00:00Z')});open=titles;
+    await titles.refresh();
+    expect((await titles.catalog('movie','action')).metas.map(m=>m.id)).toEqual(['tt80','tt82']);
+    expect((await titles.catalog('movie','comedy')).metas.map(m=>m.id)).toEqual(['tt85']);
+    expect((await titles.catalog('movie','gems')).metas.map(m=>m.id).sort()).toEqual(['tt84','tt86']);
+    expect((await titles.catalog('movie','action',{skip:'1'})).metas.map(m=>m.id)).toEqual(['tt82']);
+    await expect(titles.catalog('movie','reality')).rejects.toMatchObject({status:404});
+  });
+  it('ranks category rows by rating before reach, lifting recent releases',()=>{
+    const rows=[{id:'tt1',rating:5.5,votes:900000,start:2010},{id:'tt2',rating:8.5,votes:50000,start:2015},{id:'tt3',rating:8.5,votes:60000,start:2025}];
+    expect(rankCategory(rows,{year:2026,day:0}).map(row=>row.id)).toEqual(['tt3','tt2','tt1']);
   });
   it('keeps lightly rated series, finds them by original title, and lists new and Romanian rows',async()=>{
     const ratings=tsv(['tconst','averageRating','numVotes'],['tt60','7.0','900'],['tt61','7.5','30'],['tt62','8.0','5'],['tt63','6.0','10'],['tt64','6.5','500'],['tt65','7.1','5000'],['tt66','7.2','300']);

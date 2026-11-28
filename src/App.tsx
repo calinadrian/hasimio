@@ -15,6 +15,7 @@ import {defaultEpisode} from './media';
 import PosterImage from './PosterImage';
 import {backdropSources,posterSources,useImage} from './poster-artwork';
 import {featuredCandidates,popularRow,useFeatured} from './featured';
+import {discoverLayout,genreAffinity,withoutRepeats} from './discover-layout';
 import {ProfileMenu,TopNavigation} from './TopNavigation';
 import {ActorSearch,ActorTitles,TitleCast,type Person} from './People';
 import {cachedProgressTitles,storeProgressTitles,progressTitleSeeds,unknownTitleName} from './progress-titles';
@@ -430,7 +431,10 @@ export default function App() {
   const topTenRow = topTenItems.length === 10 ? [{title:'Top 10 movies',key:'top-10',items:topTenItems}] : [];
   // The popular movies shelf would otherwise open with the same ten posters; it continues after them.
   const topTenKeys = new Set(topTenRow.length ? topTenItems.map(m => m.type+':'+m.id) : []);
-  const allRows:{title:string;items:Meta[];key?:string;source?:string;hasMore?:boolean}[] = page === 'Library' ? [...continueRow,...localRows] : [...continueRow,...newThisWeekRow,...becauseRows.slice(0,1),...topTenRow,...becauseRows.slice(1),...topRow,...catalogs,...localRows];
+  // Category rows lead with the genres of what was watched recently.
+  const affinity = useMemo(() => genreAffinity(recentlyWatched(history,knownTitles,30)),[history,knownTitles]);
+  const home = page === 'Discover' && !query.trim() && filter === 'All';
+  const allRows:{title:string;items:Meta[];key?:string;source?:string;hasMore?:boolean}[] = page === 'Library' ? [...continueRow,...localRows] : home ? discoverLayout([...continueRow,...newThisWeekRow,...topTenRow,...becauseRows,...catalogs,...localRows],affinity) : [...continueRow,...newThisWeekRow,...becauseRows.slice(0,1),...topTenRow,...becauseRows.slice(1),...topRow,...catalogs,...localRows];
   const collectionRow=page==='Discover'?allRows.find(row=>(row.key||row.title)===collectionKey):undefined;
   const rows=collectionRow?[collectionRow]:allRows;
   // The billboard features a popular title with wide artwork (featured.ts); the starter pick only covers offline use.
@@ -537,10 +541,13 @@ export default function App() {
       {!addons.some(a => a.manifest.id === titles.manifest.id) && page === 'Discover' && <div className="source-banner"><span className="small-puzzle"><Puzzle size={18}/></span><p><strong>Make room for more.</strong> Add Hasimio Titles for live movie and series catalogs. Featured picks below are a starter selection.</p><button onClick={() => setAddons(previous => replaceCinemeta(previous))}>Add catalog<ArrowUpRight size={15}/></button></div>}{installError && page === 'Discover' && <p className="error" role="alert">{installError}</p>}{catalogError && page === 'Discover' && <p className="error" role="alert">{catalogError}</p>}
       {loading && page === 'Discover' && <div className="loading" role="status"><LoaderCircle className="spin" size={17}/> {query.trim() ? 'Searching titles…' : 'Loading catalogs…'}</div>}
       {page==='Discover'&&query.trim()&&<ActorSearch query={query.trim()} onSelect={openActor}/>}
-      {rows.map(row => {
+      {withoutRepeats(rows.map(row => {
         // Top 10 keeps its ranking: the billboard's title stays in it.
         const ranked = row.key === 'top-10', afterTopTen = row === popularMovies && !collectionRow;
-        const items = ranked ? row.items : filtered(row.items).filter(m => !afterTopTen || !topTenKeys.has(m.type+':'+m.id));
+        return {row,ranked,items:ranked ? row.items : filtered(row.items).filter(m => !afterTopTen || !topTenKeys.has(m.type+':'+m.id))};
+      }),{
+        // On Discover's browse rows a title shows once, in the first row that has it near the start; Continue watching and Top 10 keep theirs.
+        keep:({row,ranked}) => ranked || row.key === 'continue' || page !== 'Discover' || !!query.trim() || !!collectionRow}).map(({row,ranked,items}) => {
         if (!items.length) return null;
         const wrap = !!(collectionRow || (page === 'Library' && row.key !== 'continue') || query), wide = row.key === 'continue' && !wrap;
         const choose = (meta:Meta) => {setBrowseRow(row.key||row.title);void open(meta,undefined,row.key==='continue');};

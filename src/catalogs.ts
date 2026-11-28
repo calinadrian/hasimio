@@ -3,15 +3,14 @@ import {stremioSources,stremioManifests} from '../shared/stremio-sources.mjs';
 import {kitsuCatalog,kitsuSeries} from '../shared/kitsu.mjs';
 import {groupAnimeSeries,imdbAnimeMatch} from './anime-series';
 import {torrentClawManifest} from '../shared/torrentclaw-manifest.mjs';
+import {titleCatalogs,titleCatalogsVersion,titleCategory} from '../shared/title-categories.mjs';
 import { type Addon, type Meta, type Manifest, cinemetaUrl, kitsuUrl, titlesUrl, demoAddon, getJson, resourceUrl, supports, validRelease } from './media';
 
 // Hasimio owns its catalogs: anime through its Kitsu adapter, movies and series through its own title index.
 // Cinemeta stays recognised so existing installations migrate, and it can still be installed manually.
 const searchAndSkip = [{name:'search'},{name:'skip'}];
-// Never listed on Discover: the required `similar` extra names the title to match.
-const similarCatalogs = ['movie','series'].map(type => ({id:'similar',type,name:'More like this',extra:[{name:'similar',isRequired:true},{name:'skip'}]}));
 export const cinemeta: Addon = {url:cinemetaUrl,enabled:true,manifest:{id:'com.linvo.cinemeta',name:'Cinemeta',version:'3.0.14',description:'Movie and series catalogs, artwork, descriptions, and episode release dates.',types:['movie','series'],idPrefixes:['tt'],resources:['catalog','meta'],catalogs:[{id:'top',type:'movie',name:'Popular movies',extra:searchAndSkip},{id:'top',type:'series',name:'Popular series',extra:searchAndSkip},{id:'imdbRating',type:'movie',name:'Top-rated movies',extra:[{name:'skip'}]},{id:'imdbRating',type:'series',name:'Top-rated series',extra:[{name:'skip'}]}]}};
-export const titles: Addon = {url:titlesUrl,enabled:true,manifest:{id:'org.hasimio.titles',name:'Hasimio Titles',version:'1.2.0',description:isWebOS?'Online movie and series catalogs. No IMDb database is downloaded to the TV.':'Hasimio’s own movie and series index, built locally from IMDb’s public datasets. Wikipedia adds movie posters; TVmaze adds series artwork and episode air dates.',types:['movie','series'],idPrefixes:['tt'],resources:['catalog','meta'],catalogs:[{id:'popular',type:'movie',name:'Popular movies',extra:searchAndSkip},{id:'popular',type:'series',name:'Popular series',extra:searchAndSkip},{id:'new',type:'series',name:'New series',extra:[{name:'skip'}]},{id:'romanian',type:'series',name:'Romanian series',extra:[{name:'skip'}]},{id:'top-rated',type:'movie',name:'Top-rated movies',extra:[{name:'skip'}]},{id:'top-rated',type:'series',name:'Top-rated series',extra:[{name:'skip'}]},...similarCatalogs]}};
+export const titles: Addon = {url:titlesUrl,enabled:true,manifest:{id:'org.hasimio.titles',name:'Hasimio Titles',version:titleCatalogsVersion,description:isWebOS?'Online movie and series catalogs. No IMDb database is downloaded to the TV.':'Hasimio’s own movie and series index, built locally from IMDb’s public datasets. Wikipedia adds movie posters; TVmaze adds series artwork and episode air dates.',types:['movie','series'],idPrefixes:['tt'],resources:['catalog','meta'],catalogs:titleCatalogs}};
 // Runs once: Cinemeta becomes Hasimio Titles, keeping its enabled state. Installations without either receive Hasimio Titles.
 export function replaceCinemeta(existing:Addon[]) {
   const replaced = existing.map(a => a.url === cinemetaUrl ? {...titles,enabled:a.enabled} : a).filter((a,index,all) => all.findIndex(other => other.manifest.id === a.manifest.id) === index);
@@ -92,6 +91,9 @@ export function catalogSelection(addons: Addon[], query: string, filter: string)
     if (filter === 'Movies' && c.type !== 'movie') return false;
     if (filter === 'Series' && c.type !== 'series') return false;
     if (query && !c.extra?.some(e => e.name === 'search')) return false;
+    // “All” shows the home categories (shared/title-categories.mjs); the Movies and Series tabs show every one.
+    // The TV keeps its short home; category rows are for the Movies and Series tabs there.
+    if (filter === 'All' && !query && addon.manifest.id === titles.manifest.id && titleCategory(c.type,c.id) && (isWebOS || !titleCategory(c.type,c.id)!.home)) return false;
     return !c.extra?.some(e => e.isRequired && (e.name !== 'search' || !query));
   }).map(catalog => ({addon,catalog})));
 }
