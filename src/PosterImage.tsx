@@ -19,5 +19,5 @@ export function ArtImage({sources,loading='lazy'}:{sources:string[];loading?:'la
 function ImageSources({sources,loading}:{sources:string[];loading:'lazy'|'eager'}){
   const [attempt,setAttempt]=useState(0);
   const src=sources[attempt];
-  return src?<img key={src} src={src} alt="" loading={loading} decoding="async" onError={()=>setAttempt(attempt+1)}/>:null;
+  return src?<img key={src} ref={image=>{if(image?.complete&&image.naturalWidth>0)image.classList.add('loaded');}} src={src} alt="" loading={loading} decoding="async" onLoad={event=>event.currentTarget.classList.add('loaded')} onError={()=>setAttempt(attempt+1)}/>:null;
 }

@@ -51,6 +51,7 @@
    the image, so a poster that arrives simply covers it. Sizes follow the card's
    width, so the same card reads well as a poster and as a wide frame. */
 .poster-image{container-type:inline-size}
+.poster-image>img.loaded+.poster-fallback{display:none}
 .poster-fallback{position:absolute;inset:0;z-index:-1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:9cqw 8cqw 10cqw;overflow:hidden;border-radius:inherit;
   background:
     radial-gradient(120% 70% at 0% 0%,hsl(var(--tint) 32% 30% / .9),transparent 62%),

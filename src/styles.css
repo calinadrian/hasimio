@@ -46,6 +46,7 @@
 .engine-panel small{display:block;margin-top:10px;font-size:13px;color:#a2a2a2;line-height:1.6}
 .engine-panel>div{flex:1;min-width:0}
 .engine-panel.needed{border-color:#e0e0e055;background:#202020}
+.engine-panel.ready{align-items:center}
 .engine-panel.ready .engine-icon{color:#bfbfbf}
 .engine-icon{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#ffffff0c;color:var(--accent)}
 .engine-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}

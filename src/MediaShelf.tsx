@@ -8,6 +8,7 @@ const pagedCatalog=isWebOS||isAndroidArm32;
 
 export default function MediaShelf({title,source,children,wrap=false,hasMore=false,onMore,onBrowse,onBack,expanded=false,variant}:{title:string;source?:string;children:ReactNode;wrap?:boolean;hasMore?:boolean;onMore?:()=>Promise<boolean>;onBrowse?:()=>void;onBack?:()=>void;expanded?:boolean;variant?:'wide'|'ranked'}){
   const row=useRef<HTMLDivElement>(null),busy=useRef(false),loader=useRef(onMore);
+  const scrollTarget=useRef<{left:number;until:number}|null>(null);
   loader.current=onMore;
   const [loading,setLoading]=useState(false),[failed,setFailed]=useState(false),[edges,setEdges]=useState({left:false,right:false});
   async function load(){
@@ -18,10 +19,31 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
   }
   useEffect(()=>{
     const element=row.current;if(!element)return;
-    const update=()=>setEdges({left:element.scrollLeft>4,right:element.scrollWidth-element.clientWidth-element.scrollLeft>4});
-    const resize=new ResizeObserver(update);resize.observe(element);
-    element.addEventListener('scroll',update,{passive:true});update();
-    return()=>{resize.disconnect();element.removeEventListener('scroll',update);};
+    let frame=0;
+    const measure=()=>{
+      frame=0;
+      const left=element.scrollLeft>4;
+      const right=element.scrollWidth-element.clientWidth-element.scrollLeft>4;
+      setEdges(previous=>previous.left===left&&previous.right===right?previous:{left,right});
+    };
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
+    const clearTarget=()=>{scrollTarget.current=null;};
+    const resize=new ResizeObserver(schedule);resize.observe(element);
+    element.addEventListener('scroll',schedule,{passive:true});
+    element.addEventListener('scrollend',clearTarget,{passive:true});
+    element.addEventListener('wheel',clearTarget,{passive:true});
+    element.addEventListener('touchstart',clearTarget,{passive:true});
+    element.addEventListener('pointerdown',clearTarget,{passive:true});
+    measure();
+    return()=>{
+      if(frame)cancelAnimationFrame(frame);
+      resize.disconnect();
+      element.removeEventListener('scroll',schedule);
+      element.removeEventListener('scrollend',clearTarget);
+      element.removeEventListener('wheel',clearTarget);
+      element.removeEventListener('touchstart',clearTarget);
+      element.removeEventListener('pointerdown',clearTarget);
+    };
   },[children,wrap]);
   useEffect(()=>{
     const element=row.current,last=element?.lastElementChild;
@@ -48,7 +70,40 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
     const element=row.current;if(!focusFirst.current||!element||loading)return;
     focusFirst.current=false;element.scrollLeft=0;element.querySelector<HTMLElement>('.poster-card')?.focus();
   },[children,loading]);
-  const scroll=(direction:number)=>{const element=row.current;if(element)element.scrollBy({left:direction*element.clientWidth*.9,behavior:isAndroidTV||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});};
+  const scroll=(direction:number)=>{
+    const element=row.current;if(!element)return;
+    const maxScroll=Math.max(0,element.scrollWidth-element.clientWidth);
+    const active=scrollTarget.current&&Date.now()<scrollTarget.current.until?scrollTarget.current.left:element.scrollLeft;
+    const step=Math.max(1,element.clientWidth*.9);
+    const items=Array.from(element.children) as HTMLElement[];
+    const origin=items[0]?.offsetLeft??0;
+    let next=active+direction*step;
+    if(items.length){
+      if(direction>0){
+        const edge=active+element.clientWidth+4;
+        const card=items.find(item=>item.offsetLeft-origin+item.offsetWidth>edge&&item.offsetLeft-origin>active+4);
+        if(card)next=card.offsetLeft-origin;
+      }else{
+        const ideal=Math.max(0,active-step);
+        if(ideal<=4){
+          next=0;
+        }else{
+          let best:number|undefined,bestDistance=Infinity;
+          for(const item of items){
+            const left=item.offsetLeft-origin;
+            if(left>=active-4)break;
+            const distance=Math.abs(left-ideal);
+            if(distance<bestDistance){bestDistance=distance;best=left;}
+          }
+          if(best!==undefined)next=best;
+        }
+      }
+    }
+    next=Math.max(0,Math.min(maxScroll,Math.round(next)));
+    const instant=isAndroidTV||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollTarget.current=instant?null:{left:next,until:Date.now()+900};
+    element.scrollTo({left:next,behavior:instant?'instant':'smooth'});
+  };
   return <section className="media-section media-shelf" aria-label={title}>
     {onBack&&<button className="shelf-back" onClick={onBack}><ChevronLeft size={17}/>Back to Discover</button>}
     <div className="row-heading"><>{expanded?<h1>{title}</h1>:<h3>{onBrowse?<button className="shelf-heading-button" onClick={onBrowse} aria-label={`Browse all ${title}`}>{title}<ChevronRight size={18}/></button>:title}</h3>}</>{source&&<span>{source}</span>}<span className="shelf-status" role="status">{loading&&<><LoaderCircle className="spin" size={15}/>Loading titles…</>}</span>{failed&&<button className="shelf-retry" onClick={()=>void load()}><RefreshCw size={14}/>Retry loading titles</button>}{!wrap&&(edges.left||edges.right)&&<div className="shelf-controls"><button className="shelf-arrow" disabled={!edges.left} aria-label={`Scroll ${title} left`} onClick={()=>scroll(-1)}><ChevronLeft size={20}/></button><button className="shelf-arrow" disabled={!edges.right} aria-label={`Scroll ${title} right`} onClick={()=>scroll(1)}><ChevronRight size={20}/></button></div>}</div>

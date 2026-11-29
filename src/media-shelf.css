@@ -7,10 +7,12 @@
 .shelf-heading-button:hover>svg{transform:translateX(3px);color:white}
 .shelf-back{display:flex;align-items:center;gap:5px;min-height:44px;margin-bottom:12px;padding:0;color:#bcbcbc;font-size:14px}
 .shelf-back:hover{color:#fff}
+.media-shelf{contain:layout style}
 .media-shelf .poster-row{scroll-padding-inline:4px;overscroll-behavior-x:contain}
 /* A row scrolls sideways only. Left to overflow-y:auto, a few pixels of overflow (the Top 10 numbers)
    made the row vertically scrollable, and a mouse wheel over it scrolled the row instead of the page. */
-.media-shelf .poster-row:not(.wrap){overflow-y:hidden}
+.media-shelf .poster-row:not(.wrap){overflow-y:hidden;contain:layout style;will-change:scroll-position}
+@media(hover:hover){.media-shelf .poster-row:not(.wrap){scroll-snap-type:none}}
 .shelf-controls{display:flex;gap:6px;flex-shrink:0}
 .shelf-arrow{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#292929;color:#eee;transition:background .15s}
 

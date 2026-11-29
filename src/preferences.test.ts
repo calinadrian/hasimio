@@ -32,4 +32,10 @@ describe('quality per kind of title',()=>{
     expect(pick('series')).toContain('1080p');
     expect(pick('anime')).toContain('720p');
   });
+  it('accepts boolean directPlay preference and defaults to true',()=>{
+    expect(defaultSettings.directPlay).toBe(true);
+    expect(validSetting('directPlay',true)).toBe(true);
+    expect(validSetting('directPlay',false)).toBe(true);
+    expect(validSetting('directPlay','direct')).toBe(false);
+  });
 });
