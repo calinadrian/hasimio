@@ -16,7 +16,7 @@ html:not(.hasimio-tv) .media-shelf:first-of-type{content-visibility:visible}
 .media-shelf .poster-row:not(.wrap){overflow-y:hidden;contain:layout style;will-change:scroll-position}
 @media(hover:hover){.media-shelf .poster-row:not(.wrap){scroll-snap-type:none}}
 .shelf-controls{display:flex;gap:6px;flex-shrink:0}
-.shelf-arrow{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#292929;color:#eee;transition:background .15s}
+.shelf-arrow{width:40px;height:40px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#292929;color:#eee;transition:background .15s}
 
 .shelf-arrow:disabled{opacity:.3;cursor:default}
 .shelf-arrow:hover{background:#242424f0}

@@ -15,7 +15,7 @@
 /* Tags on the artwork: a small pill top-left (finished), a check top-right (in your library). */
 .poster-card .poster-tag{position:absolute;top:8px;left:8px;z-index:2;display:flex;align-items:center;max-width:calc(100% - 44px);height:22px;padding:0 8px;border-radius:11px;background:#141414d9;color:#f2f2f2;font-size:11px;font-weight:700;line-height:22px;white-space:nowrap;overflow:hidden}
 .poster-card .poster-tag>svg{flex:none;margin-right:4px}
-.poster-card .saved-mark{top:8px;right:8px;z-index:2;width:22px;height:22px;box-shadow:0 1px 4px #0008}
+.poster-card .saved-mark{top:8px;right:8px;z-index:2;width:24px;height:24px;box-shadow:0 1px 4px #0008}
 
 /* Card sizes (card-size.ts): how many posters fit across a shelf or grid.
    Medium is the original layout. Phones and TVs set their own sizes. */
@@ -41,7 +41,7 @@
 
 /* Card size switch, beside the page filters. */
 .card-size{display:flex;flex:none;gap:2px;padding:3px;border-radius:12px;background:#252525}
-.card-size>button{display:grid;place-items:center;width:40px;height:38px;padding:0;border:0;border-radius:9px;background:transparent;color:#9a9a9a}
+.card-size>button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;line-height:1;border:0;border-radius:9px;background:transparent;color:#9a9a9a}
 .card-size>button:hover:not([aria-pressed=true]){background:#333;color:#eee}
 .card-size>button[aria-pressed=true]{background:#494949;color:#fff}
 .card-size>button:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -70,8 +70,9 @@
 .poster-slot{position:relative;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column}
 .poster-slot>.poster-card{flex:1}
 .poster-actions-left{position:absolute;top:8px;left:8px;z-index:2;display:flex;gap:6px}
-.poster-action{width:30px;height:30px;display:grid;place-items:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
+.poster-action{width:32px;height:32px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
 .poster-save{position:absolute;top:8px;right:8px;z-index:2}
+:root[data-card-size=small] .poster-action{width:30px;height:30px}
 .poster-save.is-saved{background:#e0e0e0;color:#141414;border-color:#e0e0e0}
 .poster-slot:hover .poster-action,.poster-slot:focus-within .poster-action{opacity:1}
 .poster-slot:hover .saved-mark,.poster-slot:focus-within .saved-mark{opacity:0}

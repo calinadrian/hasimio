@@ -16,7 +16,7 @@
 :root .button:is(.secondary,.quiet):hover:not(:disabled){background:var(--control-hover)}
 :root .button:active:not(:disabled){filter:brightness(.88)}
 :root .button:disabled{background:#292929;color:#969696;opacity:1;cursor:default;border:0;filter:none}
-:root :is(.icon-button,.shelf-arrow,.cinema-icon){width:44px;min-width:44px;height:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--control-fill);color:var(--control-ink)}
+:root :is(.icon-button,.shelf-arrow,.cinema-icon){width:44px;min-width:44px;height:44px;min-height:44px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--control-fill);color:var(--control-ink)}
 :root :is(.icon-button,.shelf-arrow,.cinema-icon):hover:not(:disabled){background:var(--control-hover);color:#fff}
 :root :is(.icon-button,.shelf-arrow,.cinema-icon):disabled{opacity:.35;cursor:default}
 :root .cinema-tool{border-radius:var(--control-radius)}

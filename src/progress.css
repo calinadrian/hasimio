@@ -46,7 +46,8 @@
 .progress-upnext-art::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#000000eb 0%,#000000a6 38%,#00000026 70%,#00000000 100%)}
 .progress-upnext-card:hover .progress-upnext-art img{transform:scale(1.04)}
 .progress-upnext-card.is-upcoming .progress-upnext-art img{filter:saturate(.35) brightness(.75)}
-.progress-upnext-play{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#f2f2f2;color:#111;opacity:0;transform:scale(.9);transition:opacity .2s,transform .2s}
+.progress-upnext-play{position:absolute;top:14px;right:14px;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;line-height:1;border-radius:50%;background:#f2f2f2;color:#111;opacity:0;transform:scale(.9);transition:opacity .2s,transform .2s}
+.progress-upnext-play>svg{margin-left:2px}
 .progress-upnext-card:hover .progress-upnext-play,.progress-upnext-card:focus-visible .progress-upnext-play{opacity:1;transform:none}
 .progress-upnext-card.is-upcoming .progress-upnext-play{display:none}
 .progress-upnext-text{position:absolute;right:0;bottom:0;left:0;display:flex;flex-direction:column;gap:4px;padding:16px 18px 16px}
@@ -133,7 +134,7 @@
 .progress-filter-empty button{min-height:44px;margin-top:12px;text-decoration:underline;text-underline-offset:3px}
 .progress-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:24px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .progress-pagination>div{display:flex;align-items:center;gap:10px}
-.progress-pagination button{display:grid;place-items:center;min-width:44px;min-height:44px;border:0;border-radius:50%;background:var(--progress-inset);color:var(--text)}
+.progress-pagination button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;line-height:1;border:0;border-radius:50%;background:var(--progress-inset);color:var(--text)}
 .progress-pagination button:hover:not(:disabled){background:var(--progress-hover)}
 .progress-pagination button:disabled{opacity:.35;cursor:default}
 .progress-note{max-width:65ch;margin-top:16px;font-size:13px;line-height:1.6;color:var(--muted)}
@@ -164,7 +165,7 @@
 .progress-search input::-webkit-search-cancel-button{display:none}
 .progress-search input::placeholder{color:var(--muted);opacity:1}
 .progress-search>svg{flex-shrink:0}
-.progress-search button{display:grid;place-items:center;min-width:44px;min-height:44px;margin-right:-12px}
+.progress-search button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;line-height:1;margin-right:-12px}
 .progress-sort .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* ---------- Narrower pages ---------- */

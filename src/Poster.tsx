@@ -67,10 +67,10 @@ function withActions(meta:Meta,card:React.ReactElement,{onRemove,removeLabel,onI
   return <div className="poster-slot">
     {card}
     {(onRemove||onInfo)&&<div className="poster-actions-left">
-      {onRemove&&<button className="poster-action poster-remove" aria-label={removeLabel??`Remove ${meta.name}`} title={removeLabel??'Remove'} onClick={onRemove}><X size={15}/></button>}
-      {onInfo&&<button className="poster-action poster-info" aria-label={`Details for ${meta.name}`} title="Details & episodes" onClick={onInfo}><Info size={15}/></button>}
+      {onRemove&&<button className="poster-action poster-remove" aria-label={removeLabel??`Remove ${meta.name}`} title={removeLabel??'Remove'} onClick={onRemove}><X size={16}/></button>}
+      {onInfo&&<button className="poster-action poster-info" aria-label={`Details for ${meta.name}`} title="Details & episodes" onClick={onInfo}><Info size={16}/></button>}
     </div>}
-    {showSave&&<button className={`poster-action poster-save${saved?' is-saved':''}`} aria-label={saved?`Remove ${meta.name} from your library`:`Add ${meta.name} to your library`} title={saved?'Remove from library':'Add to library'} onClick={onToggleSave}>{saved?<Check size={14} strokeWidth={2.75}/>:<Plus size={15}/>}</button>}
+    {showSave&&<button className={`poster-action poster-save${saved?' is-saved':''}`} aria-label={saved?`Remove ${meta.name} from your library`:`Add ${meta.name} to your library`} title={saved?'Remove from library':'Add to library'} onClick={onToggleSave}>{saved?<Check size={16} strokeWidth={2.75}/>:<Plus size={16}/>}</button>}
   </div>;
 }
 
@@ -97,7 +97,7 @@ export default function Poster({meta,onClick,saved,progress,rank,plays=false,...
     <div className="poster-image">
       <PosterImage meta={meta}/>
       <TitleCard meta={meta}/>
-      {saved&&<span className="saved-mark" title="In your library" aria-hidden="true"><Check size={13} strokeWidth={3}/></span>}
+      {saved&&<span className="saved-mark" title="In your library" aria-hidden="true"><Check size={14} strokeWidth={3}/></span>}
       <span className="poster-open" aria-hidden="true"><Play size={28} fill="currentColor" aria-hidden="true"/></span>
       {peek&&<Peek meta={meta}/>}
       {progress?.completed&&<span className="poster-tag" title={status}><Check size={12} strokeWidth={3}/>{finishedTag(status)}</span>}
