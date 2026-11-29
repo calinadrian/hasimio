@@ -90,6 +90,16 @@
 .cinema-cast-device strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cinema-cast-device small{font-size:12px;color:var(--player-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cinema-cast-scan{display:flex;align-items:center;gap:8px}
+.cinema-episode-list{display:grid;gap:6px}
+.cinema-episode-item{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:9px 12px;border:1px solid #3c3c3c;border-radius:6px;background:#292929;color:var(--player-ink);text-align:left;font-size:14px;cursor:pointer;transition:background-color .15s,border-color .15s}
+.cinema-episode-item:hover:not(:disabled),.cinema-episode-item:focus-visible{background:#343434;border-color:#686868}
+.cinema-episode-item.is-current{background:#383838;border-color:#e0e0e0}
+.cinema-episode-num{flex:none;min-width:34px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--player-muted)}
+.cinema-episode-item.is-current .cinema-episode-num{color:#fff}
+.cinema-episode-meta{display:grid;gap:2px;min-width:0;flex:1}
+.cinema-episode-meta>strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cinema-episode-meta>small{font-size:12px;color:#d6d6d6}
+.cinema-episode-check{flex:none;color:var(--player-muted)}
 .cinema-shortcuts{display:grid;gap:12px;margin:0;font-size:14px;color:var(--player-muted)}
 .cinema-shortcuts>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cinema-shortcuts dd{margin:0;color:var(--player-ink)}

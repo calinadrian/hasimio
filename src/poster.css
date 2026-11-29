@@ -51,6 +51,9 @@
    the image, so a poster that arrives simply covers it. Sizes follow the card's
    width, so the same card reads well as a poster and as a wide frame. */
 .poster-image{container-type:inline-size}
+.poster-image>img{opacity:0;transition:opacity .18s ease}
+.poster-image>img.loaded,.hasimio-tv .poster-image>img{opacity:1}
+.hasimio-tv .poster-image>img{transition:none}
 .poster-image>img.loaded+.poster-fallback{display:none}
 .poster-fallback{position:absolute;inset:0;z-index:-1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:9cqw 8cqw 10cqw;overflow:hidden;border-radius:inherit;
   background:
@@ -63,13 +66,18 @@
 .poster-fallback-title{position:relative;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;font:800 clamp(17px,14cqw,34px)/1.04 'Manrope Variable',Manrope,sans-serif;letter-spacing:-.025em;color:#f2f2f2;text-shadow:0 2px 18px #0006}
 .wide-card .poster-fallback{padding:7cqw 6cqw}
 .wide-card .poster-fallback-title{font-size:clamp(18px,8cqw,34px);-webkit-line-clamp:2}
-/* Continue watching: a remove button sits over the card's top-left corner. */
+/* Card quick actions: remove/details on Continue watching (top-left), quick save on posters (top-right). */
 .poster-slot{position:relative;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column}
 .poster-slot>.poster-card{flex:1}
-.poster-remove{position:absolute;top:8px;left:8px;z-index:2;width:30px;height:30px;display:grid;place-items:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s}
-.poster-slot:hover .poster-remove,.poster-slot:focus-within .poster-remove{opacity:1}
-.poster-remove:hover{background:#e0e0e0;color:#141414}
-@media(hover:none){.poster-remove{opacity:1}}
+.poster-actions-left{position:absolute;top:8px;left:8px;z-index:2;display:flex;gap:6px}
+.poster-action{width:30px;height:30px;display:grid;place-items:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
+.poster-save{position:absolute;top:8px;right:8px;z-index:2}
+.poster-save.is-saved{background:#e0e0e0;color:#141414;border-color:#e0e0e0}
+.poster-slot:hover .poster-action,.poster-slot:focus-within .poster-action{opacity:1}
+.poster-slot:hover .saved-mark,.poster-slot:focus-within .saved-mark{opacity:0}
+.poster-action:hover{background:#e0e0e0;color:#141414}
+.poster-save.is-saved:hover{background:#fff;color:#141414}
+@media(hover:none){.poster-remove,.poster-info{opacity:1}.poster-save{display:none}}
 
 /* Hover and keyboard focus reveal rating and genres at the foot of the artwork, so a title can be
    judged without opening it. Cards that play on click (Continue watching) keep the Play glyph. */
@@ -85,4 +93,4 @@
 }
 :root[data-card-size=small] .poster-peek{padding:36px 9px 8px;font-size:11px}
 :root[data-card-size=small] .poster-peek>b{font-size:13px}
-@media(prefers-reduced-motion:reduce){.poster-peek{transition:none;transform:none}}
+@media(prefers-reduced-motion:reduce){.poster-peek,.poster-image>img{transition:none}.poster-peek{transform:none}.poster-image>img{opacity:1}}
