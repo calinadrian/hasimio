@@ -24,21 +24,21 @@ import {usePlayerSettings} from './use-player-settings';
 import {preferredQualityFor,qualityKind} from './preferences';
 import DesktopTitleBar from './DesktopTitleBar';
 import {runtimeSeconds} from './watch-time';
-import TorrentPlayer from './TorrentPlayer';
 import PlaybackLoading from './PlaybackLoading';
 import StreamPicker, {type EpisodeWait} from './StreamPicker';
 import { EnginePanel, useEngine } from './EngineStatus';
 import { UpdateBanner, UpdatePanel, useUpdates } from './DesktopUpdates';
 import { exportLibrary, mergeLibrary, parseLibrary } from './library-transfer';
 import './styles.css';
-// Secondary tabs load on first visit; the TV parses far less JavaScript at startup.
+// Secondary tabs and video players load on first use so startup parses far less JavaScript.
 const Calendar = React.lazy(() => import('./Calendar'));
 const Progress = React.lazy(() => import('./Progress'));
 const LiveTV = React.lazy(() => import('./LiveTV'));
 const Settings = React.lazy(() => import('./Settings'));
 const SyncDevices = React.lazy(() => import('./SyncDevices'));
+const Player = React.lazy(() => import('./Player'));
+const TorrentPlayer = React.lazy(() => import('./TorrentPlayer'));
 import './shell.css';
-import Player from './Player';
 import {canonicalHistory,upgradeCreditsBookmarks,progressKey,subscribeProgress,progressSnapshot,playbackHistory,titleProgress,continueWatching,continueHidden,hideFromContinue,saveContinueHidden,savedProgress,setWatched,restoreProgress,episodesBefore,nextEpisodeToWatch,type WatchTarget} from './playback-progress';
 import {rankSources,usableSource} from './stream-options';
 import {subscribeTrackChanges,trackRevision} from './playback-tracks';
@@ -62,7 +62,6 @@ import {prefetchLiveSeeders,useLiveSeeders,withLiveSeeders} from './webos/live-s
 import MobileNavigation from './android/MobileNavigation';
 import './android/mobile.css';
 import './home.css';
-export {Player};
 
 function read<T,>(key: string, fallback: T): T { try { const data = JSON.parse(profileStorage.getItem(key) ?? 'null'); return Array.isArray(data) ? data as T : fallback; } catch { return fallback; } }
 function useSaved<T,>(key: string, initial: T) { const [value, set] = useState<T>(() => read(key, initial)); useEffect(() => { try { const text=JSON.stringify(value);if(profileStorage.getItem(key)!==text){profileStorage.setItem(key,text);window.dispatchEvent(new Event('hasimio:local-data'));} } catch { /* UI continues when storage is full or blocked. */ } }, [value,key]); useEffect(()=>{const update=()=>set(previous=>{const next=read(key,initial);return JSON.stringify(next)===JSON.stringify(previous)?previous:next;});window.addEventListener('hasimio:remote-data',update);return()=>window.removeEventListener('hasimio:remote-data',update);},[key]); return [value,set] as const; }
@@ -156,16 +155,27 @@ export default function App() {
     const selection = catalogSelection(addons,query.trim(),filter);
     const order = (row:CatalogRow) => selection.findIndex(s => s.addon.url === row.addon.url && s.catalog.id === row.catalog.id && s.catalog.type === row.catalog.type);
     // Browsing keeps each shelf on screen until its catalog answers (home-cache.ts), so rows neither vanish nor jump.
-    const keys = selection.map(({addon,catalog}) => `${addon.manifest.id}:${catalog.type}:${catalog.id}`); const answered = new Map<string,CatalogRow>(); const placed = new Set<string>(); let store: ReturnType<typeof setTimeout> | undefined;
+    const keys = selection.map(({addon,catalog}) => `${addon.manifest.id}:${catalog.type}:${catalog.id}`); const answered = new Map<string,CatalogRow>(); const placed = new Set<string>(); let store: ReturnType<typeof setTimeout> | undefined; let flush: ReturnType<typeof setTimeout> | undefined;
+    const commitRows = () => {
+      flush = undefined;
+      if (!live) return;
+      current();
+      if (searching) setCatalogs([...fresh].sort((a,b) => order(a)-order(b)));
+      else {
+        const before = new Set(placed);
+        for (const key of answered.keys()) placed.add(key);
+        setCatalogs(previous => mergeRows(keys,answered,previous,before,false));
+      }
+    };
+    const scheduleFlush = () => { if (!flush) flush = setTimeout(commitRows, 80); };
     const timer = setTimeout(async () => { const results = await Promise.allSettled(selection.map(async ({addon,catalog}) => {
       const row = await loadCatalog(addon,catalog,query.trim(),0,controller.signal);
-      if (live) { fresh.push(row); current();
-        if (searching) setCatalogs([...fresh].sort((a,b) => order(a)-order(b)));
-        else { answered.set(row.key,row); const before = new Set(placed); placed.add(row.key); setCatalogs(previous => mergeRows(keys,answered,previous,before,false)); } }
-    })); if (!live) return; current();
+      if (live) { fresh.push(row); if (!searching) answered.set(row.key,row); scheduleFlush(); }
+    })); if (!live) return; if (flush) { clearTimeout(flush); flush = undefined; } current();
       // Nothing answered (offline, or the TV service still starting): keep last visit's rows rather than an empty home.
       if (!fresh.length) setCatalogs(previous => searching ? [] : previous.filter(cachedRow));
-      else if (!searching) { const shown = new Set(placed); setCatalogs(previous => mergeRows(keys,answered,previous,shown,true));
+      else if (searching) setCatalogs([...fresh].sort((a,b) => order(a)-order(b)));
+      else { const shown = new Set(placed); setCatalogs(previous => mergeRows(keys,answered,previous,shown,true));
         // Saved a moment later, so writing the copy never competes with the first frames of a fresh home.
         if (filter === 'All') store = setTimeout(() => storeHomeRows(keys.flatMap(key => answered.get(key) ?? [])),2000); } const reasons = results.flatMap(r => r.status === 'rejected' && r.reason instanceof Error ? [r.reason.message] : []); const failures = results.filter(r => r.status === 'rejected').length;
       // Hasimio Titles explains a first-time index build; say so and check again shortly instead of asking for a manual refresh.
@@ -173,9 +183,9 @@ export default function App() {
       if (building) { setCatalogError(building); retry = setTimeout(() => setRefresh(n => n+1),15000); }
       // One unreachable source is not worth a warning while others still show titles.
       else if (failures && failures === results.length) setCatalogError(`Catalogs could not load. ${[...new Set(reasons)].slice(0,2).join(' ')} Try refreshing.`.replace(/\s+/g,' '));
-      setLoading(false); setSettledQuery(query.trim()); },250);
+      setLoading(false); setSettledQuery(query.trim()); },searching ? 250 : 0);
     let retry: ReturnType<typeof setTimeout> | undefined;
-    return () => { live = false; controller.abort(); clearTimeout(timer); clearTimeout(retry); clearTimeout(store); };
+    return () => { live = false; controller.abort(); clearTimeout(timer); clearTimeout(flush); clearTimeout(retry); clearTimeout(store); };
   },[addons,query,filter,refresh]);
   useEffect(() => {
     if (selected) { if (!dialog.current?.open) dialog.current?.showModal(); } else if (dialog.current?.open) dialog.current?.close();
@@ -338,17 +348,18 @@ export default function App() {
   async function more(row:CatalogRow) {if(staleRows.current||cachedRow(row))return [];const request=catalogRequest.current,pending=request+':'+row.key;if(morePending.current.has(pending))return undefined;morePending.current.add(pending); try {const next = await loadCatalog(row.addon,row.catalog,query.trim(),row.skip); if (request !== catalogRequest.current) return []; setCatalogs(previous => previous.map(c => c.key !== row.key ? c : {...next,items:isWebOS?next.items.slice(0,30):isAndroidArm32?next.items:[...new Map([...c.items,...next.items].map(m => [`${m.type}:${m.id}`,m])).values()],hasMore:next.hasMore && next.items.some(m => !c.items.some(old => old.id === m.id && old.type === m.type))}));return next.items.filter(m=>!row.items.some(old=>old.id===m.id&&old.type===m.type));} catch {return request === catalogRequest.current ? undefined : [];} finally {morePending.current.delete(pending);}}
   // IMDb numbers anime differently, so a saved or started IMDb entry stays as it is rather than losing that progress.
   const startedTitles=useMemo(()=>new Set(Object.entries(history).map(([key,entry])=>entry.titleKey??key)),[history]);
-  const keepImdbTitle=(meta:Meta)=>startedTitles.has(progressKey(meta.type,meta.id))||library.some(m=>m.id===meta.id&&m.type===meta.type);
+  const savedKeys=useMemo(()=>{const keys=new Set<string>();for(const m of library){keys.add(`${m.type}:${m.id}`);for(const id of m.seasonIds??[])keys.add(`${m.type}:${id}`);for(const id of m.imdbIds??[])keys.add(`${m.type}:${id}`);}return keys;},[library]);
+  const saved=useCallback((meta:Meta)=>savedKeys.has(`${meta.type}:${meta.id}`)||!!meta.seasonIds?.some(id=>savedKeys.has(`${meta.type}:${id}`))||!!meta.imdbIds?.some(id=>savedKeys.has(`${meta.type}:${id}`)),[savedKeys]);
+  const keepImdbTitle=useCallback((meta:Meta)=>startedTitles.has(progressKey(meta.type,meta.id))||savedKeys.has(`${meta.type}:${meta.id}`),[startedTitles,savedKeys]);
   const knownAnime=useMemo(()=>[...progressMetadata,...library,...catalogs.flatMap(c=>c.items)].filter(m=>m.category==='anime'&&m.seriesKeys),[progressMetadata,library,catalogs]);
-  const shelfTitles=(items:Meta[])=>groupAnimeSeries(mergeImdbAnime(items,knownAnime,keepImdbTitle));
-  const filtered = (items:Meta[]) => shelfTitles(items).filter(m => `${m.type}:${m.id}` !== spotlightKey).filter(m => (filter === 'All' || (filter === 'Anime' ? mediaLabel(m) === 'Anime' : m.type === (filter === 'Movies' ? 'movie' : 'series'))) && (genre === 'All genres' || m.genres?.includes(genre)));
-  const saved = (meta:Meta) => library.some(m => sameTitle(m,meta));
-  const allGenres = [...new Set([...demo,...catalogs.flatMap(c => c.items),...library].flatMap(m => m.genres ?? []))].sort();
+  const shelfTitles=useCallback((items:Meta[])=>groupAnimeSeries(mergeImdbAnime(items,knownAnime,keepImdbTitle)),[knownAnime,keepImdbTitle]);
+  const allGenres=useMemo(()=>[...new Set([...demo,...catalogs.flatMap(c => c.items),...library].flatMap(m => m.genres ?? []))].sort(),[catalogs,library]);
   useEffect(()=>storeProgressTitles(progressMetadata),[progressMetadata]);
   const knownTitles = useMemo(() => {const known=[...progressMetadata,...library,...catalogs.flatMap(c => c.items),...demo,...openFilms];return [...known,...progressTitleSeeds(history,known)];},[progressMetadata,catalogs,library,history]);
   useEffect(()=>{if(selected?.videos?.length&&!selected.metadataPartial)setProgressMetadata(previous=>[...previous.filter(meta=>!sameTitle(meta,selected)),selected]);},[selected]);
   const cardMetadata=useMemo(()=>{const result=new Map<string,Meta>();for(const meta of [...knownTitles,...(selected?[selected]:[])])for(const id of new Set([meta.id,...(meta.seasonIds??[])])){const key=progressKey(meta.type,id),previous=result.get(key);if(!previous||(meta.videos?.length??0)>(previous.videos?.length??0))result.set(key,meta);}return result;},[knownTitles,selected]);
-  const cardProgress=(meta:Meta)=>titleProgress(cardMetadata.get(progressKey(meta.type,meta.id))??meta,history);
+  const cardProgressCache=useMemo(()=>new Map<string,ReturnType<typeof titleProgress>>(),[cardMetadata,history]);
+  const cardProgress=useCallback((meta:Meta)=>{const key=progressKey(meta.type,meta.id);if(cardProgressCache.has(key))return cardProgressCache.get(key);const value=titleProgress(cardMetadata.get(key)??meta,history);cardProgressCache.set(key,value);return value;},[cardMetadata,history,cardProgressCache]);
   const libraryItems = useMemo(() => {
     const matchesStatus = (m:Meta) => {
       if (libraryStatus === 'all') return true;
@@ -365,11 +376,12 @@ export default function App() {
     else if (librarySort === 'year') items.sort((a,b) => (parseInt(b.releaseInfo ?? '0') || 0) - (parseInt(a.releaseInfo ?? '0') || 0) || a.name.localeCompare(b.name));
     else if (librarySort === 'watched') items.sort((a,b) => (cardProgress(b)?.updatedAt ?? 0) - (cardProgress(a)?.updatedAt ?? 0));
     return items;
-  },[library,query,libraryStatus,librarySort,cardMetadata,history]);
-  const localRows = page === 'Library' ? [{title:'Your collection',items:libraryItems}] : [...(!loading && !catalogs.length && filter !== 'Anime' ? [{title:'Starter picks · Offline selection',items:demo.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()))}] : []),...(addons.some(a => a.builtin && a.enabled) && !query.trim() ? [{title:'Open Cinema · Ready to play',items:openFilms}] : [])];
-  const progressLookupKey=JSON.stringify([...new Set(Object.entries(history).map(([key,p])=>p.titleKey??key))].sort());
+  },[library,query,libraryStatus,librarySort,cardProgress]);
+  const localRows = useMemo(() => page === 'Library' ? [{title:'Your collection',items:libraryItems}] : [...(!loading && !catalogs.length && filter !== 'Anime' ? [{title:'Starter picks · Offline selection',items:demo.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()))}] : []),...(addons.some(a => a.builtin && a.enabled) && !query.trim() ? [{title:'Open Cinema · Ready to play',items:openFilms}] : [])],[page,libraryItems,loading,catalogs.length,filter,query,addons]);
+  const progressLookupKey=useMemo(()=>JSON.stringify([...new Set(Object.entries(history).map(([key,p])=>p.titleKey??key))].sort()),[history]);
   // Only tracked titles matter here; catalog rows arriving on screen must not restart the batch and re-ask the same titles.
   const progressKnownKey=useMemo(()=>{const tracked=new Set<string>(JSON.parse(progressLookupKey));return JSON.stringify([...new Set(knownTitles.map(meta=>progressKey(meta.type,meta.id)).filter(key=>tracked.has(key)))].sort());},[knownTitles,progressLookupKey]);
+  const onProgressPage=page==='Progress';
   useEffect(()=>{
     const controller=new AbortController();let live=true;
     const force=progressRefreshApplied.current!==progressRefresh;progressRefreshApplied.current=progressRefresh;
@@ -379,15 +391,15 @@ export default function App() {
     const needsRuntime=(key:string,meta:Meta)=>Object.entries(history).some(([entryKey,p])=>
       (p.titleKey??entryKey)===key&&p.completed&&p.manual&&p.duration<=1&&
       !runtimeSeconds(meta.runtime)&&!runtimeSeconds(meta.videos?.find(video=>video.id===p.videoId||progressKey(meta.type,video.id)===entryKey)?.runtime));
-    const queue=[...known].filter(([key,meta])=>tracked.has(key)&&(force||(page==='Progress'&&needsRuntime(key,meta))||(meta.type!=='movie'&&!meta.videos?.length)||needsMetadata(meta))).map(([,meta])=>meta);
+    const queue=[...known].filter(([key,meta])=>tracked.has(key)&&(force||(onProgressPage&&needsRuntime(key,meta))||(meta.type!=='movie'&&!meta.videos?.length)||needsMetadata(meta))).map(([,meta])=>meta);
     setProgressLoading(queue.length>0);
     void loadMetadataQueue(queue,addons,controller.signal,updated=>{if(live)setProgressMetadata(previous=>[...previous.filter(item=>!sameTitle(item,updated)),updated]);}).then(()=>{if(live)setProgressLoading(false);});
     return()=>{live=false;controller.abort();};
     // Metadata writes do not restart this batch; identity changes and explicit retries do.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[page,addons,progressLookupKey,progressKnownKey,progressRefresh]);
+  },[onProgressPage,addons,progressLookupKey,progressKnownKey,progressRefresh]);
   const continueItems = useMemo(() => continueWatching(history,knownTitles,20,hiddenContinue),[history,knownTitles,hiddenContinue]);
-  const continueRow = query.trim() ? [] : [{title:'Continue watching',key:'continue',items:page === 'Library' ? continueItems.filter(saved) : continueItems}].filter(row => row.items.length);
+  const continueRow = useMemo(() => query.trim() ? [] : [{title:'Continue watching',key:'continue',items:page === 'Library' ? continueItems.filter(saved) : continueItems}].filter(row => row.items.length),[query,page,continueItems,saved]);
   const newThisWeekRow = useMemo(() => {
     if (query.trim() || page !== 'Discover') return [];
     const now = Date.now(), weekAgo = now - 7 * 86400 * 1000;
@@ -401,12 +413,16 @@ export default function App() {
   // Up to two rows of titles like the ones played most recently, skipping finished titles and repeats.
   const becauseSources = useMemo(() => recentlyWatched(history,knownTitles,8).filter(meta => meta.name !== unknownTitleName && similarSource(addons,meta)).slice(0,2),[history,knownTitles,addons]);
   const becauseKey = becauseSources.map(meta => meta.type+':'+meta.id).join('|');
+  const becauseFetched = useRef('');
   useEffect(() => {
-    if (page !== 'Discover' || !becauseKey) {setBecauseResults([]);return;}
+    if (!becauseKey) {becauseFetched.current='';setBecauseResults([]);return;}
+    if (page !== 'Discover') return;
+    const requestKey=`${becauseKey}|${addons.map(a=>`${a.url}:${a.enabled}`).join(',')}`;
+    if (becauseFetched.current === requestKey) return;
     const controller = new AbortController();
-    void Promise.all(becauseSources.map(source => similarTitles(addons,source,controller.signal).then(items => ({source,items}),() => ({source,items:[] as Meta[]})))).then(results => {if (!controller.signal.aborted) setBecauseResults(results);});
+    void Promise.all(becauseSources.map(source => similarTitles(addons,source,controller.signal).then(items => ({source,items}),() => ({source,items:[] as Meta[]})))).then(results => {if (!controller.signal.aborted) {becauseFetched.current=requestKey;setBecauseResults(results);}});
     return () => controller.abort();
-    // Only a different set of recent titles or sources refetches; progress updates during playback do not.
+    // Only a different set of recent titles or sources refetches; switching tabs reuses the loaded rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[page,becauseKey,addons]);
   const becauseRows = useMemo(() => {
@@ -424,20 +440,20 @@ export default function App() {
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[selectedKey,addons]);
-  const topRow = query.trim() && page !== 'Library' ? [{title:'Top results',key:'top',source:'Best matches',items:topResults(catalogs,query,12,{matchesOnly:true})}].filter(row => row.items.length > 1) : [];
+  const topRow = useMemo(() => query.trim() && page !== 'Library' ? [{title:'Top results',key:'top',source:'Best matches',items:topResults(catalogs,query,12,{matchesOnly:true})}].filter(row => row.items.length > 1) : [],[query,page,catalogs]);
   // Top 10: the first page of the popular movies catalog, ranked as it comes. Hasimio Titles ranks
   // recent movies by the votes they gained since its previous weekly index (title-index.mjs).
-  const popularMovies = page === 'Discover' && !query.trim() && filter === 'All' && genre === 'All genres' ? popularRow(catalogs,'movie') : undefined;
-  const topTenItems = popularMovies ? shelfTitles(popularMovies.items).filter(m => m.type === 'movie').slice(0,10) : [];
-  const topTenRow = topTenItems.length === 10 ? [{title:'Top 10 movies',key:'top-10',items:topTenItems}] : [];
+  const popularMovies = useMemo(() => page === 'Discover' && !query.trim() && filter === 'All' && genre === 'All genres' ? popularRow(catalogs,'movie') : undefined,[page,query,filter,genre,catalogs]);
+  const topTenItems = useMemo(() => popularMovies ? shelfTitles(popularMovies.items).filter(m => m.type === 'movie').slice(0,10) : [],[popularMovies,shelfTitles]);
+  const topTenRow = useMemo(() => topTenItems.length === 10 ? [{title:'Top 10 movies',key:'top-10',items:topTenItems}] : [],[topTenItems]);
   // The popular movies shelf would otherwise open with the same ten posters; it continues after them.
-  const topTenKeys = new Set(topTenRow.length ? topTenItems.map(m => m.type+':'+m.id) : []);
+  const topTenKeys = useMemo(() => new Set(topTenRow.length ? topTenItems.map(m => m.type+':'+m.id) : []),[topTenRow.length,topTenItems]);
   // Category rows lead with the genres of what was watched recently.
   const affinity = useMemo(() => genreAffinity(recentlyWatched(history,knownTitles,30)),[history,knownTitles]);
   const home = page === 'Discover' && !query.trim() && filter === 'All';
-  const allRows:DiscoverRow[] = page === 'Library' ? [...continueRow,...localRows] : home ? discoverLayout([...continueRow,...newThisWeekRow,...topTenRow,...becauseRows,...catalogs,...localRows],affinity) : [...continueRow,...newThisWeekRow,...becauseRows.slice(0,1),...topTenRow,...becauseRows.slice(1),...topRow,...catalogs,...localRows];
+  const allRows:DiscoverRow[] = useMemo(() => page === 'Library' ? [...continueRow,...localRows] : home ? discoverLayout([...continueRow,...newThisWeekRow,...topTenRow,...becauseRows,...catalogs,...localRows],affinity) : [...continueRow,...newThisWeekRow,...becauseRows.slice(0,1),...topTenRow,...becauseRows.slice(1),...topRow,...catalogs,...localRows],[page,home,continueRow,localRows,newThisWeekRow,topTenRow,becauseRows,catalogs,affinity,topRow]);
   const collectionRow=page==='Discover'?allRows.find(row=>(row.key||row.title)===collectionKey):undefined;
-  const rows=collectionRow?[collectionRow]:allRows;
+  const rows=useMemo(()=>collectionRow?[collectionRow]:allRows,[collectionRow,allRows]);
   // The billboard features a popular title with wide artwork (featured.ts); the starter pick only covers offline use.
   // Search results and filtered catalogs are not candidates, so the pick survives a search.
   const featuredRows = useMemo(() => !query.trim() && filter === 'All' ? catalogs : [],[catalogs,query,filter]);
@@ -460,10 +476,27 @@ export default function App() {
   const showHero = page === 'Discover' && !collectionRow && !query && filter === 'All' && !tvKeyboard;
   // Off the TV the billboard spans the window, under a top bar that stays clear until you scroll.
   const billboard = showHero && !isWebOS && (!!featured || loading || !featuredChoice.settled);
-  const [scrolled,setScrolled] = useState(false);
-  useEffect(() => {const update = () => setScrolled(window.scrollY > SOLID_TOPBAR_AT);update();window.addEventListener('scroll',update,{passive:true});return () => window.removeEventListener('scroll',update);},[]);
+  const topbarRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const update = () => {
+      const header = topbarRef.current;
+      if (header) header.classList.toggle('over-art', billboard && window.scrollY <= SOLID_TOPBAR_AT);
+    };
+    update();
+    window.addEventListener('scroll',update,{passive:true});
+    return () => window.removeEventListener('scroll',update);
+  },[billboard]);
   const episodeStill = (meta:Meta) => {const progress = cardProgress(meta);return progress?.videoId ? (cardMetadata.get(progressKey(meta.type,meta.id)) ?? meta).videos?.find(v => v.id === progress.videoId)?.thumbnail : undefined;};
   const heroElement = featured ? <Hero featured={featured} progressOf={cardProgress} label={mediaLabel} saved={saved} onPlay={meta => void open(meta,undefined,preferences.directPlay)} onInfo={meta => void open(meta)} onToggleSave={toggleSave}/> : <section className={`hero hero-placeholder${isWebOS ? '' : ' billboard'}`} aria-hidden="true"/>;
+  const spotlightKey = page === 'Discover' && !query && filter === 'All' && featured ? `${featured.type}:${featured.id}` : '';
+  const filtered = useCallback((items:Meta[]) => shelfTitles(items).filter(m => `${m.type}:${m.id}` !== spotlightKey).filter(m => (filter === 'All' || (filter === 'Anime' ? mediaLabel(m) === 'Anime' : m.type === (filter === 'Movies' ? 'movie' : 'series'))) && (genre === 'All genres' || m.genres?.includes(genre))),[shelfTitles,spotlightKey,filter,genre]);
+  // The rows as shown. Top 10 keeps its ranking (the billboard's title stays in it); the spotlight title and, in
+  // Popular movies, the Top 10 are not repeated in the shelves below. On Discover's browse rows a title shows once,
+  // in the first row that has it near the start, while Continue watching and Top 10 keep theirs.
+  const rowItems = useCallback((row:DiscoverRow,items = row.items) => row.key === 'top-10' ? items
+    : filtered(items).filter(m => !(popularMovies && row.key === popularMovies.key && !collectionRow) || !topTenKeys.has(m.type+':'+m.id)),[filtered,popularMovies,collectionRow,topTenKeys]);
+  const keepRepeats = useCallback(({row}:{row:DiscoverRow}) => row.key === 'top-10' || row.key === 'continue' || page !== 'Discover' || !!query.trim() || !!collectionRow,[page,query,collectionRow]);
+  const shownRows = useMemo(() => withoutRepeats(rows.map(row => ({row,ranked:row.key === 'top-10',items:rowItems(row)})),{keep:keepRepeats}).filter(({items}) => items.length),[rows,rowItems,keepRepeats]);
   async function browseTitle(direction:number){
     if(browsing)return;
     const target=browseItems[browseIndex+direction];
@@ -476,14 +509,6 @@ export default function App() {
       try{const added=await more(catalog);const next=added&&rowItems(activeRow.row,[...activeRow.row.items,...added]).find(m=>!activeRow.row.items.some(old=>sameTitle(old,m))&&!claimed.has(m.type+':'+m.id)&&!browseItems.some(old=>sameTitle(old,m)||(old.seriesKeys??[]).some(key=>m.seriesKeys?.includes(key))));if(request===detailRequest.current&&dialog.current?.open){if(next)void open(next);else if(!added)notify('Could not load the next titles. Try again.');}}finally{setBrowsing(false);}
     }
   }
-  const spotlightKey = page === 'Discover' && !query && filter === 'All' && featured ? `${featured.type}:${featured.id}` : '';
-  // The rows as shown. Top 10 keeps its ranking (the billboard's title stays in it); the spotlight title and, in
-  // Popular movies, the Top 10 are not repeated in the shelves below. On Discover's browse rows a title shows once,
-  // in the first row that has it near the start, while Continue watching and Top 10 keep theirs.
-  const rowItems = (row:DiscoverRow,items = row.items) => row.key === 'top-10' ? items
-    : filtered(items).filter(m => !(popularMovies && row.key === popularMovies.key && !collectionRow) || !topTenKeys.has(m.type+':'+m.id));
-  const keepRepeats = ({row}:{row:DiscoverRow}) => row.key === 'top-10' || row.key === 'continue' || page !== 'Discover' || !!query.trim() || !!collectionRow;
-  const shownRows = withoutRepeats(rows.map(row => ({row,ranked:row.key === 'top-10',items:rowItems(row)})),{keep:keepRepeats}).filter(({items}) => items.length);
   const topShown = !collectionRow && shownRows.some(({row}) => row.key === 'top');
   // Previous and Next in the details walk the row the title was opened from, as that row shows it.
   const activeRow = shownRows.find(({row}) => (row.key||row.title) === browseRow);
@@ -543,7 +568,7 @@ export default function App() {
   return <div className={`app-shell${topNavigation ? ' top-nav-layout' : ''}${billboard ? ' has-billboard' : ''}`}><DesktopTitleBar/>
     <MobileNavigation page={page} onNavigate={navigate}/>
     {!topNavigation && <aside className="sidebar"><a className="brand" href="#" onClick={e => {e.preventDefault();setPage('Discover');}}><span className="brand-symbol"><Play size={21} fill="currentColor"/></span>hasimio<span className="brand-dot">.</span></a><nav aria-label="Main">{[{name:'Discover',icon:Compass},{name:'Live TV',icon:Tv,short:'Live'},{name:'Library',icon:Library},{name:'Progress',icon:BarChart3,short:'Stats'},{name:'Calendar',icon:CalendarDays},{name:'Extensions',icon:Puzzle,short:'Add-ons'},{name:'Sync devices',icon:MonitorSmartphone,short:'Sync'},{name:'Settings',icon:SettingsIcon}].map(({name,icon:Icon,short}) => <button key={name} aria-label={name} className={`nav-item ${(page === name||page==='Actor'&&name==='Discover') ? 'active' : ''}`} onClick={() => { setPage(name); setCollectionKey(undefined); setQuery(''); setProgressQuery(''); setFilter('All'); setGenre('All genres'); }}><Icon size={20}/><span data-short={short}>{name}</span>{name === 'Library' && library.length > 0 && <small>{library.length}</small>}</button>)}</nav><div className="sidebar-bottom"><button className="profile-switch" aria-label="Switch profile" onClick={()=>{deviceSync.capture();requestProfilePicker();location.reload();}}><span className={"profile-avatar profile-color-"+(currentProfile()?.color??0)} aria-hidden="true">{currentProfile()?.name.slice(0,1).toUpperCase()}</span><span className="profile-switch-label">{currentProfile()?.name??"My profile"}<small>Switch profile</small></span></button><button className={`sync-status ${sync.state}`} onClick={() => setPage('Sync devices')}><i aria-hidden="true"/>{syncLabel}</button><div className="version">HASIMIO <span>v{appVersion}</span></div></div></aside>}
-    <main><header className={`topbar${billboard && !scrolled ? ' over-art' : ''}`}><a className="topbar-brand" href="#" aria-label="Hasimio home" onClick={e => {e.preventDefault();navigate('Discover');window.scrollTo({top:0,behavior:'instant'});}}><span className="brand-symbol"><Play size={19} fill="currentColor"/></span>{topNavigation && <span className="brand-name" aria-hidden="true">hasimio</span>}</a>{topNavigation && <TopNavigation page={page} onNavigate={navigate}/>}<label className="search"><Search size={17}/><input aria-label={page==='Progress'?'Search within Progress':page==='Library'?'Search your library':'Search titles or actors'} placeholder={page==='Progress'?'Search within Progress…':page==='Library'?'Search your library…':'Search titles or actors…'} value={page==='Progress'?progressQuery:query} onChange={e => changeSearch(e.target.value)}/>{(page==='Progress'?progressQuery:query) && <button onClick={() => page==='Progress'?setProgressQuery(''):setQuery('')} aria-label="Clear search"><X size={15}/></button>}<kbd>/</kbd></label>{topNavigation && <ProfileMenu page={page} onNavigate={navigate} syncLabel={syncLabel} syncState={sync.state} version={appVersion}/>}</header>
+    <main><header ref={topbarRef} className={`topbar${billboard ? ' over-art' : ''}`}><a className="topbar-brand" href="#" aria-label="Hasimio home" onClick={e => {e.preventDefault();navigate('Discover');window.scrollTo({top:0,behavior:'instant'});}}><span className="brand-symbol"><Play size={19} fill="currentColor"/></span>{topNavigation && <span className="brand-name" aria-hidden="true">hasimio</span>}</a>{topNavigation && <TopNavigation page={page} onNavigate={navigate}/>}<label className="search"><Search size={17}/><input aria-label={page==='Progress'?'Search within Progress':page==='Library'?'Search your library':'Search titles or actors'} placeholder={page==='Progress'?'Search within Progress…':page==='Library'?'Search your library…':'Search titles or actors…'} value={page==='Progress'?progressQuery:query} onChange={e => changeSearch(e.target.value)}/>{(page==='Progress'?progressQuery:query) && <button onClick={() => page==='Progress'?setProgressQuery(''):setQuery('')} aria-label="Clear search"><X size={15}/></button>}<kbd>/</kbd></label>{topNavigation && <ProfileMenu page={page} onNavigate={navigate} syncLabel={syncLabel} syncState={sync.state} version={appVersion}/>}</header>
     {billboard && heroElement}
     <div className={`page-content${billboard ? ' after-billboard' : ''}`}>
       <UpdateBanner state={update}/>
@@ -577,7 +602,7 @@ export default function App() {
       </React.Suspense>
       {page === 'Extensions' && <><div className="section-intro"><h1>Extensions</h1><span className="count-label">{addons.filter(a => a.enabled).length} of {addons.length} active</span></div><UpdatePanel state={update}/>{isWebOS&&<TVStoragePanel/>}<EnginePanel engine={engine}/>{[['Catalogs & metadata',addons.filter(a=>a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const,['Playback sources',addons.filter(a=>!a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const].filter(([,items])=>items.length).map(([groupTitle,items])=><section className="extension-group" key={groupTitle}><h2 className="extension-group-heading">{groupTitle}</h2><div className="extension-list">{items.map(addon => {const logo=safeHttp(addon.manifest.logo);return <article className="extension-item" key={addon.manifest.id}><div className={`extension-logo ${addon.builtin ? 'orange' : ''}`}>{logo?<img src={logo} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>:addon.builtin ? <Film size={25}/> : <Puzzle size={25}/>}</div><div className="extension-info"><h3>{addon.manifest.name}<span>v{addon.manifest.version}</span></h3><p>{addon.manifest.description}</p><div className="resource-tags">{addon.manifest.resources.map(r => typeof r === 'string' ? r : r.name).map(r => <span key={r}>{r==='catalog'?'Catalogs':r==='meta'?'Details':r==='stream'?'Streams':r==='subtitles'?'Subtitles':r}</span>)}</div></div><div className="extension-controls"><button role="switch" aria-checked={addon.enabled} aria-label={`Enable ${addon.manifest.name}`} className={`switch ${addon.enabled ? 'on' : ''}`} onClick={() => setAddons(previous => previous.map(a => a.manifest.id === addon.manifest.id ? {...a,enabled:!a.enabled} : a))}><span/></button>{!addon.builtin && <button className="icon-button" aria-label={`Remove ${addon.manifest.name}`} onClick={() => removeAddon(addon)}><Trash2 size={17}/></button>}</div></article>;})}</div></section>)}<section className="install-panel"><div className="extension-intro-icon"><Puzzle size={28}/></div><div><h3>Add an extension</h3><p>Paste a Stremio-compatible manifest URL. Only install sources you trust: they receive your catalog and playback requests.</p><form className="install-form" onSubmit={e => {e.preventDefault();install();}}><input type="url" required aria-label="Extension manifest URL" placeholder="https://your-extension.com/manifest.json" value={installUrl} onChange={e => setInstallUrl(e.target.value)}/><button className="button primary" disabled={installing}>{installing ? <LoaderCircle className="spin" size={17}/> : <Plus size={17}/>} Install extension</button></form>{installError && <p className="error" role="alert">{installError} The source must allow browser requests (CORS).</p>}</div></section>{!addons.some(a => a.manifest.id === titles.manifest.id) && <section className="recommended-extension"><div><h3>Hasimio Titles</h3><p>Hasimio’s own movie and series catalogs, built locally from IMDb’s public datasets, with Wikipedia movie posters and TVmaze series artwork and air dates.</p><a href="https://developer.imdb.com/non-commercial-datasets/" target="_blank" rel="noreferrer">About the IMDb datasets <ExternalLink size={13}/></a></div><button className="button secondary" onClick={() => setAddons(previous => replaceCinemeta(previous))}><Plus size={17}/> Add Hasimio Titles</button></section>}<p className="extension-footnote">Extensions connect to external services. Availability, content, and stream quality are managed by each provider. The Pirate Bay, YTS, EZTV, TorrentDownloads, TorrentClaw, and Torrentio use Hasimio’s local torrent service. Playback depends on available peers and browser codec support; closing the player stops the torrent and clears temporary data.</p></>}
     </div></main>
-    <dialog aria-label={selected?.name || 'Media details'} ref={dialog} onCancel={closeDetail} onClick={e => {if (e.target === e.currentTarget) closeDetail();}} onScroll={e => {const past = e.currentTarget.scrollTop > 160; if (past !== dialogScrolled) setDialogScrolled(past);}} className={`detail-dialog ${playing||queuedEpisode||starting?'playback-dialog':''} ${dialogScrolled && !playing && !queuedEpisode ? 'scrolled' : ''}`}>{selected && <>{!playing && !queuedEpisode && !starting && <div className="dialog-bar"><strong aria-hidden="true">{selected.name}</strong>{browseIndex>=0&&<div className="detail-browse" aria-label="Browse titles"><button className="icon-button" aria-label="Previous title" disabled={browsing||browseIndex===0} onClick={()=>void browseTitle(-1)}><ChevronLeft size={20}/></button><button className="icon-button" aria-label="Next title" disabled={browsing||browseIndex===browseItems.length-1&&!activeRow?.row.hasMore} onClick={()=>void browseTitle(1)}>{browsing?<LoaderCircle size={18} className="spin"/>:<ChevronRight size={20}/>}</button></div>}<button className="icon-button close-dialog" onClick={closeDetail} aria-label="Close details"><X/></button></div>}{playing ? playing.infoHash||playsThroughEngine(playing) ? <TorrentPlayer episodeLabel={currentEpisodeLabel} episodeTitle={currentEpisodeTitle} startup={startup} key={JSON.stringify([progressKey(selected.type,episode||selected.id),playbackSourceKey(playing)])} progressKey={progressKey(selected.type,episode||selected.id)} titleKey={progressKey(selected.type,selected.id)} title={selected.name} stream={playing} videoId={episode || selected.id} previous={previousEpisode} next={nextUp} backdrop={startArtwork} description={selected.description} onClose={leavePlayback} onSources={chooseOtherSource} onNearEnd={prefetchEpisode}/> : <Player backdrop={startArtwork} description={selected.description} episodeLabel={currentEpisodeLabel} episodeTitle={currentEpisodeTitle} startup={startup} key={JSON.stringify([progressKey(selected.type,episode||selected.id),playbackSourceKey(playing)])} progressKey={progressKey(selected.type,episode||selected.id)} titleKey={progressKey(selected.type,selected.id)} videoId={episode||selected.id} title={selected.name} stream={playing} previous={previousEpisode} next={nextUp} onClose={leavePlayback} onSources={chooseOtherSource} onNearEnd={prefetchEpisode}/> : starting ? <PlaybackLoading progressKey={videoId} title={selected.name} detail={episodeHeading(currentEpisodeLabel,currentEpisodeTitle)} backdrop={startArtwork} cap={30} message="Finding the best source…" onChoose={()=>{playOnly.current=false;setQuickPlay(undefined);setQueuedEpisode(undefined);queuedSince.current=undefined;setSourcesOpen(true);}} onCancel={() => {if(playOnly.current){closeDetail();return;}setQuickPlay(undefined);setQueuedEpisode(undefined);queuedSince.current=undefined;}}/> : queuedEpisode ? <div className="torrent-buffering queued-episode"><div className="player-bar"><strong>{selected.name}</strong><button className="icon-button" onClick={() => setQueuedEpisode(undefined)} aria-label="Cancel and show sources"><X/></button></div><div className="buffering-body" role="status"><LoaderCircle className="spin" size={40}/><h2>Finding {currentVideo ? episodeLabel(selected,currentVideo) : 'the episode'}</h2><p>Checking your sources. Playback starts as soon as a good one answers.</p><button className="button secondary" onClick={() => setQueuedEpisode(undefined)}>Choose a source yourself</button></div></div> : <><div className={`detail-art ${detailBackdrop.src || !detailBackdrop.settled && selectedBackdrops.length ? '' : 'empty'}`} style={detailBackdrop.src ? {backgroundImage:`linear-gradient(0deg,#181818,transparent),url("${detailBackdrop.src}")`} : undefined}/><div className="detail-content"><div className={`detail-heading ${posterSources(selected).length ? '' : 'no-poster'}`}>{posterSources(selected).length > 0 && <div className="detail-poster"><PosterImage meta={selected} loading="eager"/></div>}<div className="detail-title"><h2>{selected.name}</h2><p>{[selected.releaseInfo,selected.runtime,mediaLabel(selected),selected.imdbRating && `★ ${selected.imdbRating}`].filter(Boolean).join(' · ')}</p></div><div className="detail-actions"><button className="button primary" disabled={(!quickSource&&!playEarly||automatic)&&!isWebOS} aria-disabled={(!quickSource&&!playEarly)||automatic} onClick={()=>{if((quickSource||playEarly)&&!automatic){confirmEpisode();queuedSince.current=undefined;setQuickPlay(videoId);}}}>{episodeWait==='loading'||(automatic||streamLoading && !quickSource)&&!playEarly ? <LoaderCircle className="spin" size={17}/> : <Play size={17} fill="currentColor"/>} {episodeWait==='loading' ? 'Loading episodes…' : episodeWait==='failed' ? 'Episodes unavailable' : episodeWait==='none' ? 'No episodes yet' : (automatic||streamLoading && !quickSource)&&!playEarly ? 'Finding sources…' : quickSource||playEarly ? playLabel : 'No playable source'}</button>{isWebOS&&<button className="button secondary" aria-expanded={sourcesOpen} onClick={()=>setSourcesOpen(open=>!open)}><ListVideo size={18}/> {sourcesOpen?'Hide sources':'Other sources'}</button>}<button className="button secondary" onClick={() => toggleSave(selected)}>{saved(selected) ? <Check size={18}/> : <Plus size={18}/>} {saved(selected) ? 'Saved' : 'Save'}</button>{selected.type === 'movie' && <button className={`button secondary ${currentProgress?.completed ? 'is-saved' : ''}`} aria-pressed={!!currentProgress?.completed} onClick={() => toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed ? <Check size={18}/> : <CircleCheck size={18}/>} {currentProgress?.completed ? 'Watched' : 'Mark as watched'}</button>}</div></div><Description text={selected.description || 'Install a metadata extension to load the full description and episode information.'}/><div className="resource-tags">{selected.genres?.map(g => <span key={g}>{g}</span>)}</div><TitleCast meta={selected} onSelect={openActor}/>{detailLoading && <p className="loading"><LoaderCircle className="spin" size={16}/> Loading details…</p>}{selected.type !== 'movie' && <EpisodeList meta={selected} episode={episode} history={history} onSelect={chooseEpisode} onToggleWatched={toggleWatched} onMarkPrevious={markPreviousWatched} onMarkAll={()=>markPreviousWatched()} onMarkAllUnwatched={markAllUnwatched} onMarkSeason={markSeasonWatched}/>}{(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode || selected.id} kind={qualityFor} key={`${selected.type}:${episode || selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} onPlay={startPlayback} onRetry={episodeWait ? reloadDetails : retryStreams} onManage={() => {closeDetail();setPage("Extensions");}}/>}{moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} onClick={()=>{setBrowseRow(undefined);void open(meta);}}/>)}</MediaShelf>}</div></>}</>}{selected && toast}</dialog>
+    <dialog aria-label={selected?.name || 'Media details'} ref={dialog} onCancel={closeDetail} onClick={e => {if (e.target === e.currentTarget) closeDetail();}} onScroll={e => {const past = e.currentTarget.scrollTop > 160; if (past !== dialogScrolled) setDialogScrolled(past);}} className={`detail-dialog ${playing||queuedEpisode||starting?'playback-dialog':''} ${dialogScrolled && !playing && !queuedEpisode ? 'scrolled' : ''}`}>{selected && <>{!playing && !queuedEpisode && !starting && <div className="dialog-bar"><strong aria-hidden="true">{selected.name}</strong>{browseIndex>=0&&<div className="detail-browse" aria-label="Browse titles"><button className="icon-button" aria-label="Previous title" disabled={browsing||browseIndex===0} onClick={()=>void browseTitle(-1)}><ChevronLeft size={20}/></button><button className="icon-button" aria-label="Next title" disabled={browsing||browseIndex===browseItems.length-1&&!activeRow?.row.hasMore} onClick={()=>void browseTitle(1)}>{browsing?<LoaderCircle size={18} className="spin"/>:<ChevronRight size={20}/>}</button></div>}<button className="icon-button close-dialog" onClick={closeDetail} aria-label="Close details"><X/></button></div>}{playing ? <React.Suspense fallback={<PlaybackLoading progressKey={videoId} title={selected.name} detail={episodeHeading(currentEpisodeLabel,currentEpisodeTitle)} backdrop={startArtwork} cap={90} message="Starting…" onChoose={chooseOtherSource} onCancel={leavePlayback}/>}>{playing.infoHash||playsThroughEngine(playing) ? <TorrentPlayer episodeLabel={currentEpisodeLabel} episodeTitle={currentEpisodeTitle} startup={startup} key={JSON.stringify([progressKey(selected.type,episode||selected.id),playbackSourceKey(playing)])} progressKey={progressKey(selected.type,episode||selected.id)} titleKey={progressKey(selected.type,selected.id)} title={selected.name} stream={playing} videoId={episode || selected.id} previous={previousEpisode} next={nextUp} backdrop={startArtwork} description={selected.description} onClose={leavePlayback} onSources={chooseOtherSource} onNearEnd={prefetchEpisode}/> : <Player backdrop={startArtwork} description={selected.description} episodeLabel={currentEpisodeLabel} episodeTitle={currentEpisodeTitle} startup={startup} key={JSON.stringify([progressKey(selected.type,episode||selected.id),playbackSourceKey(playing)])} progressKey={progressKey(selected.type,episode||selected.id)} titleKey={progressKey(selected.type,selected.id)} videoId={episode||selected.id} title={selected.name} stream={playing} previous={previousEpisode} next={nextUp} onClose={leavePlayback} onSources={chooseOtherSource} onNearEnd={prefetchEpisode}/>}</React.Suspense> : starting ? <PlaybackLoading progressKey={videoId} title={selected.name} detail={episodeHeading(currentEpisodeLabel,currentEpisodeTitle)} backdrop={startArtwork} cap={30} message="Finding the best source…" onChoose={()=>{playOnly.current=false;setQuickPlay(undefined);setQueuedEpisode(undefined);queuedSince.current=undefined;setSourcesOpen(true);}} onCancel={() => {if(playOnly.current){closeDetail();return;}setQuickPlay(undefined);setQueuedEpisode(undefined);queuedSince.current=undefined;}}/> : queuedEpisode ? <div className="torrent-buffering queued-episode"><div className="player-bar"><strong>{selected.name}</strong><button className="icon-button" onClick={() => setQueuedEpisode(undefined)} aria-label="Cancel and show sources"><X/></button></div><div className="buffering-body" role="status"><LoaderCircle className="spin" size={40}/><h2>Finding {currentVideo ? episodeLabel(selected,currentVideo) : 'the episode'}</h2><p>Checking your sources. Playback starts as soon as a good one answers.</p><button className="button secondary" onClick={() => setQueuedEpisode(undefined)}>Choose a source yourself</button></div></div> : <><div className={`detail-art ${detailBackdrop.src || !detailBackdrop.settled && selectedBackdrops.length ? '' : 'empty'}`} style={detailBackdrop.src ? {backgroundImage:`linear-gradient(0deg,#181818,transparent),url("${detailBackdrop.src}")`} : undefined}/><div className="detail-content"><div className={`detail-heading ${posterSources(selected).length ? '' : 'no-poster'}`}>{posterSources(selected).length > 0 && <div className="detail-poster"><PosterImage meta={selected} loading="eager"/></div>}<div className="detail-title"><h2>{selected.name}</h2><p>{[selected.releaseInfo,selected.runtime,mediaLabel(selected),selected.imdbRating && `★ ${selected.imdbRating}`].filter(Boolean).join(' · ')}</p></div><div className="detail-actions"><button className="button primary" disabled={(!quickSource&&!playEarly||automatic)&&!isWebOS} aria-disabled={(!quickSource&&!playEarly)||automatic} onClick={()=>{if((quickSource||playEarly)&&!automatic){confirmEpisode();queuedSince.current=undefined;setQuickPlay(videoId);}}}>{episodeWait==='loading'||(automatic||streamLoading && !quickSource)&&!playEarly ? <LoaderCircle className="spin" size={17}/> : <Play size={17} fill="currentColor"/>} {episodeWait==='loading' ? 'Loading episodes…' : episodeWait==='failed' ? 'Episodes unavailable' : episodeWait==='none' ? 'No episodes yet' : (automatic||streamLoading && !quickSource)&&!playEarly ? 'Finding sources…' : quickSource||playEarly ? playLabel : 'No playable source'}</button>{isWebOS&&<button className="button secondary" aria-expanded={sourcesOpen} onClick={()=>setSourcesOpen(open=>!open)}><ListVideo size={18}/> {sourcesOpen?'Hide sources':'Other sources'}</button>}<button className="button secondary" onClick={() => toggleSave(selected)}>{saved(selected) ? <Check size={18}/> : <Plus size={18}/>} {saved(selected) ? 'Saved' : 'Save'}</button>{selected.type === 'movie' && <button className={`button secondary ${currentProgress?.completed ? 'is-saved' : ''}`} aria-pressed={!!currentProgress?.completed} onClick={() => toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed ? <Check size={18}/> : <CircleCheck size={18}/>} {currentProgress?.completed ? 'Watched' : 'Mark as watched'}</button>}</div></div><Description text={selected.description || 'Install a metadata extension to load the full description and episode information.'}/><div className="resource-tags">{selected.genres?.map(g => <span key={g}>{g}</span>)}</div><TitleCast meta={selected} onSelect={openActor}/>{detailLoading && <p className="loading"><LoaderCircle className="spin" size={16}/> Loading details…</p>}{selected.type !== 'movie' && <EpisodeList meta={selected} episode={episode} history={history} onSelect={chooseEpisode} onToggleWatched={toggleWatched} onMarkPrevious={markPreviousWatched} onMarkAll={()=>markPreviousWatched()} onMarkAllUnwatched={markAllUnwatched} onMarkSeason={markSeasonWatched}/>}{(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode || selected.id} kind={qualityFor} key={`${selected.type}:${episode || selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} onPlay={startPlayback} onRetry={episodeWait ? reloadDetails : retryStreams} onManage={() => {closeDetail();setPage("Extensions");}}/>}{moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} onClick={()=>{setBrowseRow(undefined);void open(meta);}}/>)}</MediaShelf>}</div></>}</>}{selected && toast}</dialog>
     {!selected && toast}
   </div>;
 }
