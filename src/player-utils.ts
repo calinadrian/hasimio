@@ -25,3 +25,8 @@ export const POLL_FAILURE_LIMIT=4;
 export function torrentPollDelay(preparing:boolean,elapsedMs:number,fast=400,slow=1500){
   return preparing&&elapsedMs<60000?fast:slow;
 }
+export function episodeHeading(label?:string,title?:string){
+  const code=label?.trim(),name=title?.trim();
+  if(code&&name&&name.toLowerCase()!==code.toLowerCase())return `${code} · ${name}`;
+  return code||name||undefined;
+}
