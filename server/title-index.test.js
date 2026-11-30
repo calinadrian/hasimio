@@ -18,7 +18,7 @@ let dir,open;
 afterEach(async()=>{await open?.close();open=undefined;if(dir)await rm(dir,{recursive:true,force:true});dir=undefined;});
 async function index(tvmaze=()=>new Response('',{status:404})) {
   dir=await mkdtemp(path.join(tmpdir(),'hasimio-titles-'));
-  const fetchImpl=vi.fn(async url=>{const href=String(url);const name=href.split('/').at(-1);return href.startsWith('https://datasets.imdbws.com/')?new Response(datasets[name]):tvmaze(href);});
+  const fetchImpl=vi.fn(async (url,options)=>{const href=String(url);const name=href.split('/').at(-1);return href.startsWith('https://datasets.imdbws.com/')?new Response(datasets[name]):tvmaze(href,options);});
   const titles=createTitleIndex({dir,fetchImpl,now:()=>Date.parse('2026-10-28T00:00:00Z')});open=titles;
   return {titles,fetchImpl};
 }
@@ -302,5 +302,113 @@ describe('Hasimio title index',()=>{
     expect(tvmazeEpisodes('tt1',[{season:1,number:2,airdate:'not a date',image:{medium:'http://insecure.example/x.jpg'}}])).toEqual([{id:'tt1:1:2',season:1,episode:2,title:undefined,released:undefined,thumbnail:undefined}]);
     expect(()=>tvmazeEpisodes('tt1',{})).toThrow();
     expect(tvmazeEpisodes('tt1',[{season:1,number:3,airdate:'2026-11-05',airstamp:'2026-11-05T01:00:00+00:00'}])[0].released).toBe('2026-11-05T01:00:00.000Z');
+  });
+  it('never starves series searches behind artwork lookups or rapid partial typing',async()=>{
+    const ratingRows=[['tconst','averageRating','numVotes']];
+    const basicRows=[['tconst','titleType','primaryTitle','originalTitle','isAdult','startYear','endYear','runtimeMinutes','genres']];
+    for(let i=1;i<=60;i++){
+      ratingRows.push([`tt10${i}`,'8.0',String(1000+i)]);
+      basicRows.push([`tt10${i}`,'tvSeries',`Series Alpha ${i}`,`Series Alpha ${i}`,'0','2025','\\N','45','Drama']);
+    }
+    const files={
+      'title.ratings.tsv.gz':tsv(...ratingRows),
+      'title.episode.tsv.gz':tsv(['tconst','parentTconst','seasonNumber','episodeNumber']),
+      'title.basics.tsv.gz':tsv(...basicRows),
+    };
+    const show={id:990,externals:{imdb:'tt990'},name:'Brand New Hit',premiered:'2026-10-20',runtime:50,genres:['Drama'],image:{original:'https://static.tvmaze.com/hit.jpg'},summary:'<p>Fresh hit.</p>'};
+    const lookups=[];
+    dir=await mkdtemp(path.join(tmpdir(),'hasimio-titles-'));
+    const fetchImpl=vi.fn(async(url,options)=>{
+      const href=String(url);
+      if(href.startsWith('https://datasets.imdbws.com/'))return new Response(files[href.split('/').at(-1)]);
+      if(href.includes('/lookup/')){lookups.push(href);return new Response(JSON.stringify({id:1,image:{original:'https://static.tvmaze.com/x.jpg'}}));}
+      if(href.includes('/search/shows?q=Brand%20New%20Hit'))return new Response(JSON.stringify([{show}]));
+      if(href.includes('/search/shows?')){
+        // Slow intermediate search that gets superseded by the next keystroke.
+        return new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>resolve(new Response(JSON.stringify([]))),5000);
+          options?.signal?.addEventListener('abort',()=>{clearTimeout(timer);reject(new DOMException('Aborted','AbortError'));},{once:true});
+        });
+      }
+      return new Response('',{status:404});
+    });
+    const titles=open=createTitleIndex({dir,fetchImpl,now:()=>Date.parse('2026-10-28T00:00:00Z')});
+    await titles.refresh();
+    // Simulate rapid partial typing with cancelled intermediate requests; none should queue /lookup/ calls.
+    const first=new AbortController(),second=new AbortController();
+    const p1=titles.catalog('series','popular',{search:'se'},first.signal);
+    const p2=titles.catalog('series','popular',{search:'series alpha'},second.signal);
+    first.abort();second.abort();
+    await Promise.all([p1,p2]);
+    expect(lookups).toEqual([]);
+    // Single-character search with local hits should return immediately without calling TVmaze at all.
+    const tShort=performance.now();
+    const shortRes=await titles.catalog('series','popular',{search:'s'});
+    expect(shortRes.metas).toHaveLength(50);
+    expect(performance.now()-tShort).toBeLessThan(200);
+    // Final series search finds the new online show on the very first try without waiting on any backlog.
+    const started=performance.now();
+    const result=await titles.catalog('series','popular',{search:'Brand New Hit'});
+    expect(performance.now()-started).toBeLessThan(1000);
+    expect(result.metas.map(m=>m.id)).toEqual(['tt990']);
+    expect(result.metas[0]).toMatchObject({name:'Brand New Hit',poster:show.image.original,description:'Fresh hit.'});
+    expect(lookups).toEqual([]);
+  });
+  it('returns local series matches promptly when TVmaze search hangs',async()=>{
+    const {titles}=await index((href,options)=>href.includes('/search/shows?')
+      ? new Promise((_,reject)=>options?.signal?.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true}))
+      : new Response('',{status:404}));
+    await titles.refresh();
+    const started=performance.now();
+    const result=await titles.catalog('series','popular',{search:'The Show'});
+    expect(result.metas.map(m=>m.id)).toEqual(['tt3']);
+    expect(performance.now()-started).toBeLessThan(3500);
+  });
+  it('keeps previously discovered online series findable locally when TVmaze is offline after restart',async()=>{
+    const show={id:901,externals:{imdb:'tt901'},name:'Fresh Frontier',premiered:'2026-10-28',runtime:45,genres:['Sci-Fi'],image:{original:'https://static.tvmaze.com/ff.jpg'},summary:'<p>New space drama.</p>'};
+    const {titles}=await index(href=>href.includes('/search/shows?')?new Response(JSON.stringify([{show}])):new Response('',{status:404}));
+    await titles.refresh();
+    expect((await titles.catalog('series','popular',{search:'Fresh Frontier'})).metas.map(m=>m.id)).toEqual(['tt901']);
+    await titles.close();
+    const offline=open=createTitleIndex({dir,fetchImpl:async()=>new Response('',{status:503}),now:()=>Date.parse('2026-10-28T00:00:00Z')});
+    const exact=await offline.catalog('series','popular',{search:'Fresh Frontier'});
+    expect(exact.metas.map(m=>m.id)).toEqual(['tt901']);
+    expect(exact.metas[0]).toMatchObject({poster:show.image.original,description:'New space drama.'});
+    expect((await offline.catalog('series','popular',{search:'frontier'})).metas.map(m=>m.id)).toEqual(['tt901']);
+  });
+  it('finds titles with ampersands, dot acronyms, apostrophes, and FTS5 boolean keywords',async()=>{
+    const ratings=tsv(['tconst','averageRating','numVotes'],['tt101','8.0','50000'],['tt102','7.8','230000'],['tt103','8.4','260000'],['tt104','7.0','15000'],['tt105','8.3','120000'],['tt106','7.5','30000']);
+    const basics=tsv(['tconst','titleType','primaryTitle','originalTitle','isAdult','startYear','endYear','runtimeMinutes','genres'],
+      ['tt101','tvSeries','Law & Order','Law & Order','0','1990','\\N','45','Crime,Drama'],
+      ['tt102','tvSeries','Agents of S.H.I.E.L.D.','Agents of S.H.I.E.L.D.','0','2013','2020','45','Action,Sci-Fi'],
+      ['tt103','tvSeries',"The Handmaid's Tale","The Handmaid's Tale",'0','2017','\\N','60','Drama'],
+      ['tt104','tvSeries','Not Dead Yet','Not Dead Yet','0','2023','2024','30','Comedy'],
+      ['tt105','tvSeries','Orphan Black','Orphan Black','0','2013','2017','44','Sci-Fi'],
+      ['tt106','tvSeries','Near Dark','Near Dark','0','2022','\\N','45','Horror']);
+    dir=await mkdtemp(path.join(tmpdir(),'hasimio-titles-'));
+    const fetchImpl=async url=>{const name=String(url).split('/').at(-1);return String(url).startsWith('https://datasets.imdbws.com/')?new Response({'title.ratings.tsv.gz':ratings,'title.basics.tsv.gz':basics,'title.episode.tsv.gz':tsv(['tconst','parentTconst','seasonNumber','episodeNumber'])}[name]):new Response('',{status:404});};
+    const titles=open=createTitleIndex({dir,fetchImpl,now:()=>Date.parse('2026-10-28T00:00:00Z')});
+    await titles.refresh();
+    const search=async q=>(await titles.catalog('series','popular',{search:q})).metas.map(m=>m.id);
+    expect(await search('law and order')).toEqual(['tt101']);
+    expect(await search('law & order')).toEqual(['tt101']);
+    expect(await search('agents of shield')).toEqual(['tt102']);
+    expect(await search('agents of s.h.i.e.l.d.')).toEqual(['tt102']);
+    expect(await search('handmaids')).toEqual(['tt103']);
+    expect(await search('not dead')).toEqual(['tt104']);
+    expect(await search('or')).toEqual(['tt105','tt101']);
+    expect(await search('near')).toEqual(['tt106']);
+  });
+  it('keeps searching an older v3 index without FTS5 tables while rebuilding in the background',async()=>{
+    const {titles}=await index();await titles.refresh();await titles.close();
+    const {DatabaseSync}=await import('node:sqlite');
+    const db=new DatabaseSync(path.join(dir,'titles.db'));
+    db.exec("DROP TRIGGER titles_ai;DROP TRIGGER titles_ad;DROP TRIGGER titles_au;DROP TABLE titles_fts;DROP TABLE titles_tri;DELETE FROM info WHERE key='sortedRowid';UPDATE info SET value='3' WHERE key='version'");
+    db.close();
+    const fetchImpl=vi.fn(async()=>new Response('',{status:404}));
+    const restarted=open=createTitleIndex({dir,fetchImpl,now:()=>Date.parse('2026-10-28T00:00:00Z')});
+    expect((await restarted.catalog('movie','popular',{search:'amelie'})).metas.map(m=>m.id)).toEqual(['tt1']);
+    expect((await restarted.catalog('series','popular',{search:'the show'})).metas.map(m=>m.id)).toEqual(['tt3']);
+    await vi.waitFor(()=>expect(fetchImpl.mock.calls.some(([url])=>String(url).startsWith('https://datasets.imdbws.com/'))).toBe(true));
   });
 });

@@ -26,8 +26,11 @@ export const MIN_SERIES_VOTES=25;
 const NEW_SERIES_VOTES=100;
 const NEW_MOVIE_VOTES=2000;
 // Raise when the build changes what an index contains, so existing installations rebuild.
-const INDEX_VERSION='3';
+const INDEX_VERSION='4';
 const PAGE=50;
+const MAX_SEARCH_SKIP=10000;
+const ONLINE_LOCAL_TIMEOUT_MS=2000;
+const ONLINE_EMPTY_TIMEOUT_MS=10000;
 const SIMILAR_VOTES=1000;
 const DAY_MS=24*60*60*1000;
 const REFRESH_MS=7*DAY_MS;
@@ -93,7 +96,21 @@ const rows=datasetRows;
 
 // A title is searched by both of its names, for shows IMDb lists under an English title.
 // `search` keeps them in one column so indexes from older versions stay readable until they rebuild.
-const searchText=(...names)=>[...new Set(names.filter(Boolean).map(normalize))].join('|');
+const foldApostrophes=value=>String(value).replace(/['’]/g,'');
+const foldAcronyms=value=>String(value).replace(/(?<!\p{L})(\p{L})(?:\.(\p{L}))+\.?(?!\p{L})/gu,match=>match.replace(/\./g,''));
+const queryWords=value=>normalize(foldAcronyms(foldApostrophes(value))).split(' ').filter(Boolean).slice(0,12);
+const searchText=(...names)=>{
+  const variants=[];
+  for (const name of names) {
+    if (!name) continue;
+    variants.push(normalize(name),normalize(foldAcronyms(foldApostrophes(name))));
+    if (String(name).includes('&')) {
+      const withAnd=String(name).replace(/&/g,' and ');
+      variants.push(normalize(withAnd),normalize(foldAcronyms(foldApostrophes(withAnd))));
+    }
+  }
+  return [...new Set(variants.filter(Boolean))].join('|');
+};
 
 // The vote counts Popular measures gains against: those of the index being replaced, from any
 // version. A rebuild within days of that one (a new index version, say) would see almost no
@@ -122,8 +139,8 @@ export async function buildIndex(file, {fetchImpl=fetch,signal,onStep=()=>{},rom
   const baseline=previousVotes(previous,now());
   const db=new DatabaseSync(file);
   try {
-    db.exec(`${INDEX_BUILD_PRAGMAS}BEGIN;
-      CREATE TABLE titles(id TEXT PRIMARY KEY,type TEXT NOT NULL,name TEXT NOT NULL,search TEXT NOT NULL,start INTEGER,end INTEGER,runtime INTEGER,genres TEXT,rating REAL,votes INTEGER NOT NULL,alias TEXT,previous INTEGER) WITHOUT ROWID;
+    db.exec(`${INDEX_BUILD_PRAGMAS}PRAGMA temp_store=MEMORY;BEGIN;
+      CREATE TEMP TABLE titles_stage(id TEXT PRIMARY KEY,type TEXT NOT NULL,name TEXT NOT NULL,search TEXT NOT NULL,start INTEGER,end INTEGER,runtime INTEGER,genres TEXT,rating REAL,votes INTEGER NOT NULL,alias TEXT,previous INTEGER);
       CREATE TABLE episodes(id TEXT PRIMARY KEY,parent TEXT NOT NULL,season INTEGER NOT NULL,episode INTEGER NOT NULL,name TEXT,runtime INTEGER) WITHOUT ROWID;
       CREATE TABLE info(key TEXT PRIMARY KEY,value TEXT);`);
     onStep('Downloading ratings');
@@ -137,7 +154,7 @@ export async function buildIndex(file, {fetchImpl=fetch,signal,onStep=()=>{},rom
       if (ratings.has(parent) && s != null && e != null) addEpisode.run(id,parent,s,e);
     }
     onStep('Downloading titles');
-    const addTitle=db.prepare('INSERT OR IGNORE INTO titles VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
+    const addTitle=db.prepare('INSERT OR IGNORE INTO temp.titles_stage VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
     const nameEpisode=db.prepare('UPDATE episodes SET name=?,runtime=? WHERE id=?');
     for await (const [id,kind,primary,originalTitle,adult,start,end,runtime,genres] of rows('title.basics.tsv.gz',fetchImpl,signal)) {
       if (kind === 'tvEpisode') { nameEpisode.run(field(primary)??null,count(runtime)??null,id); continue; }
@@ -149,8 +166,36 @@ export async function buildIndex(file, {fetchImpl=fetch,signal,onStep=()=>{},rom
       // A title missing from the previous index had too few votes to be listed, or did not exist yet.
       addTitle.run(id,type,name,searchText(name,alias),count(start) ?? null,count(end) ?? null,count(runtime) ?? null,field(genres) ?? null,rated[0],rated[1],alias ?? null,baseline?.votes.get(id) ?? null);
     }
-    db.exec('DELETE FROM episodes WHERE parent NOT IN (SELECT id FROM titles)');
-    db.prepare('INSERT INTO info VALUES(?,?),(?,?)').run('builtAt',String(now()),'version',INDEX_VERSION);
+    onStep('Indexing titles');
+    // Insert ordered by votes DESC so SQLite rowid matches popularity order and FTS5 prefix queries
+    // can stop after reading the first page without scanning or sorting tens of thousands of rows.
+    db.exec(`CREATE TABLE titles(id TEXT PRIMARY KEY,type TEXT NOT NULL,name TEXT NOT NULL,search TEXT NOT NULL,start INTEGER,end INTEGER,runtime INTEGER,genres TEXT,rating REAL,votes INTEGER NOT NULL,alias TEXT,previous INTEGER);
+      INSERT INTO titles SELECT * FROM temp.titles_stage ORDER BY votes DESC,id;
+      DROP TABLE temp.titles_stage;
+      DELETE FROM episodes WHERE parent NOT IN (SELECT id FROM titles);
+      CREATE VIRTUAL TABLE titles_fts USING fts5(type,exact,words,tokenize='unicode61',detail='column',prefix='1 2 3');
+      INSERT INTO titles_fts(rowid,type,exact,words)
+        SELECT rowid,type,replace(replace(search,' ',''),'|',' '),replace(search,'|',' ') FROM titles;
+      CREATE VIRTUAL TABLE titles_tri USING fts5(compact,tokenize='trigram');
+      INSERT INTO titles_tri(rowid,compact)
+        SELECT rowid,replace(replace(search,' ',''),'|',' ') FROM titles;
+      CREATE TRIGGER titles_ai AFTER INSERT ON titles BEGIN
+        INSERT INTO titles_fts(rowid,type,exact,words) VALUES(new.rowid,new.type,replace(replace(new.search,' ',''),'|',' '),replace(new.search,'|',' '));
+        INSERT INTO titles_tri(rowid,compact) VALUES(new.rowid,replace(replace(new.search,' ',''),'|',' '));
+        DELETE FROM info WHERE key='sortedRowid';
+      END;
+      CREATE TRIGGER titles_ad AFTER DELETE ON titles BEGIN
+        DELETE FROM titles_fts WHERE rowid=old.rowid;
+        DELETE FROM titles_tri WHERE rowid=old.rowid;
+      END;
+      CREATE TRIGGER titles_au AFTER UPDATE OF type,search,votes ON titles BEGIN
+        DELETE FROM titles_fts WHERE rowid=old.rowid;
+        DELETE FROM titles_tri WHERE rowid=old.rowid;
+        INSERT INTO titles_fts(rowid,type,exact,words) VALUES(new.rowid,new.type,replace(replace(new.search,' ',''),'|',' '),replace(new.search,'|',' '));
+        INSERT INTO titles_tri(rowid,compact) VALUES(new.rowid,replace(replace(new.search,' ',''),'|',' '));
+        DELETE FROM info WHERE key='sortedRowid';
+      END;`);
+    db.prepare('INSERT INTO info VALUES(?,?),(?,?),(?,?)').run('builtAt',String(now()),'version',INDEX_VERSION,'sortedRowid','1');
     if (baseline) db.prepare('INSERT INTO info VALUES(?,?)').run('trendSince',String(baseline.since));
     db.exec('CREATE INDEX titles_rank ON titles(type,votes);CREATE INDEX episodes_parent ON episodes(parent);COMMIT');
     return db.prepare('SELECT COUNT(*) AS n FROM titles').get().n;
@@ -174,40 +219,96 @@ export function tvmazeEpisodes(imdb, episodes) {
     .map(e => ({id:`${imdb}:${e.season}:${e.number}`,season:e.season,episode:e.number,title:typeof e.name === 'string' ? e.name : undefined,released:stamp(e.airstamp) ?? date(e.airdate),thumbnail:image(e.image?.medium ?? e.image?.original),...(typeof e.runtime==='number'&&e.runtime>0?{runtime:e.runtime}:{} )}));
 }
 
+const cleanMeta=meta=>Object.fromEntries(Object.entries(meta).filter(([,v])=>v !== undefined));
+
 export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=romanianSeries}={}) {
   const file=path.join(dir,'titles.db');
   const cleanup=removeStaleTemps(file);
-  let db,building,status={state:'idle'},closed=false,retryAfter=0;
+  let db,dbCaps,building,status={state:'idle'},closed=false,retryAfter=0;
   const artPending=new Map(),controller=new AbortController();
   const seriesMetadata=new Map(),seriesPending=new Map(),searchPending=new Map(),searchCache=new Map();
-  let lastRequest=0,artDb;
+  let artDb;
   // Artwork survives restarts and weekly rebuilds in its own file, so each title is looked up once a month at most.
   function artCache() {
     if (!artDb) { mkdirSync(dir,{recursive:true}); artDb=new DatabaseSync(path.join(dir,'artwork.db')); artDb.exec(CACHE_PRAGMAS+'CREATE TABLE IF NOT EXISTS art(imdb TEXT PRIMARY KEY,value TEXT,expires INTEGER NOT NULL) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS online_series(id TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID'); }
     return artDb;
   }
   // TVmaze allows about 20 requests every 10 seconds per address; stay under it.
-  // Title pages go first, so catalog artwork queued in the background never delays opening a series.
-  const queues={high:[],low:[]};let pumping=false;
+  // Keep a 10s sliding window capped at 18, reserving burst slots for interactive searches
+  // and title pages while background browsing artwork trickles smoothly without starving them.
+  const TVMAZE_WINDOW_MS=10_000,TVMAZE_MAX=18,TVMAZE_LOW_MAX=12,TVMAZE_LOW_GAP_MS=550;
+  const queues={high:[],low:[]},tvmazeStamps=[];let lastLowRequest=0,pumpTimer,pumpAt=Infinity;
+  function removeQueued(entry) {
+    for (const list of [queues.high,queues.low]) {
+      const index=list.indexOf(entry);
+      if (index >= 0) { list.splice(index,1); return true; }
+    }
+    return false;
+  }
+  function pruneTvmaze(at) {
+    while (tvmazeStamps.length && at - tvmazeStamps[0] >= TVMAZE_WINDOW_MS) tvmazeStamps.shift();
+  }
+  function nextTvmazeWait(at) {
+    pruneTvmaze(at);
+    if (queues.high.length) return tvmazeStamps.length < TVMAZE_MAX ? 0 : Math.max(1,tvmazeStamps[0]+TVMAZE_WINDOW_MS-at);
+    if (queues.low.length) {
+      const windowWait=tvmazeStamps.length < TVMAZE_LOW_MAX ? 0 : Math.max(1,tvmazeStamps[0]+TVMAZE_WINDOW_MS-at);
+      return Math.max(windowWait,Math.max(0,lastLowRequest+TVMAZE_LOW_GAP_MS-at));
+    }
+    return undefined;
+  }
   function pump() {
-    if (pumping) return; pumping=true;
-    const next=()=>{
-      const turn=queues.high.shift() ?? queues.low.shift();
-      if (!turn) { pumping=false; return; }
-      const wait=Math.max(0,lastRequest+550-now());
-      setTimeout(()=>{lastRequest=now();turn();next();},wait);
-    };
-    next();
+    const at=Date.now(),wait=nextTvmazeWait(at);
+    if (wait === undefined) return;
+    const target=at+wait;
+    if (pumpTimer && pumpAt <= target) return;
+    if (pumpTimer) clearTimeout(pumpTimer);
+    pumpAt=target;
+    pumpTimer=setTimeout(()=>{
+      pumpTimer=undefined;pumpAt=Infinity;
+      const firedAt=Date.now();
+      pruneTvmaze(firedAt);
+      let entry;
+      if (queues.high.length && tvmazeStamps.length < TVMAZE_MAX) {
+        entry=queues.high.shift();
+      } else if (queues.low.length && tvmazeStamps.length < TVMAZE_LOW_MAX && firedAt - lastLowRequest >= TVMAZE_LOW_GAP_MS) {
+        entry=queues.low.shift();
+        lastLowRequest=firedAt;
+      }
+      if (entry) {
+        tvmazeStamps.push(firedAt);
+        entry.resolve();
+      }
+      pump();
+    },wait);
+    pumpTimer.unref?.();
   }
   // A ticket waits in its queue; promoting moves a queued background lookup ahead when a title page needs it.
   function promote(ticket) {
-    const index=queues.low.indexOf(ticket.turn);
-    if (index >= 0) { queues.low.splice(index,1); queues.high.push(ticket.turn); }
+    if (!ticket?.entry) return;
+    const index=queues.low.indexOf(ticket.entry);
+    if (index >= 0) { queues.low.splice(index,1); queues.high.push(ticket.entry); pump(); }
   }
-  async function tvmaze(pathname, priority='low', ticket={}) {
+  async function tvmaze(pathname, priority='low', ticket={}, signal, timeoutMs=15000) {
     if (closed) throw new Error('Title index is closed.');
-    await new Promise(resolve=>{ticket.turn=resolve;queues[priority].push(resolve);pump();});
-    const response=await fetchImpl(`${tvmazeApi}${pathname}`,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
+    if (signal?.aborted) throw signal.reason ?? Object.assign(new Error('Aborted'),{name:'AbortError'});
+    await new Promise((resolve,reject)=>{
+      const onAbort=()=>{
+        if (removeQueued(entry)) reject(signal.reason ?? Object.assign(new Error('Aborted'),{name:'AbortError'}));
+      };
+      const entry={
+        resolve:()=>{ signal?.removeEventListener('abort',onAbort); resolve(); },
+        reject:error=>{ signal?.removeEventListener('abort',onAbort); reject(error); },
+      };
+      ticket.entry=entry;
+      if (signal) signal.addEventListener('abort',onAbort,{once:true});
+      queues[priority].push(entry);
+      pump();
+    });
+    if (closed) throw new Error('Title index is closed.');
+    const signals=[controller.signal,AbortSignal.timeout(timeoutMs)];
+    if (signal) signals.push(signal);
+    const response=await fetchImpl(`${tvmazeApi}${pathname}`,{signal:AbortSignal.any(signals)});
     if (response.status === 404) return undefined;
     if (!response.ok) throw new Error(`TVmaze returned HTTP ${response.status}.`);
     return response.json();
@@ -249,26 +350,78 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     saveArt(id,{tvmaze:show.id,poster:image(show.image?.original ?? show.image?.medium),description:plainText(show.summary)},7);
     return row;
   }
-  function searchShows(query) {
+  function searchOnlineSeries(rawQuery) {
+    const words=queryWords(rawQuery);
+    if (!words.length) return [];
+    const joined=words.join('');
+    const exact=[],wordStart=[],mid=[];
+    for (const entry of artCache().prepare('SELECT value FROM online_series').all()) {
+      let row;
+      try { row=JSON.parse(entry.value); } catch { continue; }
+      if (!row?.id || !row?.name) continue;
+      const text=searchText(row.name,row.alias);
+      const compact=text.replace(/ /g,'');
+      if (!words.every(word=>compact.includes(word))) continue;
+      if (`|${compact}|`.includes(`|${joined}|`)) exact.push(row);
+      else {
+        const spaced=` ${text.replace(/\|/g,' ')}`;
+        if (words.every(word=>spaced.includes(` ${word}`))) wordStart.push(row);
+        else mid.push(row);
+      }
+    }
+    return [...exact,...wordStart,...mid];
+  }
+  function searchShows(query, signal) {
     const key=normalize(query),cached=searchCache.get(key);
     if(cached && cached.expires>now())return Promise.resolve(cached.rows);
-    if(searchPending.has(key))return searchPending.get(key);
-    const pending=tvmaze(`/search/shows?q=${encodeURIComponent(query)}`,'high').then(results=>{
-      if(!Array.isArray(results))throw new Error('TVmaze returned invalid search results.');
-      const rows=!closed&&results.length?writeCacheBatch(artCache(),()=>
-        results.map(result=>rememberShow(result?.show)).filter(Boolean)): [];
-      searchCache.delete(key);searchCache.set(key,{rows,expires:now()+5*60*1000});
-      if(searchCache.size>100)searchCache.delete(searchCache.keys().next().value);
-      return rows;
-    }).finally(()=>searchPending.delete(key));
-    searchPending.set(key,pending);return pending;
+    let entry=searchPending.get(key);
+    if(!entry){
+      const taskController=new AbortController();
+      const promise=tvmaze(`/search/shows?q=${encodeURIComponent(query)}`,'high',{},taskController.signal,ONLINE_EMPTY_TIMEOUT_MS).then(results=>{
+        if(!Array.isArray(results))throw new Error('TVmaze returned invalid search results.');
+        const rows=!closed&&results.length?writeCacheBatch(artCache(),()=>
+          results.map(result=>rememberShow(result?.show)).filter(Boolean)): [];
+        searchCache.delete(key);searchCache.set(key,{rows,expires:now()+5*60*1000});
+        if(searchCache.size>100)searchCache.delete(searchCache.keys().next().value);
+        return rows;
+      }).finally(()=>searchPending.delete(key));
+      promise.catch(()=>{});
+      entry={promise,controller:taskController,waiters:0};
+      searchPending.set(key,entry);
+    }
+    if(!signal)return entry.promise;
+    if(signal.aborted)return Promise.resolve([]);
+    entry.waiters++;
+    return new Promise((resolve,reject)=>{
+      let settled=false;
+      const finish=(fn,value)=>{
+        if(settled)return;
+        settled=true;
+        signal.removeEventListener('abort',onAbort);
+        entry.waiters--;
+        fn(value);
+      };
+      const onAbort=()=>{
+        if(settled)return;
+        settled=true;
+        entry.waiters--;
+        if(entry.waiters<=0)entry.controller.abort(signal.reason);
+        resolve([]);
+      };
+      signal.addEventListener('abort',onAbort,{once:true});
+      entry.promise.then(rows=>finish(resolve,rows),error=>finish(reject,error));
+    });
   }
-  async function boundedSearch(query) {
+  async function boundedSearch(query, timeoutMs, signal) {
+    if (signal?.aborted) return [];
     let timer;
-    // Allow the provider's 15-second request window plus a rate-limit queue turn.
-    // Returning after two seconds silently lost valid first-search results.
-    try{return await Promise.race([searchShows(query).catch(()=>[]),new Promise(resolve=>{timer=setTimeout(()=>resolve([]),16000);})]);}
-    finally{clearTimeout(timer);}
+    // Stay below the client's 15-second fetch timeout so slow TVmaze never drops local results.
+    try {
+      return await Promise.race([
+        searchShows(query,signal).catch(()=>[]),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve([]),timeoutMs);timer.unref?.();}),
+      ]);
+    } finally { clearTimeout(timer); }
   }
   async function wiki(url) {
     const response=await fetchImpl(url,{headers:{...wikiHeaders,Accept:'application/json'},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
@@ -317,9 +470,21 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     const updated={...art,description:typeof extract === 'string' && extract.trim() ? extract.trim() : ''};
     saveArt(id,updated,3);return updated;
   }
+  function inspectCaps(current) {
+    const tables=new Set(current.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('titles_fts','titles_tri')").all().map(r=>r.name));
+    const hasFts=tables.has('titles_fts') && tables.has('titles_tri');
+    const sortedRowid=hasFts && current.prepare("SELECT value FROM info WHERE key='sortedRowid'").get()?.value === '1';
+    return {hasFts,sortedRowid};
+  }
   async function open() {
     if (db) return db;
-    try { await stat(file); db=new DatabaseSync(file,{readOnly:true}); return db; } catch { return undefined; }
+    if (closed) return undefined;
+    try {
+      await stat(file);
+      if (closed) return undefined;
+      if (!db) { db=new DatabaseSync(file,{readOnly:true}); dbCaps=inspectCaps(db); }
+      return db;
+    } catch { return undefined; }
   }
   function refresh() {
     building??=(async()=>{
@@ -327,7 +492,7 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
       try {
         await cleanup;await mkdir(dir,{recursive:true});
         await buildIndex(temp,{fetchImpl,signal:controller.signal,romanian:new Set(romanian.map(show=>show.id)),previous:file,now,onStep:step=>{status={state:'building',step};}});
-        db?.close();db=undefined;
+        db?.close();db=undefined;dbCaps=undefined;
         await rename(temp,file);
         status={state:'ready'};retryAfter=0;
       } catch (error) {
@@ -360,7 +525,52 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     const movies=metas.filter(m=>m.type === 'movie');
     if (movies.length) lookups.push(movieArt(movies.map(m=>m.id)).then(found=>{for (const m of movies) m.poster=found.get(m.id)?.poster;}).catch(()=>{}));
     await Promise.race([Promise.all(lookups),new Promise(resolve=>setTimeout(resolve,budgetMs).unref?.())]);
-    return metas.map(m=>Object.fromEntries(Object.entries(m).filter(([,v])=>v !== undefined)));
+    return metas.map(cleanMeta);
+  }
+  function searchLocal(index, caps, type, rawSearch, limit, skip) {
+    if (type !== 'movie' && type !== 'series') return [];
+    const words=queryWords(rawSearch);
+    if (!words.length) return [];
+    const joined=words.join('');
+    const offset=Math.min(MAX_SEARCH_SKIP,skip);
+    if (!caps?.hasFts) {
+      // Fallback for older index versions until their background rebuild finishes.
+      const clauses=words.map(()=>"instr(replace(search,' ',''),?)>0").join(' AND ');
+      const wordStarts=words.map(()=>"instr(' '||replace(search,'|',' '),' '||?)>0").join(' AND ');
+      return index.prepare(`SELECT * FROM titles WHERE type=? AND ${clauses} ORDER BY (instr('|'||replace(search,' ','')||'|','|'||?||'|')>0) DESC,(${wordStarts}) DESC,votes DESC LIMIT ? OFFSET ?`).all(type,...words,joined,...words,limit,offset);
+    }
+    const orderBy=caps.sortedRowid ? 'f.rowid' : 't.votes DESC,t.id';
+    const need=offset+limit;
+    const seen=new Set(),out=[];
+    const collect=list=>{
+      for (const row of list) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);out.push(row);
+        if (out.length >= need) return true;
+      }
+      return false;
+    };
+    // Tier 0: exact title or alias match (most popular first).
+    if (collect(index.prepare(`SELECT t.* FROM titles_fts f JOIN titles t ON t.rowid=f.rowid WHERE titles_fts MATCH ? ORDER BY ${orderBy} LIMIT ?`).all(`type:${type} exact:"${joined}"`,need))) {
+      return out.slice(offset,offset+limit);
+    }
+    // Tier 1: titles whose words start with all query words (in any order).
+    const wordExpr=`type:${type} ${words.map(word=>`words:"${word}"*`).join(' ')}`;
+    if (collect(index.prepare(`SELECT t.* FROM titles_fts f JOIN titles t ON t.rowid=f.rowid WHERE titles_fts MATCH ? ORDER BY ${orderBy} LIMIT ?`).all(wordExpr,need+seen.size))) {
+      return out.slice(offset,offset+limit);
+    }
+    // Tier 2: mid-word and punctuation-collapsed substring matches via trigram index.
+    const triWords=words.filter(word=>[...word].length >= 3);
+    if (triWords.length) {
+      const triExpr=triWords.map(word=>`"${word}"`).join(' ');
+      const shortWords=words.filter(word=>[...word].length < 3);
+      const shortClause=shortWords.length ? ' AND '+shortWords.map(()=>"instr(replace(t.search,' ',''),?)>0").join(' AND ') : '';
+      collect(index.prepare(`SELECT t.* FROM titles_tri f JOIN titles t ON t.rowid=f.rowid WHERE titles_tri MATCH ? AND t.type=?${shortClause} ORDER BY ${orderBy} LIMIT ?`).all(triExpr,type,...shortWords,need+seen.size));
+    } else {
+      const clauses=words.map(()=>"instr(replace(search,' ',''),?)>0").join(' AND ');
+      collect(index.prepare(`SELECT * FROM titles WHERE type=? AND ${clauses} ORDER BY votes DESC,id LIMIT ?`).all(type,...words,need+seen.size));
+    }
+    return out.slice(offset,offset+limit);
   }
   // Most shared genres first (up to three, as IMDb lists them), then titles from a similar era, then the
   // most watched and best rated. Titles must share at least two genres when the source has two or more.
@@ -373,30 +583,49 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     return index.prepare(`SELECT * FROM titles WHERE type=? AND id<>? AND votes>=? AND (${overlap})>=? ORDER BY (${overlap}) DESC,(abs(coalesce(start,0)-?)<=12) DESC,votes*coalesce(rating,5) DESC LIMIT ? OFFSET ?`)
       .all(type,source.id,SIMILAR_VOTES,...genres,Math.min(2,genres.length),...genres,source.start??0,PAGE,skip);
   }
-  async function catalog(type, id, extras={}) {
-    const skip=Math.max(0,Number(extras.skip)||0),query=normalize(extras.search ?? '');
-    const online=type==='series' && query && skip===0 ? boundedSearch(String(extras.search).trim().slice(0,200)) : Promise.resolve([]);
+  async function catalog(type, id, extras={}, signal) {
+    const skip=Math.max(0,Math.floor(Number(extras.skip)||0));
+    const rawSearch=String(extras.search ?? '').trim().slice(0,200);
+    const query=normalize(rawSearch);
     let index;
     try{index=await ready();}catch(error){
-      const rows=await online;
-      if(!rows.length)throw error;
-      return {metas:rows.map(row=>titleMeta(row,cachedArt(row.id)?.value)),hasMore:false};
+      if (type==='series' && query && skip===0) {
+        const savedOnline=searchOnlineSeries(rawSearch);
+        const live=await boundedSearch(rawSearch,savedOnline.length ? ONLINE_LOCAL_TIMEOUT_MS : ONLINE_EMPTY_TIMEOUT_MS,signal);
+        const merged=[],seen=new Set();
+        for (const row of [...savedOnline,...live]) {
+          if (seen.has(row.id)) continue;
+          seen.add(row.id);
+          merged.push(cleanMeta(titleMeta(row,cachedArt(row.id)?.value)));
+        }
+        if (merged.length) return {metas:merged,hasMore:false};
+      }
+      throw error;
+    }
+    if (query) {
+      const found=searchLocal(index,dbCaps,type,rawSearch,PAGE,skip);
+      const savedOnline=type==='series' && skip===0 ? searchOnlineSeries(rawSearch) : [];
+      const shouldSearchOnline=type==='series' && skip===0 && (query.length >= 2 || (!found.length && !savedOnline.length));
+      // Search returns cached artwork immediately instead of queuing 50 TVmaze/Wikipedia lookups per
+      // keystroke (which previously saturated the TVmaze queue and timed out series searches).
+      // The client falls back to Metahub posters immediately, and TVmaze search supplies art for its hits.
+      const live=shouldSearchOnline
+        ? await boundedSearch(rawSearch,found.length || savedOnline.length ? ONLINE_LOCAL_TIMEOUT_MS : ONLINE_EMPTY_TIMEOUT_MS,signal)
+        : [];
+      const metas=found.map(row=>cleanMeta(titleMeta(row,cachedArt(row.id)?.value)));
+      const seen=new Set(metas.map(meta=>meta.id));
+      for (const row of [...savedOnline,...live]) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        metas.push(cleanMeta(titleMeta(row,cachedArt(row.id)?.value)));
+      }
+      return {metas,hasMore:found.length === PAGE,nextSkip:skip+found.length};
     }
     let found;
-    if (query) {
-      // Ignore punctuation/spacing differences, including old indexes storing “Grey's” as “grey s”.
-      // Match all query words independently so “anatomy grey” works too.
-      const words=normalize(String(extras.search).replace(/['’]/g,'')).split(' ').filter(Boolean).slice(0,12);
-      const clauses=words.map(()=>"instr(replace(search,' ',''),?)>0").join(' AND ');
-      // Most popular first. Titles whose words start with the query words rank above mid-word
-      // matches, so short queries like “it” still find It before Spirited Away.
-      const wordStarts=words.map(()=>"instr(' '||replace(search,'|',' '),' '||?)>0").join(' AND ');
-      found=index.prepare(`SELECT * FROM titles WHERE type=? AND ${clauses} ORDER BY (instr('|'||replace(search,' ','')||'|','|'||?||'|')>0) DESC,(${wordStarts}) DESC,votes DESC LIMIT ? OFFSET ?`).all(type,...words,words.join(''),...words,PAGE,skip);
-    }
     // Recent titles that gained the most votes since the previous index, so the list (and the Top 10
     // built from it) follows what people watch now. A first index has nothing to compare with yet,
     // and lists the most rated.
-    else if (id === 'popular') {
+    if (id === 'popular') {
       const trending=index.prepare("SELECT 1 FROM info WHERE key='trendSince'").get();
       found=index.prepare(`SELECT * FROM titles WHERE type=? AND start>=? ORDER BY ${trending ? `votes>=${TREND_VOTES} DESC,votes-coalesce(previous,0) DESC,` : ''}votes DESC,id LIMIT ? OFFSET ?`).all(type,new Date(now()).getFullYear()-2,PAGE,skip);
     }
@@ -408,10 +637,7 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     else if (id === 'similar') found=similarRows(index,type,String(extras.similar??''),skip);
     else if (titleCategory(type,id)) found=categoryRows(index,titleCategory(type,id),now(),skip);
     else throw Object.assign(new Error('Unknown Hasimio catalog.'),{status:404});
-    // Searches reach many rarely seen titles, and the client has fallback posters, so they wait less for artwork.
-    const [metas,live]=await Promise.all([withArt(found.map(row=>titleMeta(row)),query ? 1500 : 3000,query ? 'high' : 'low'),online]);
-    const seen=new Set(metas.map(meta=>meta.id));
-    for(const row of live)if(!seen.has(row.id)){seen.add(row.id);metas.push(titleMeta(row,cachedArt(row.id)?.value));}
+    const metas=await withArt(found.map(row=>titleMeta(row)),3000,'low');
     return {metas,hasMore:found.length === PAGE,nextSkip:skip+found.length};
   }
   async function title(id) {
@@ -453,9 +679,11 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     try{return await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(()=>resolve({meta:{...titleMeta(row,cachedArt(id)?.value),videos:fallback,metadataPartial:true}}),1200);})]);}
     finally{clearTimeout(timer);}
   }
-  async function close() { closed=true; controller.abort(); await building?.catch(()=>{});
-    // Release queued lookups at once; their requests fail on the aborted signal instead of waiting their turn.
-    for (const turn of [...queues.high.splice(0),...queues.low.splice(0)]) turn();
-    await Promise.allSettled([...artPending.values()].map(pending=>pending.promise).concat([...seriesPending.values()],[...searchPending.values()])); db?.close(); db=undefined; artDb?.close(); artDb=undefined; }
+  async function close() { closed=true; controller.abort(); if (pumpTimer) { clearTimeout(pumpTimer); pumpTimer=undefined; pumpAt=Infinity; } await building?.catch(()=>{});
+    // Release queued lookups at once; their requests fail immediately instead of waiting their turn.
+    const closedError=new Error('Title index is closed.');
+    for (const entry of [...queues.high.splice(0),...queues.low.splice(0)]) entry.reject(closedError);
+    for (const entry of searchPending.values()) entry.controller.abort();
+    await Promise.allSettled([...artPending.values()].map(pending=>pending.promise).concat([...seriesPending.values()],[...searchPending.values()].map(entry=>entry.promise))); db?.close(); db=undefined; dbCaps=undefined; artDb?.close(); artDb=undefined; }
   return {catalog,meta,title,peopleRows:async()=> (await ready()).prepare('SELECT * FROM titles').all(),status:()=>status,refresh,close};
 }

@@ -172,7 +172,7 @@ export default function App() {
         setCatalogs(previous => mergeRows(keys,answered,previous,before,false));
       }
     };
-    const scheduleFlush = () => { if (!flush) flush = setTimeout(commitRows, 80); };
+    const scheduleFlush = () => { if (!flush) flush = setTimeout(commitRows, searching ? 40 : 80); };
     const timer = setTimeout(async () => { const results = await Promise.allSettled(selection.map(async ({addon,catalog}) => {
       const row = await loadCatalog(addon,catalog,query.trim(),0,controller.signal);
       if (live) { fresh.push(row); if (!searching) answered.set(row.key,row); scheduleFlush(); }
@@ -188,7 +188,7 @@ export default function App() {
       if (building) { setCatalogError(building); retry = setTimeout(() => setRefresh(n => n+1),15000); }
       // One unreachable source is not worth a warning while others still show titles.
       else if (failures && failures === results.length) setCatalogError(`Catalogs could not load. ${[...new Set(reasons)].slice(0,2).join(' ')} Try refreshing.`.replace(/\s+/g,' '));
-      setLoading(false); setSettledQuery(query.trim()); },searching ? 250 : 0);
+      setLoading(false); setSettledQuery(query.trim()); },searching ? 180 : 0);
     let retry: ReturnType<typeof setTimeout> | undefined;
     return () => { live = false; controller.abort(); clearTimeout(timer); clearTimeout(flush); clearTimeout(retry); clearTimeout(store); };
   },[addons,query,filter,refresh]);

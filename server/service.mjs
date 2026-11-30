@@ -234,7 +234,22 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
       }
       if(req.method==='GET'&&url.pathname==='/api/extensions/titles/manifest.json')return json(res,200,titleIndexManifest);
       const titleRoute=/^\/api\/extensions\/titles\/(catalog|meta)\/(movie|series)\/([^/]+)(?:\/([^/]+))?\.json$/.exec(url.pathname);
-      if(req.method==='GET'&&titleRoute){const [,resource,type,id,extras]=titleRoute;try{return json(res,200,resource==='catalog'?await titles.catalog(type,decodeURIComponent(id),Object.fromEntries(new URLSearchParams(extras??''))):await titles.meta(type,decodeURIComponent(id)));}catch(error){return json(res,error.status??502,{error:error.message});}}
+      if(req.method==='GET'&&titleRoute){
+        const [,resource,type,id,extras]=titleRoute;
+        const controller=new AbortController();
+        const cancel=()=>{if(!res.writableEnded)controller.abort();};
+        res.once('close',cancel);
+        try{
+          const data=resource==='catalog'
+            ?await titles.catalog(type,decodeURIComponent(id),Object.fromEntries(new URLSearchParams(extras??'')),controller.signal)
+            :await titles.meta(type,decodeURIComponent(id));
+          if(!controller.signal.aborted&&!res.writableEnded)return json(res,200,data);
+          return;
+        }catch(error){
+          if(!controller.signal.aborted&&!res.writableEnded)return json(res,error.status??502,{error:error.message});
+          return;
+        }finally{res.removeListener('close',cancel);}
+      }
       if(req.method==='GET'&&url.pathname==='/api/subtitles/search'){
         const id=url.searchParams.get('id')??'',filename=(url.searchParams.get('filename')??'').slice(0,300);
         try{return json(res,200,await onlineSubtitles.search(id,filename,url.searchParams.get('language')??''));}catch(e){return json(res,502,{error:e instanceof Error?e.message:'Online subtitles are unavailable.'});}

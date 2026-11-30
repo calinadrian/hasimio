@@ -310,3 +310,9 @@ describe('search top results',()=>{
   expect(topResults([{items}],'las fierbinti',12,{matchesOnly:true}).map(m=>m.id)).toEqual(['f']);
   expect(topResults([{items}],'las fierbinti').map(m=>m.id)).toEqual(['f','k']);
  });
+ it('ranks ampersand and acronym title variants in Top results',()=>{
+  const items:Meta[]=[{id:'lo',type:'series',name:'Law & Order',votes:50000},{id:'sh',type:'series',name:'Agents of S.H.I.E.L.D.',votes:230000}];
+  expect(topResults([{items}],'law and order',12,{matchesOnly:true}).map(m=>m.id)).toEqual(['lo']);
+  expect(topResults([{items}],'agents of shield',12,{matchesOnly:true}).map(m=>m.id)).toEqual(['sh']);
+  expect(topResults([{items}],'shield',12,{matchesOnly:true}).map(m=>m.id)).toEqual(['sh']);
+ });

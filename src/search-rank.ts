@@ -7,7 +7,9 @@ import type {Meta} from './media';
 /** An exact match keeps first place while it has at least this share of the best whole-word match's votes. */
 export const EXACT_SHARE = 0.05;
 
-export const searchWords = (text:string) => text.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’]/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const foldAcronyms = (text:string) => text.replace(/(?<!\p{L})(\p{L})(?:\.(\p{L}))+\.?(?!\p{L})/gu,match => match.replace(/\./g,''));
+export const searchWords = (text:string) => foldAcronyms(text).normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’]/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const nameVariants = (text:string) => text.includes('&') ? [text,text.replace(/&/g,' and ')] : [text];
 
 type Ranked = Pick<Meta,'name'|'originalName'|'aliases'|'votes'>;
 /**
@@ -18,8 +20,8 @@ type Ranked = Pick<Meta,'name'|'originalName'|'aliases'|'votes'>;
 export function rankSearch<T extends Ranked>(items:T[],query:string,{matchesOnly = false}:{matchesOnly?:boolean} = {}):T[]{
   const wanted = searchWords(query), joined = wanted.join('');
   if (!wanted.length) return items;
-  const names = (meta:T) => [meta.name,meta.originalName,...(meta.aliases ?? [])].filter((name):name is string => !!name).map(searchWords);
-  const exact = (meta:T) => [meta.name,...(meta.aliases ?? [])].some(name => !!name && searchWords(name).join('') === joined);
+  const names = (meta:T) => [meta.name,meta.originalName,...(meta.aliases ?? [])].filter((name):name is string => !!name).flatMap(nameVariants).map(searchWords);
+  const exact = (meta:T) => [meta.name,...(meta.aliases ?? [])].filter((name):name is string => !!name).flatMap(nameVariants).some(name => searchWords(name).join('') === joined);
   const whole = (meta:T) => names(meta).some(name => wanted.every(word => name.includes(word)));
   const start = (meta:T) => names(meta).some(name => wanted.every(word => name.some(part => part.startsWith(word))));
   const facts = items.map(meta => ({meta,exact:exact(meta),whole:whole(meta),start:start(meta),votes:meta.votes ?? 0}));
