@@ -1,0 +1,477 @@
+import React,{forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import {Check,ChevronLeft,ChevronRight,CircleCheck,Clock,ListVideo,LoaderCircle,Play,Plus,X} from 'lucide-react';
+import type {PlayerEpisode} from './Player';
+import type {EngineState} from './engine';
+import type {PlayerSettings} from './preferences';
+import {episodeHeading} from './player-utils';
+import {type Addon,type Meta,type Stream,defaultEpisode,demoStreams,episodeLabel,supports} from './media';
+import {imdbAnimeCandidate,sameTitle} from './anime-series';
+import {completeMetadata,findImdbAnime,kitsu,loadMetadata,needsMetadata} from './catalogs';
+import {searchStreams,SOURCE_TIMEOUT_MS} from './stream-search';
+import {playsThroughEngine} from './debrid';
+import {cachedStreams,forgetStreams,storeStreams,streamCacheKey} from './stream-cache';
+import {backdropSources,posterSources,useImage} from './poster-artwork';
+import {preferredQualityFor,qualityKind} from './preferences';
+import {type CardProgress,type ProgressMap,type WatchTarget,episodesBefore,nextEpisodeToWatch,progressKey,restoreProgress,savedProgress,setWatched} from './playback-progress';
+import {rankSources,usableSource} from './stream-options';
+import {subscribeTrackChanges,trackRevision} from './playback-tracks';
+import {useQuickTrackInspection} from './source-inspection';
+import {QUICK_PLAY_GRACE_MS,type PlaybackAttempt,type PlaybackStartup,playbackSourceKey,quickPlayDecision,recoverPlayback} from './quick-play';
+import {adjacentEpisodes} from './next-episode';
+import {similarSource,similarTitles} from './recommendations';
+import {isWebOS} from './webos/platform';
+import {isAndroidArm32} from './android/platform';
+import {prefetchLiveSeeders,useLiveSeeders,withLiveSeeders} from './webos/live-seeders';
+import Poster from './Poster';
+import PosterImage from './PosterImage';
+import MediaShelf from './MediaShelf';
+import Description from './Description';
+import EpisodeList from './EpisodeList';
+import PlaybackLoading from './PlaybackLoading';
+import StreamPicker,{type EpisodeWait} from './StreamPicker';
+import {TitleCast,type Person} from './People';
+import {notify,setToastContainer} from './Toast';
+
+const Player=React.lazy(()=>import('./Player'));
+const TorrentPlayer=React.lazy(()=>import('./TorrentPlayer'));
+
+function mediaLabel(meta:Meta){return meta.category==='anime'||meta.type==='anime'?'Anime':meta.type==='series'?'Series':'Movie';}
+
+export type OpenTitleOptions={videoId?:string;play?:boolean;rowKey?:string};
+export type DetailDialogHandle={
+  open:(meta:Meta,options?:OpenTitleOptions)=>void;
+  close:()=>void;
+  isOpen:()=>boolean;
+};
+export type BrowseRowState={
+  items:Meta[];
+  hasMore:boolean;
+  loadNext:(currentItems:Meta[])=>Promise<Meta|undefined>;
+};
+type Props={
+  addons:Addon[];
+  library:Meta[];
+  watchLater:Meta[];
+  history:ProgressMap;
+  preferences:PlayerSettings;
+  engine:EngineState;
+  saved:(meta:Meta)=>boolean;
+  inWatchLater:(meta:Meta)=>boolean;
+  keepImdbTitle:(meta:Meta)=>boolean;
+  cardProgress:(meta:Meta)=>CardProgress|undefined;
+  onToggleSave:(meta:Meta)=>void;
+  onToggleWatchLater:(meta:Meta)=>void;
+  onUpdateMeta:(original:Meta,updated:Meta)=>void;
+  onRememberProgressMetadata:(meta:Meta)=>void;
+  onOpenActor:(person:Person)=>void;
+  onManageExtensions:()=>void;
+  getBrowseRow:(rowKey:string|undefined)=>BrowseRowState|undefined;
+};
+
+const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function DetailDialog({
+  addons,library,watchLater,history,preferences,engine,
+  saved,inWatchLater,keepImdbTitle,cardProgress,
+  onToggleSave,onToggleWatchLater,onUpdateMeta,onRememberProgressMetadata,
+  onOpenActor,onManageExtensions,getBrowseRow,
+},ref){
+  const [selected,setSelected]=useState<Meta>();
+  const [detailLoading,setDetailLoading]=useState(false);
+  const [streams,setStreams]=useState<Stream[]>([]);
+  const [streamLoading,setStreamLoading]=useState(false);
+  const [streamsFor,setStreamsFor]=useState('');
+  const [streamError,setStreamError]=useState('');
+  const [streamRefresh,setStreamRefresh]=useState(0);
+  const [episode,setEpisode]=useState<string>();
+  const [queuedEpisode,setQueuedEpisode]=useState<string>();
+  const [quickPlay,setQuickPlay]=useState<string>();
+  const [queueTick,setQueueTick]=useState(0);
+  const [sourcesOpen,setSourcesOpen]=useState(false);
+  const [playback,setPlayback]=useState<PlaybackAttempt>();
+  const [moreLike,setMoreLike]=useState<Meta[]>([]);
+  const [browseRow,setBrowseRow]=useState<string>();
+  const [browsing,setBrowsing]=useState(false);
+
+  const dialog=useRef<HTMLDialogElement>(null);
+  const playOnly=useRef(false);
+  const opener=useRef<HTMLElement|null>(null);
+  const detailAbort=useRef<AbortController>(undefined);
+  const detailCache=useRef(new Map<string,Meta>());
+  const moreLikeCache=useRef(new Map<string,Meta[]>());
+  const detailRequest=useRef(0);
+  const provisionalEpisode=useRef<string>(undefined);
+  const streamRequest=useRef(0);
+  const queuedSince=useRef<{id:string;at:number}>(undefined);
+  const prefetched=useRef('');
+
+  // Keep latest props in a ref so the imperative open() always sees fresh data without stale closures.
+  const latest=useRef({addons,library,watchLater,history,keepImdbTitle,onUpdateMeta,getBrowseRow});
+  latest.current={addons,library,watchLater,history,keepImdbTitle,onUpdateMeta,getBrowseRow};
+
+  const playing=playback?.stream;
+
+  const retryStreams=useCallback(()=>{forgetStreams();setStreamRefresh(n=>n+1);},[]);
+
+  // Open/close synchronously before paint so clicking a card shows the modal on the very first frame.
+  useLayoutEffect(()=>{
+    const element=dialog.current;
+    if(!element)return;
+    if(selected){
+      if(!element.open)element.showModal();
+      setToastContainer(element);
+    }else{
+      setToastContainer(null);
+      if(element.open)element.close();
+    }
+  },[Boolean(selected)]);
+  useEffect(()=>()=>setToastContainer(null),[]);
+
+  // Reset scroll position and header scroll state when opening a title or switching titles.
+  const selectedKey=selected?selected.type+':'+selected.id:'';
+  useLayoutEffect(()=>{
+    const element=dialog.current;
+    if(!element||!selectedKey)return;
+    element.scrollTop=0;
+    element.classList.remove('scrolled');
+  },[selectedKey]);
+
+  const closeDetail=useCallback(()=>{
+    detailAbort.current?.abort();
+    detailRequest.current++;
+    streamRequest.current++;
+    setSelected(undefined);
+    setPlayback(undefined);
+    setQueuedEpisode(undefined);
+    setQuickPlay(undefined);
+    setBrowseRow(undefined);
+    playOnly.current=false;
+    setStreamsFor('');
+    setToastContainer(null);
+    // TV: return to the poster (or button) the title was opened from.
+    if(isWebOS){
+      const back=opener.current;opener.current=null;
+      requestAnimationFrame(()=>{if(back?.isConnected&&!dialog.current?.open)back.focus({preventScroll:true});});
+    }
+  },[]);
+
+  const open=useCallback(async(meta:Meta,options?:OpenTitleOptions)=>{
+    const {videoId,play=false,rowKey}=options??{};
+    if(options&&'rowKey' in options)setBrowseRow(rowKey);
+    const {addons:currentAddons,library:currentLibrary,watchLater:currentWatchLater,history:currentHistory,keepImdbTitle:keepImdb,onUpdateMeta:updateMeta}=latest.current;
+    const request=++detailRequest.current;provisionalEpisode.current=undefined;
+    if(!dialog.current?.open)opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    detailAbort.current?.abort();
+    const controller=new AbortController();detailAbort.current=controller;
+    const cacheKey=JSON.stringify([meta.type,meta.id,currentAddons.filter(a=>a.enabled).map(a=>[a.url,a.manifest.version])]);
+    const savedMeta=currentLibrary.find(m=>sameTitle(m,meta))??currentWatchLater.find(m=>sameTitle(m,meta));
+    const cached=detailCache.current.get(cacheKey);
+    const initial=cached??(savedMeta&&(!needsMetadata(savedMeta)||(savedMeta.videos?.length??0)>(meta.videos?.length??0))?savedMeta:meta);
+    const initialEpisode=(videoId&&initial.videos?.some(v=>v.id===videoId)?videoId:undefined)??nextEpisodeToWatch(initial,currentHistory)??defaultEpisode(initial)?.id;
+    setSelected(initial);setEpisode(initialEpisode);setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(undefined);setSourcesOpen(false);
+    playOnly.current=play;
+    const known=initial.type==='movie'||!!initialEpisode;
+    if(play&&known)setQuickPlay(initialEpisode??initial.id);
+    if(dialog.current){dialog.current.scrollTop=0;dialog.current.classList.remove('scrolled');}
+    const refreshNeeded=needsMetadata(initial)||initial.type!=='movie'&&!initial.videos?.length;
+    setDetailLoading(refreshNeeded);
+    if(imdbAnimeCandidate(initial)&&!keepImdb(initial)&&currentAddons.some(a=>a.enabled&&a.manifest.id===kitsu.manifest.id)){
+      setDetailLoading(true);
+      const anime=await findImdbAnime(initial,controller.signal).catch(()=>undefined);
+      if(request!==detailRequest.current)return;
+      if(anime)return open({...anime,imdbIds:[initial.id]},{play});
+      setDetailLoading(refreshNeeded);
+    }
+    if(!refreshNeeded)return;
+    // An anime's opened season arrives before its other seasons. When no episode is chosen yet, its pick is
+    // provisional: sources are searched at once, and the full list may still choose another (S1 E1, or where
+    // you left off) unless you press Play or pick an episode first (confirmEpisode).
+    const partial=(early:Meta)=>{
+      if(request!==detailRequest.current)return;
+      setSelected(early);
+      const chosen=nextEpisodeToWatch(early,latest.current.history)??defaultEpisode(early)?.id;
+      setEpisode(current=>{if(current)return current;provisionalEpisode.current=chosen;return chosen;});
+    };
+    const apply=(updated:Meta,first:boolean)=>{
+      if(!updated.metadataError){
+        detailCache.current.delete(cacheKey);detailCache.current.set(cacheKey,updated);
+        if(detailCache.current.size>(isWebOS||isAndroidArm32?10:50))detailCache.current.delete(detailCache.current.keys().next().value!);
+      }
+      setSelected(updated);
+      setEpisode(current=>current&&current!==provisionalEpisode.current&&updated.videos?.some(v=>v.id===current)?current:nextEpisodeToWatch(updated,latest.current.history)??defaultEpisode(updated)?.id);
+      // The episode to resume is known only now that the episode list arrived.
+      if(first&&play&&!known){const chosen=nextEpisodeToWatch(updated,latest.current.history)??defaultEpisode(updated)?.id;if(chosen)setQuickPlay(chosen);}
+      updateMeta(meta,updated);
+    };
+    try{
+      const updated=await loadMetadata(initial,currentAddons,controller.signal,partial);
+      if(request!==detailRequest.current)return;
+      apply(updated,true);
+      // A quick, undated episode list: the page is usable now, and the dated list replaces it when it arrives.
+      if(updated.metadataPartial){
+        setDetailLoading(false);
+        const complete=await completeMetadata(updated,currentAddons,controller.signal);
+        if(request===detailRequest.current&&!complete.metadataPartial&&!complete.metadataError)apply(complete,false);
+      }
+    }catch(error){if(!controller.signal.aborted)notify(error instanceof Error?error.message:'Could not load details. Try again.');}
+    finally{if(request===detailRequest.current)setDetailLoading(false);}
+  },[]);
+
+  useImperativeHandle(ref,()=>({
+    open:(meta,options)=>{void open(meta,options);},
+    close:closeDetail,
+    isOpen:()=>!!dialog.current?.open,
+  }),[open,closeDetail]);
+
+  useEffect(()=>{
+    if(selected?.videos?.length&&!selected.metadataPartial)onRememberProgressMetadata(selected);
+  },[selected,onRememberProgressMetadata]);
+
+  useEffect(()=>{
+    if(!selected)return;
+    const request=++streamRequest.current;setStreams([]);setStreamError('');setStreamLoading(true);
+    const id=episode||selected.id;setStreamsFor(id);
+    if(selected.type!=='movie'&&!episode){setStreamLoading(false);return;}
+    if(selected.id.startsWith('open:')){setStreams(addons.some(a=>a.builtin&&a.enabled)?demoStreams(selected.id):[]);setStreamLoading(false);return;}
+    const sources=addons.filter(a=>!a.builtin&&supports(a,'stream',selected.type,id));
+    // TV: sources found earlier (the next episode is looked up before it starts) apply at once.
+    const cacheKey=streamCacheKey(selected.type,id,sources);const known=cachedStreams(cacheKey);
+    if(known){setStreams(known);setStreamLoading(false);return;}
+    const controller=new AbortController();
+    void searchStreams(sources,selected.type,id,controller.signal,state=>{
+      if(request!==streamRequest.current)return;
+      setStreams(state.streams);setStreamLoading(state.pending>0);
+      if(state.pending===0&&!state.failed.length)storeStreams(cacheKey,state.streams);
+      setStreamError(state.pending===0&&state.failed.length?`Couldn’t reach ${state.failed.join(', ')}. Retry to check again.`:'');
+    });
+    return()=>controller.abort();
+    // Keyed by what is searched: when an anime's seasons merge, the title's ID can change while the episode
+    // (and any playback already started from these sources) stays the same.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[selected?.type,episode||selected?.id,addons,streamRefresh]);
+
+  const videoId=episode||selected?.id||'';
+  const automatic=!!selected&&!playing&&(quickPlay===videoId||!!queuedEpisode&&queuedEpisode===episode);
+  // Play opens the start screen at once, while a source is still being chosen.
+  const starting=automatic;
+  useLayoutEffect(()=>{
+    const element=dialog.current;
+    if(!element)return;
+    element.classList.toggle('scrolled',!playing&&!queuedEpisode&&!starting&&element.scrollTop>160);
+  },[Boolean(playing),Boolean(queuedEpisode),starting]);
+  const trackCacheRevision=useSyncExternalStore(subscribeTrackChanges,trackRevision);
+  // TV: rank by live tracker counts, not the indexes' stale ones (webos/live-seeders.ts).
+  const liveCounts=isWebOS||import.meta.env.VITE_ANDROID==='true'||engine.state==='ready';
+  const liveSwarm=useLiveSeeders(streams,liveCounts&&!!selected);
+  // Movies, series and anime can each have their own preferred quality (Settings > Playback).
+  const qualityFor=qualityKind(selected);
+  const sourcePreferences=useMemo(()=>({...preferences,preferredQuality:preferredQualityFor(preferences,qualityFor)}),[preferences,qualityFor]);
+  const rankedSources=useMemo(()=>rankSources(liveCounts?withLiveSeeders(streams,liveSwarm.counts):streams,sourcePreferences,videoId),[streams,sourcePreferences,videoId,trackCacheRevision,liveSwarm.counts,liveCounts]);
+  const quickSource=rankedSources[0];
+  // Capture the attempt in each callback. Late media events from a closed player
+  // or a previous episode cannot start another source.
+  const startup=useMemo<PlaybackStartup|undefined>(()=>{
+    if(!playback||playback.kind==='started')return;
+    return {
+      switched:playback.kind==='fallback',
+      started:()=>setPlayback(current=>current===playback?{...current,kind:'started'}:current),
+      failed:()=>setPlayback(current=>current===playback?recoverPlayback(current,rankedSources):current),
+    };
+  },[playback,rankedSources]);
+  const inspecting=useQuickTrackInspection(videoId,automatic&&engine.state==='ready'&&
+    !!(preferences.audioLanguage||preferences.autoSubtitles),rankedSources.filter(usableSource));
+  useEffect(()=>{
+    if(!automatic)return;
+    // Until the source search for this episode has begun, the list on screen is
+    // the previous title's (or empty): starting from it could play the wrong
+    // title, or give up with "No playable source".
+    if(streamsFor!==videoId)return;
+    const usable=!!quickSource&&usableSource(quickSource);
+    if((usable||quickPlay&&quickSource)&&queuedSince.current?.id!==videoId)queuedSince.current={id:videoId,at:Date.now()};
+    const waitedMs=queuedSince.current?Date.now()-queuedSince.current.at:0;
+    const remaining=QUICK_PLAY_GRACE_MS-waitedMs;
+    // Wait briefly for live seeder counts so Play does not start on a dead swarm.
+    if(liveSwarm.pending&&waitedMs<6000){const timer=setTimeout(()=>setQueueTick(value=>value+1),300);return()=>clearTimeout(timer);}
+    const decision=quickPlayDecision({loading:streamLoading&&!(quickPlay&&remaining<=0),found:!!quickSource,usable,waitedMs});
+    const retryInMs=remaining>0&&inspecting?remaining:decision.action==='wait'?(decision.retryInMs??(quickPlay&&remaining>0?remaining:undefined)):undefined;
+    if(retryInMs!==undefined){const timer=setTimeout(()=>setQueueTick(value=>value+1),retryInMs);return()=>clearTimeout(timer);}
+    if(decision.action==='wait')return;
+    setQueuedEpisode(undefined);setQuickPlay(undefined);queuedSince.current=undefined;
+    if(decision.action==='play'&&quickSource)setPlayback({stream:quickSource,kind:'automatic'});
+    else notify('No playable source was found. Choose another source.');
+  },[automatic,videoId,streamsFor,quickPlay,quickSource,streamLoading,inspecting,queueTick,liveSwarm.pending]);
+
+  // More like this in the details, from the title's genres. Cached per title so reopening is instant.
+  useEffect(()=>{
+    if(!selected||!similarSource(addons,selected)){setMoreLike([]);return;}
+    const cached=moreLikeCache.current.get(selectedKey);
+    if(cached){setMoreLike(cached);return;}
+    setMoreLike([]);
+    const controller=new AbortController();
+    void similarTitles(addons,selected,controller.signal).then(items=>{
+      if(controller.signal.aborted)return;
+      const list=items.slice(0,20);
+      moreLikeCache.current.delete(selectedKey);
+      moreLikeCache.current.set(selectedKey,list);
+      if(moreLikeCache.current.size>30)moreLikeCache.current.delete(moreLikeCache.current.keys().next().value!);
+      setMoreLike(list);
+    },()=>{});
+    return()=>controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[selectedKey,addons]);
+
+  useEffect(()=>{
+    if(!isWebOS||!selected||playing)return;
+    const frame=requestAnimationFrame(()=>{
+      dialog.current?.querySelector<HTMLButtonElement>('.detail-actions .primary,.queued-episode .button')?.focus({preventScroll:true});
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[selected?.id,selected?.type,Boolean(playing),Boolean(queuedEpisode),automatic]);
+  useEffect(()=>{
+    if(!isWebOS||!sourcesOpen||playing)return;
+    const frame=requestAnimationFrame(()=>{const list=dialog.current?.querySelector<HTMLDetailsElement>('.stream-picker details');if(list)list.open=true;const first=list?.querySelector<HTMLElement>('summary');if(first){first.focus({preventScroll:true});first.scrollIntoView({block:'start'});}});
+    return()=>cancelAnimationFrame(frame);
+  },[sourcesOpen,Boolean(playing)]);
+
+  const activeRow=selected&&browseRow?getBrowseRow(browseRow):undefined;
+  const browseItems=activeRow?.items??[];
+  const browseIndex=selected?browseItems.findIndex(m=>sameTitle(m,selected)):-1;
+
+  async function browseTitle(direction:number){
+    if(browsing)return;
+    const target=browseItems[browseIndex+direction];
+    if(target){void open(target);return;}
+    if(direction>0&&activeRow?.hasMore){
+      setBrowsing(true);const request=detailRequest.current;
+      try{
+        const next=await activeRow.loadNext(browseItems);
+        if(request===detailRequest.current&&dialog.current?.open){
+          if(next)void open(next);
+          else notify('Could not load the next titles. Try again.');
+        }
+      }finally{setBrowsing(false);}
+    }
+  }
+
+  function leavePlayback(){if(playOnly.current)closeDetail();else setPlayback(undefined);}
+  function chooseOtherSource(){playOnly.current=false;setSourcesOpen(true);setPlayback(undefined);}
+  function confirmEpisode(){provisionalEpisode.current=undefined;}
+  function chooseEpisode(id:string){confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setEpisode(id);}
+  function watchTarget(id?:string):WatchTarget|undefined{if(!selected)return;const video=id?selected.videos?.find(v=>v.id===id):undefined;return {key:progressKey(selected.type,id||selected.id),titleKey:progressKey(selected.type,selected.id),videoId:id||selected.id,episodeLabel:video?episodeLabel(selected,video):undefined};}
+  function toggleWatched(id:string|undefined,watched:boolean){const target=watchTarget(id);if(!target||!selected)return;const before={[target.key]:savedProgress(target.key)},label=id?target.episodeLabel:selected.name;setWatched([target],watched);notify(`${label} marked as ${watched?'watched':'unwatched'}`,()=>restoreProgress(before));}
+  function markPreviousWatched(id?:string){if(!selected)return;const targets=(id?episodesBefore(selected,id):(selected.videos??[]).filter(v=>v.episode!=null)).map(v=>({key:progressKey(selected.type,v.id),titleKey:progressKey(selected.type,selected.id),videoId:v.id,episodeLabel:episodeLabel(selected,v)})).filter(target=>!history[target.key]?.completed);if(!targets.length)return;const before=Object.fromEntries(targets.map(target=>[target.key,savedProgress(target.key)]));setWatched(targets);notify(`Marked ${targets.length} ${id?'earlier ':''}${targets.length===1?'episode':'episodes'} as watched`,()=>restoreProgress(before));}
+  function markAllUnwatched(){if(!selected)return;const targets=(selected.videos??[]).filter(v=>v.episode!=null).map(v=>({key:progressKey(selected.type,v.id),titleKey:progressKey(selected.type,selected.id),videoId:v.id,episodeLabel:episodeLabel(selected,v)})).filter(target=>history[target.key]?.completed);if(!targets.length)return;const before=Object.fromEntries(targets.map(target=>[target.key,savedProgress(target.key)]));setWatched(targets,false);notify(`Marked ${targets.length} ${targets.length===1?'episode':'episodes'} as unwatched`,()=>restoreProgress(before));}
+  function markSeasonWatched(season:number|undefined,watched:boolean){if(!selected)return;const targets=(selected.videos??[]).filter(v=>v.episode!=null&&v.season===season).map(v=>({key:progressKey(selected.type,v.id),titleKey:progressKey(selected.type,selected.id),videoId:v.id,episodeLabel:episodeLabel(selected,v)})).filter(target=>watched?!history[target.key]?.completed:history[target.key]?.completed);if(!targets.length)return;const before=Object.fromEntries(targets.map(target=>[target.key,savedProgress(target.key)]));setWatched(targets,watched);const label=season==null?'Episodes':season===0?'Specials':selected.videos?.find(v=>v.season===season)?.seasonName??'Season '+season;notify(label+' marked as '+(watched?'watched':'unwatched'),()=>restoreProgress(before));}
+  function startPlayback(stream:Stream){confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback({stream,kind:'manual'});}
+  function playEpisode(id:string){if(!selected||id===episode)return;confirmEpisode();queuedSince.current=undefined;setQuickPlay(undefined);streamRequest.current++;setQueuedEpisode(id);setPlayback(undefined);setStreams([]);setStreamError('');setStreamLoading(true);setEpisode(id);}
+
+  const currentProgress=selected&&history[progressKey(selected.type,episode||selected.id)];
+  const currentVideo=selected?.videos?.find(v=>v.id===episode);
+  const currentEpisodeLabel=selected&&currentVideo?episodeLabel(selected,currentVideo):undefined;
+  const currentEpisodeTitle=currentVideo?.title||currentVideo?.name;
+  const selectedBackdrops=selected?backdropSources(selected):[];
+  const detailBackdrop=useImage(selectedBackdrops);
+  const startArtwork=selected?detailBackdrop.src??posterSources(selected)[0]:undefined;
+  const {previous:prior,next:upcoming}=useMemo(()=>adjacentEpisodes(selected,episode),[selected,episode]);
+  const previousEpisode=selected&&prior?{label:episodeLabel(selected,prior),onPlay:()=>playEpisode(prior.id)}:undefined;
+  const prefetchEpisode=useCallback(()=>{
+    if(!selected||!upcoming||prefetched.current===upcoming.id)return;
+    const id=upcoming.id,type=selected.type;prefetched.current=id;
+    const sources=addons.filter(a=>!a.builtin&&supports(a,'stream',type,id));
+    const key=streamCacheKey(type,id,sources);
+    const known=cachedStreams(key);if(known){void prefetchLiveSeeders(known);return;}
+    const controller=new AbortController();setTimeout(()=>controller.abort(),SOURCE_TIMEOUT_MS+5000);
+    void searchStreams(sources,type,id,controller.signal,state=>{
+      if(state.pending>0)return;
+      if(!state.failed.length)storeStreams(key,state.streams);
+      void prefetchLiveSeeders(state.streams);
+    });
+  },[selected,upcoming,addons]);
+  const nextUp=selected&&upcoming?{label:episodeLabel(selected,upcoming),title:upcoming.title||upcoming.name,thumbnail:upcoming.thumbnail||detailBackdrop.src,onPlay:()=>playEpisode(upcoming.id)}:undefined;
+  const playerEpisodes=useMemo<PlayerEpisode[]>(()=>{
+    if(!selected||selected.type==='movie'||!selected.videos?.length)return [];
+    return selected.videos
+      .filter(v=>v.episode!=null)
+      .map(v=>({
+        id:v.id,
+        season:v.season??1,
+        seasonLabel:v.season===0?'Specials':v.seasonName??`Season ${v.season??1}`,
+        number:v.episode!,
+        label:episodeLabel(selected,v),
+        title:v.title||v.name,
+        watched:!!history[progressKey(selected.type,v.id)]?.completed,
+      }));
+  },[selected,history]);
+
+  const playEarly=streamLoading&&!quickSource;
+  const episodeWait:EpisodeWait|undefined=selected&&selected.type!=='movie'&&!episode?detailLoading?'loading':selected.metadataError?'failed':'none':undefined;
+  const reloadDetails=()=>{if(!selected||detailLoading)return;const keep=sourcesOpen;void open(selected);setSourcesOpen(keep);};
+  const playLabel=`${currentProgress&&!currentProgress.completed&&currentProgress.position>0?'Resume':'Play'}${selected&&currentVideo?` ${episodeLabel(selected,currentVideo)}`:''}`;
+  const inLibrary=selected?saved(selected):false;
+  const watchLaterSaved=selected?inWatchLater(selected):false;
+
+  return <dialog
+    aria-label={selected?.name||'Media details'}
+    ref={dialog}
+    onCancel={event=>{event.preventDefault();closeDetail();}}
+    onClick={e=>{if(e.target===e.currentTarget)closeDetail();}}
+    onScroll={e=>{
+      if(playing||queuedEpisode||starting)return;
+      e.currentTarget.classList.toggle('scrolled',e.currentTarget.scrollTop>160);
+    }}
+    className={`detail-dialog${playing||queuedEpisode||starting?' playback-dialog':''}`}>
+    {selected&&<>
+      {!playing&&!queuedEpisode&&!starting&&<div className="dialog-bar">
+        <strong aria-hidden="true">{selected.name}</strong>
+        {browseIndex>=0&&<div className="detail-browse" aria-label="Browse titles">
+          <button className="icon-button" aria-label="Previous title" disabled={browsing||browseIndex===0} onClick={()=>void browseTitle(-1)}><ChevronLeft size={20}/></button>
+          <button className="icon-button" aria-label="Next title" disabled={browsing||browseIndex===browseItems.length-1&&!activeRow?.hasMore} onClick={()=>void browseTitle(1)}>{browsing?<LoaderCircle size={18} className="spin"/>:<ChevronRight size={20}/>}</button>
+        </div>}
+        <button className="icon-button close-dialog" onClick={closeDetail} aria-label="Close details"><X/></button>
+      </div>}
+      {playing
+        ?<React.Suspense fallback={<PlaybackLoading progressKey={videoId} title={selected.name} detail={episodeHeading(currentEpisodeLabel,currentEpisodeTitle)} backdrop={startArtwork} cap={90} message="Starting…" onChoose={chooseOtherSource} onCancel={leavePlayback}/>}>
+          {playing.infoHash||playsThroughEngine(playing)
+            ?<TorrentPlayer episodeLabel={currentEpisodeLabel} episodeTitle={currentEpisodeTitle} episodes={playerEpisodes} onSelectEpisode={playEpisode} startup={startup} key={JSON.stringify([progressKey(selected.type,episode||selected.id),playbackSourceKey(playing)])} progressKey={progressKey(selected.type,episode||selected.id)} titleKey={progressKey(selected.type,selected.id)} title={selected.name} stream={playing} videoId={episode||selected.id} previous={previousEpisode} next={nextUp} backdrop={startArtwork} description={selected.description} onClose={leavePlayback} onSources={chooseOtherSource} onNearEnd={prefetchEpisode}/>
+            :<Player backdrop={startArtwork} description={selected.description} episodeLabel={currentEpisodeLabel} episodeTitle={currentEpisodeTitle} episodes={playerEpisodes} onSelectEpisode={playEpisode} startup={startup} key={JSON.stringify([progressKey(selected.type,episode||selected.id),playbackSourceKey(playing)])} progressKey={progressKey(selected.type,episode||selected.id)} titleKey={progressKey(selected.type,selected.id)} videoId={episode||selected.id} title={selected.name} stream={playing} previous={previousEpisode} next={nextUp} onClose={leavePlayback} onSources={chooseOtherSource} onNearEnd={prefetchEpisode}/>}
+        </React.Suspense>
+        :starting
+          ?<PlaybackLoading progressKey={videoId} title={selected.name} detail={episodeHeading(currentEpisodeLabel,currentEpisodeTitle)} backdrop={startArtwork} cap={30} message="Finding the best source…" onChoose={()=>{playOnly.current=false;setQuickPlay(undefined);setQueuedEpisode(undefined);queuedSince.current=undefined;setSourcesOpen(true);}} onCancel={()=>{if(playOnly.current){closeDetail();return;}setQuickPlay(undefined);setQueuedEpisode(undefined);queuedSince.current=undefined;}}/>
+          :queuedEpisode
+            ?<div className="torrent-buffering queued-episode"><div className="player-bar"><strong>{selected.name}</strong><button className="icon-button" onClick={()=>setQueuedEpisode(undefined)} aria-label="Cancel and show sources"><X/></button></div><div className="buffering-body" role="status"><LoaderCircle className="spin" size={40}/><h2>Finding {currentVideo?episodeLabel(selected,currentVideo):'the episode'}</h2><p>Checking your sources. Playback starts as soon as a good one answers.</p><button className="button secondary" onClick={()=>setQueuedEpisode(undefined)}>Choose a source yourself</button></div></div>
+            :<>
+              <div className="detail-art">
+                {detailBackdrop.src&&<img key={detailBackdrop.src} className="detail-art-img" src={detailBackdrop.src} alt="" decoding="async" ref={img=>{if(img?.complete&&img.naturalWidth>0)img.classList.add('loaded');}} onLoad={e=>e.currentTarget.classList.add('loaded')}/>}
+                <div className="detail-art-shade" aria-hidden="true"/>
+              </div>
+              <div className="detail-content">
+                <div className={`detail-heading ${posterSources(selected).length?'':'no-poster'}`}>
+                  {posterSources(selected).length>0&&<div className="detail-poster"><PosterImage meta={selected} loading="eager"/></div>}
+                  <div className="detail-title">
+                    <h2>{selected.name}</h2>
+                    <p className="detail-meta-line">
+                      <span>{[selected.releaseInfo,selected.runtime,mediaLabel(selected),selected.imdbRating&&`★ ${selected.imdbRating}`].filter(Boolean).join(' · ')}</span>
+                      {detailLoading&&<span className="loading detail-loading-inline" role="status"><LoaderCircle className="spin" size={14}/> Loading details…</span>}
+                    </p>
+                  </div>
+                  <div className="detail-actions">
+                    <button className="button primary" disabled={(!quickSource&&!playEarly||automatic)&&!isWebOS} aria-disabled={(!quickSource&&!playEarly)||automatic} onClick={()=>{if((quickSource||playEarly)&&!automatic){confirmEpisode();queuedSince.current=undefined;setQuickPlay(videoId);}}}>{episodeWait==='loading'||(automatic||streamLoading&&!quickSource)&&!playEarly?<LoaderCircle className="spin" size={17}/>:<Play size={17} fill="currentColor"/>} {episodeWait==='loading'?'Loading episodes…':episodeWait==='failed'?'Episodes unavailable':episodeWait==='none'?'No episodes yet':(automatic||streamLoading&&!quickSource)&&!playEarly?'Finding sources…':quickSource||playEarly?playLabel:'No playable source'}</button>
+                    {isWebOS&&<button className="button secondary" aria-expanded={sourcesOpen} onClick={()=>setSourcesOpen(value=>!value)}><ListVideo size={18}/> {sourcesOpen?'Hide sources':'Other sources'}</button>}
+                    <button className={`button secondary${inLibrary?' is-saved':''}`} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Plus size={18}/>} {inLibrary?'Saved':'Save'}</button>
+                    <button className={`button secondary${watchLaterSaved?' is-saved':''}`} title={watchLaterSaved?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleWatchLater(selected)}>{watchLaterSaved?<Check size={18}/>:<Clock size={18}/>} Watch later</button>
+                    {selected.type==='movie'&&<button className={`button secondary ${currentProgress?.completed?'is-saved':''}`} aria-pressed={!!currentProgress?.completed} onClick={()=>toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed?<Check size={18}/>:<CircleCheck size={18}/>} {currentProgress?.completed?'Watched':'Mark as watched'}</button>}
+                  </div>
+                </div>
+                {detailLoading&&!selected.description
+                  ?<div className="description-block description-skeleton" aria-hidden="true"><span/><span/><span/></div>
+                  :<Description text={selected.description||'Install a metadata extension to load the full description and episode information.'}/>}
+                <div className="resource-tags">{selected.genres?.map(g=><span key={g}>{g}</span>)}</div>
+                <TitleCast meta={selected} onSelect={person=>{closeDetail();onOpenActor(person);}}/>
+                {selected.type!=='movie'&&<EpisodeList meta={selected} episode={episode} history={history} onSelect={chooseEpisode} onToggleWatched={toggleWatched} onMarkPrevious={markPreviousWatched} onMarkAll={()=>markPreviousWatched()} onMarkAllUnwatched={markAllUnwatched} onMarkSeason={markSeasonWatched}/>}
+                {(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode||selected.id} kind={qualityFor} key={`${selected.type}:${episode||selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} onPlay={startPlayback} onRetry={episodeWait?reloadDetails:retryStreams} onManage={()=>{closeDetail();onManageExtensions();}}/>}
+                {moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} watchLater={inWatchLater(meta)} onToggleSave={()=>onToggleSave(meta)} onToggleWatchLater={()=>onToggleWatchLater(meta)} onClick={()=>void open(meta,{rowKey:undefined})}/>)}</MediaShelf>}
+              </div>
+            </>}
+    </>}
+  </dialog>;
+}));
+
+export default DetailDialog;

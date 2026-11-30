@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {finishedTag,peekLine,shortEpisode,timeLeft} from './Poster';
+import {cardMenuPosition,finishedTag,peekLine,shortEpisode,timeLeft} from './Poster';
 
 describe('poster card info line',()=>{
   it('says how long is left in words',()=>{
@@ -27,5 +27,17 @@ describe('poster peek',()=>{
     expect(peekLine({imdbRating:'8',genres:['Action','Adventure','Sci-Fi']})).toEqual({rating:'8.0',genres:['Action','Adventure']});
     expect(peekLine({imdbRating:'n/a'})).toEqual({rating:undefined,genres:[]});
     expect(peekLine({imdbRating:'0',genres:[]})).toEqual({rating:undefined,genres:[]});
+  });
+});
+
+describe('card dropdown menu positioning',()=>{
+  it('aligns to the trigger right edge below the button when room allows',()=>{
+    expect(cardMenuPosition({top:100,bottom:132,right:500},{width:1280,height:800},208,96)).toEqual({top:138,left:292});
+  });
+  it('clamps inside the left edge for narrow cards near the screen edge',()=>{
+    expect(cardMenuPosition({top:100,bottom:132,right:140},{width:1280,height:800},208,96)).toEqual({top:138,left:10});
+  });
+  it('flips above the trigger when near the bottom of the viewport',()=>{
+    expect(cardMenuPosition({top:720,bottom:752,right:500},{width:1280,height:800},208,96)).toEqual({top:618,left:292});
   });
 });

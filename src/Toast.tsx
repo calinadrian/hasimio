@@ -1,0 +1,50 @@
+import {useEffect,useState,useSyncExternalStore} from 'react';
+import {createPortal} from 'react-dom';
+import {Check} from 'lucide-react';
+
+export type Notice={id:number;text:string;undo?:()=>void};
+
+let nextId=0;
+let currentNotice:Notice|undefined;
+let toastContainer:HTMLDialogElement|null=null;
+let version=0;
+const listeners=new Set<()=>void>();
+function emit(){version++;for(const listener of listeners)listener();}
+function subscribe(listener:()=>void){listeners.add(listener);return()=>listeners.delete(listener);}
+function snapshot(){return version;}
+
+/** Show a status toast (with optional Undo) without re-rendering the whole app shell. */
+export function notify(text:string,undo?:()=>void){
+  currentNotice={id:++nextId,text,undo};
+  emit();
+}
+export function clearNotice(){
+  if(!currentNotice)return;
+  currentNotice=undefined;
+  emit();
+}
+/** A modal dialog sits in the browser top layer, so toasts render inside it while open. */
+export function setToastContainer(dialog:HTMLDialogElement|null){
+  if(toastContainer===dialog)return;
+  toastContainer=dialog;
+  emit();
+}
+
+export default function ToastHost(){
+  useSyncExternalStore(subscribe,snapshot);
+  const [held,setHeld]=useState(false);
+  const notice=currentNotice;
+  useEffect(()=>{
+    if(!notice||held)return;
+    const id=notice.id;
+    const timer=setTimeout(()=>{if(currentNotice?.id===id)clearNotice();},4500);
+    return()=>clearTimeout(timer);
+  },[notice?.id,held]);
+  if(!notice)return null;
+  const element=<div className="toast" role="status" onMouseEnter={()=>setHeld(true)} onMouseLeave={()=>setHeld(false)} onFocus={()=>setHeld(true)} onBlur={()=>setHeld(false)}>
+    <Check size={17}/>
+    {notice.text}
+    {notice.undo&&<button className="toast-action" onClick={()=>{notice.undo?.();clearNotice();setHeld(false);}}>Undo</button>}
+  </div>;
+  return toastContainer&&toastContainer.open?createPortal(element,toastContainer):element;
+}

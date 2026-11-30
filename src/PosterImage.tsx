@@ -13,7 +13,7 @@ export function ArtImage({sources,loading='lazy'}:{sources:string[];loading?:'la
   useEffect(()=>{if(!isWebOS||loading==='eager'||!frame.current)return;const observer=new IntersectionObserver(entries=>setVisible(entries.some(entry=>entry.isIntersecting)),{rootMargin:'200px'});observer.observe(frame.current);return()=>observer.disconnect();},[loading]);
   // Reset failures whenever the supplied artwork changes. A keyed child also
   // keeps late errors from a previous title out of the new image.
-  const content=visible?<ImageSources key={JSON.stringify(sources)} sources={sources} loading={loading}/>:null;
+  const content=visible?<ImageSources key={sources.join('\n')} sources={sources} loading={loading}/>:null;
   return isWebOS?<span className="tv-poster-frame" ref={frame}>{content}</span>:content;
 }
 function ImageSources({sources,loading}:{sources:string[];loading:'lazy'|'eager'}){

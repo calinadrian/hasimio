@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {Children,useEffect,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,LoaderCircle,RefreshCw} from 'lucide-react';
 import './media-shelf.css';
 import {isWebOS} from './webos/platform';
@@ -6,10 +6,12 @@ import {isAndroidArm32,isAndroidTV} from './android/platform';
 
 const pagedCatalog=isWebOS||isAndroidArm32;
 
-export default function MediaShelf({title,source,children,wrap=false,hasMore=false,onMore,onBrowse,onBack,expanded=false,variant}:{title:string;source?:string;children:ReactNode;wrap?:boolean;hasMore?:boolean;onMore?:()=>Promise<boolean>;onBrowse?:()=>void;onBack?:()=>void;expanded?:boolean;variant?:'wide'|'ranked'}){
+export default function MediaShelf({title,source,children,wrap=false,hasMore=false,onMore,onBrowse,onBack,backLabel='Back to Discover',expanded=false,variant}:{title:string;source?:string;children:ReactNode;wrap?:boolean;hasMore?:boolean;onMore?:()=>Promise<boolean>;onBrowse?:()=>void;onBack?:()=>void;backLabel?:string;expanded?:boolean;variant?:'wide'|'ranked'}){
   const row=useRef<HTMLDivElement>(null),busy=useRef(false),loader=useRef(onMore);
   const scrollTarget=useRef<{left:number;until:number}|null>(null);
+  const scheduleMeasure=useRef<()=>void>(()=>{});
   loader.current=onMore;
+  const childCount=Children.count(children);
   const [loading,setLoading]=useState(false),[failed,setFailed]=useState(false),[edges,setEdges]=useState({left:false,right:false});
   async function load(){
     if(busy.current||!loader.current)return;
@@ -18,7 +20,7 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
     finally{busy.current=false;setLoading(false);}
   }
   useEffect(()=>{
-    const element=row.current;if(!element)return;
+    const element=row.current;if(!element||wrap){scheduleMeasure.current=()=>{};setEdges({left:false,right:false});return;}
     let frame=0;
     const measure=()=>{
       frame=0;
@@ -27,6 +29,7 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
       setEdges(previous=>previous.left===left&&previous.right===right?previous:{left,right});
     };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
+    scheduleMeasure.current=schedule;
     const clearTarget=()=>{scrollTarget.current=null;};
     const resize=new ResizeObserver(schedule);resize.observe(element);
     element.addEventListener('scroll',schedule,{passive:true});
@@ -34,8 +37,9 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
     element.addEventListener('wheel',clearTarget,{passive:true});
     element.addEventListener('touchstart',clearTarget,{passive:true});
     element.addEventListener('pointerdown',clearTarget,{passive:true});
-    measure();
+    schedule();
     return()=>{
+      scheduleMeasure.current=()=>{};
       if(frame)cancelAnimationFrame(frame);
       resize.disconnect();
       element.removeEventListener('scroll',schedule);
@@ -44,14 +48,15 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
       element.removeEventListener('touchstart',clearTarget);
       element.removeEventListener('pointerdown',clearTarget);
     };
-  },[children,wrap]);
+  },[wrap]);
+  useEffect(()=>{if(!wrap)scheduleMeasure.current();},[childCount,wrap]);
   useEffect(()=>{
     const element=row.current,last=element?.lastElementChild;
     if(pagedCatalog||!element||!last||!hasMore||failed||loading)return;
     // Observe the last actual card, so adding pages doesn't create empty tiles.
     const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))void load();},{root:wrap?null:element,rootMargin:wrap?'0px 0px 400px 0px':'0px 600px 0px 0px'});
     observer.observe(last);return()=>observer.disconnect();
-  },[children,hasMore,failed,loading,wrap]);
+  },[childCount,hasMore,failed,loading,wrap]);
   // TV: a page swaps in the next titles. Pressing Right on the last poster
   // (bootstrap.ts reports it as an edge) loads that page and focuses its first
   // poster, instead of an extra "Next page" stop below every shelf.
@@ -69,7 +74,7 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
   useEffect(()=>{
     const element=row.current;if(!focusFirst.current||!element||loading)return;
     focusFirst.current=false;element.scrollLeft=0;element.querySelector<HTMLElement>('.poster-card')?.focus();
-  },[children,loading]);
+  },[childCount,loading]);
   const scroll=(direction:number)=>{
     const element=row.current;if(!element)return;
     const maxScroll=Math.max(0,element.scrollWidth-element.clientWidth);
@@ -105,7 +110,7 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
     element.scrollTo({left:next,behavior:instant?'instant':'smooth'});
   };
   return <section className="media-section media-shelf" aria-label={title}>
-    {onBack&&<button className="shelf-back" onClick={onBack}><ChevronLeft size={17}/>Back to Discover</button>}
+    {onBack&&<button className="shelf-back" onClick={onBack}><ChevronLeft size={17}/>{backLabel}</button>}
     <div className="row-heading"><>{expanded?<h1>{title}</h1>:<h3>{onBrowse?<button className="shelf-heading-button" onClick={onBrowse} aria-label={`Browse all ${title}`}>{title}<ChevronRight size={18}/></button>:title}</h3>}</>{source&&<span>{source}</span>}<span className="shelf-status" role="status">{loading&&<><LoaderCircle className="spin" size={15}/>Loading titles…</>}</span>{failed&&<button className="shelf-retry" onClick={()=>void load()}><RefreshCw size={14}/>Retry loading titles</button>}{!wrap&&(edges.left||edges.right)&&<div className="shelf-controls"><button className="shelf-arrow" disabled={!edges.left} aria-label={`Scroll ${title} left`} onClick={()=>scroll(-1)}><ChevronLeft size={20}/></button><button className="shelf-arrow" disabled={!edges.right} aria-label={`Scroll ${title} right`} onClick={()=>scroll(1)}><ChevronRight size={20}/></button></div>}</div>
     <div className="shelf-stage">
       

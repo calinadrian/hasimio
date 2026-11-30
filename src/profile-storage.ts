@@ -67,7 +67,7 @@ export function logicalStorageKey(key:string){return key.replace(/^hasimio:profi
 // Large refetchable caches are rewritten as titles and tracks are discovered. Store them
 // compactly. User data keeps its plain format until the browser reaches its storage quota.
 export const disposableProfileKeys=['hasimio:progress-metadata:v1','hasimio:verified-tracks','hasimio:verified-tracks:v2'];
-const compressible=['hasimio:library','hasimio:playback-progress:v1','hasimio:addons',...disposableProfileKeys];
+const compressible=['hasimio:library','hasimio:watch-later','hasimio:playback-progress:v1','hasimio:addons',...disposableProfileKeys];
 const isPacked=(text:string|null)=>!!text?.startsWith('gz1:');
 const isFull=(error:unknown)=>['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes((error as {name?:string})?.name??'');
 function storedKeys(names:string[]){

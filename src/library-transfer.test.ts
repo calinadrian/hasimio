@@ -34,4 +34,10 @@ describe('library export and import', () => {
     expect(merged.addons.map(a => a.manifest.id)).toEqual([cinemeta.manifest.id, 'example.custom']);
     expect(merged.added).toEqual({ titles: 1, addons: 1 });
   });
+  it('round-trips Watch later titles alongside Library when present', () => {
+    const file = exportLibrary([dune], [cinemeta], new Date('2026-10-28T00:00:00Z'), [show]);
+    const parsed = parseLibrary(JSON.stringify(file));
+    expect(parsed.library).toEqual([dune]);
+    expect(parsed.watchLater).toEqual([show]);
+  });
 });

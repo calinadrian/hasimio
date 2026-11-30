@@ -73,12 +73,22 @@
 .poster-action{width:32px;height:32px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
 .poster-save{position:absolute;top:8px;right:8px;z-index:2}
 :root[data-card-size=small] .poster-action{width:30px;height:30px}
-.poster-save.is-saved{background:#e0e0e0;color:#141414;border-color:#e0e0e0}
-.poster-slot:hover .poster-action,.poster-slot:focus-within .poster-action{opacity:1}
-.poster-slot:hover .saved-mark,.poster-slot:focus-within .saved-mark{opacity:0}
-.poster-action:hover{background:#e0e0e0;color:#141414}
-.poster-save.is-saved:hover{background:#fff;color:#141414}
+.poster-save.is-saved{background:#e0e0e0;color:#141414!important;border-color:#e0e0e0}
+.poster-slot:hover .poster-action,.poster-slot:focus-within .poster-action,.poster-slot.is-menu-open .poster-action{opacity:1}
+.poster-slot.is-menu-open .poster-action{transition:none}
+.poster-slot:hover .saved-mark,.poster-slot:focus-within .saved-mark,.poster-slot.is-menu-open .saved-mark{opacity:0}
+.poster-action:hover,.poster-slot.is-menu-open .poster-save{background:#e0e0e0;color:#141414!important;border-color:#e0e0e0}
+.poster-save.is-saved:hover{background:#fff;color:#141414!important}
 @media(hover:none){.poster-remove,.poster-info{opacity:1}.poster-save{display:none}}
+
+/* Card dropdown menu (Library / Watch later), portaled to avoid clipping inside horizontal shelves. */
+.poster-menu{position:fixed;z-index:1000;width:208px;padding:6px;display:grid;gap:2px;background:#1a1a1af7;border:1px solid #383838;border-radius:12px;box-shadow:0 16px 42px #000c;color:#ededed}
+.poster-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 10px;border-radius:8px!important;background:transparent;color:#dedede;font-size:14px;font-weight:500;text-align:left;white-space:nowrap}
+.poster-menu-item:hover,.poster-menu-item:focus-visible{background:#303030;color:#fff}
+.poster-menu-item[aria-checked="true"]{color:#fff;font-weight:600}
+.poster-menu-item>svg:first-child{color:#a8a8a8;flex:none}
+.poster-menu-item:hover>svg:first-child,.poster-menu-item:focus-visible>svg:first-child,.poster-menu-item[aria-checked="true"]>svg:first-child{color:#fff}
+.poster-menu-check{margin-left:auto;color:#fff;flex:none}
 
 /* Hover and keyboard focus reveal rating and genres at the foot of the artwork, so a title can be
    judged without opening it. Cards that play on click (Continue watching) keep the Play glyph. */

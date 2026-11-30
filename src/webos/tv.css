@@ -151,6 +151,7 @@ html.tv-spotlight .page-content{padding-bottom:260px}
 /* ---------- Details dialog ---------- */
 .hasimio-tv .poster-open{top:0;right:0;bottom:0;left:0}
 .hasimio-tv .detail-dialog{max-height:90vh}
+.hasimio-tv .detail-dialog:not(.playback-dialog){height:90vh}
 /* Blur is stripped on the TV, so overlays need solid fills to stay legible. */
 .hasimio-tv .detail-dialog::backdrop{background:#0a0a0ae6}
 .hasimio-tv .detail-dialog.scrolled .dialog-bar{background:#1c1c1c;z-index:20}

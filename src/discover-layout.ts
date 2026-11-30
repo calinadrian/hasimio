@@ -13,7 +13,7 @@ const KITSU = 'org.hasimio.kitsu';
 const titlesKey = (type:string,id:string) => `${TITLES}:${type}:${id}`;
 // Each section: its lead rows, then its category rows (favourite genres first), then its closing rows.
 // A key ending in “:” matches every row that starts with it, in their own order.
-const PERSONAL = ['continue','new-this-week'];
+const PERSONAL = ['continue','watch-later','new-this-week'];
 const SECTIONS:{type:Section;lead:string[];close:string[]}[] = [
   {type:'movie',lead:['top-10','because:movie:',titlesKey('movie','popular'),titlesKey('movie','new')],close:[titlesKey('movie','gems')]},
   {type:'series',lead:['because:series:',titlesKey('series','popular'),titlesKey('series','new')],close:[titlesKey('series','romanian'),titlesKey('series','gems')]},
@@ -66,9 +66,10 @@ export const REPEAT_WINDOW = 15;
  * Hides titles an earlier row already showed near its start, so the same posters do not repeat
  * down the page. Only the first `window` titles of a row claim theirs; ranked rows keep every title.
  */
-export function withoutRepeats<T extends {items:Meta[]}>(rows:T[],options:{keep?:(row:T)=>boolean;window?:number} = {}):T[]{
+export function withoutRepeats<T extends {items:Meta[]}>(rows:T[],options:{keep?:(row:T)=>boolean;ignore?:(row:T)=>boolean;window?:number} = {}):T[]{
   const seen = new Set<string>(), window = options.window ?? REPEAT_WINDOW;
   return rows.map(row => {
+    if (options.ignore?.(row)) return row;
     const items = options.keep?.(row) ? row.items : row.items.filter(meta => !seen.has(meta.type+':'+meta.id));
     for (const meta of items.slice(0,window)) seen.add(meta.type+':'+meta.id);
     return items === row.items ? row : {...row,items};
