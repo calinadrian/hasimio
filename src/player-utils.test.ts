@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {playbackTime,seekPosition,timelineDuration,preparedHlsConfig,torrentPollDelay,episodeHeading} from './player-utils';
+import {playbackTime,seekPosition,timelineDuration,preparedHlsConfig,torrentPollDelay,episodeHeading,videoQualityFromDimensions,playerSourceInfo} from './player-utils';
 describe('player timeline',()=>{
   it('formats seconds, feature-length movies, and unavailable live duration',()=>{expect(playbackTime(65.9)).toBe('1:05');expect(playbackTime(7265)).toBe('2:01:05');expect(playbackTime(Infinity)).toBe('--:--');expect(playbackTime(NaN)).toBe('--:--');});
   it('clamps skips to actual prepared video, including nonzero seekable windows',()=>{expect(seekPosition(-10,0,80)).toBe(0);expect(seekPosition(100,0,80)).toBe(80);expect(seekPosition(12,30,90)).toBe(30);expect(seekPosition(45,30,90)).toBe(45);});
@@ -36,5 +36,51 @@ describe('episode heading',()=>{
     expect(episodeHeading('S2 · E4')).toBe('S2 · E4');
     expect(episodeHeading(undefined,'Pilot')).toBe('Pilot');
     expect(episodeHeading()).toBeUndefined();
+  });
+});
+describe('player source information',()=>{
+  it('formats provider, quality, release, HDR, codec, size, and basename for torrent sources',()=>{
+    const info=playerSourceInfo({
+      provider:'Torrentio',
+      name:'Torrentio\n4k HDR',
+      title:'Dune.2021.2160p.UHD.BluRay.REMUX.HDR10.HEVC-GRP\n👤 200 💾 62.4 GB',
+      filename:'Dune (2021)/Dune.2021.2160p.UHD.BluRay.REMUX.HDR10.HEVC-GRP.mkv',
+      quality:'4K',
+      codec:'HEVC',
+      sizeBytes:62.4*1024**3,
+    },{title:'Dune'});
+    expect(info).toEqual({
+      tags:['Torrentio','4K','Blu-ray Remux','HDR10','HEVC','62.4 GB'],
+      detail:'Dune.2021.2160p.UHD.BluRay.REMUX.HDR10.HEVC-GRP.mkv',
+    });
+  });
+  it('extracts CAM/HDCAM releases and falls back to decoded video resolution when unspecified',()=>{
+    const stream={
+      provider:'Torrentio',
+      name:'Torrentio\nCAM',
+      title:'Disclosure.Day.2026.CAM.x264-GRP\n👤 42 💾 1.8 GB ⚙️ 1337x',
+      filename:'Disclosure.Day.2026.CAM.x264-GRP.mkv',
+      quality:'Other',
+      codec:'H.264',
+      sizeBytes:1.8*1024**3,
+    };
+    expect(playerSourceInfo(stream,{title:'Disclosure Day'})).toEqual({
+      tags:['Torrentio','CAM','H.264','1.8 GB'],
+      detail:'Disclosure.Day.2026.CAM.x264-GRP.mkv',
+    });
+    expect(playerSourceInfo(stream,{title:'Disclosure Day',videoWidth:1920,videoHeight:800})).toEqual({
+      tags:['Torrentio','1080p','CAM','H.264','1.8 GB'],
+      detail:'Disclosure.Day.2026.CAM.x264-GRP.mkv',
+    });
+  });
+  it('omits emoji stats lines and generic placeholders when no filename is available',()=>{
+    expect(playerSourceInfo({provider:'Torrentio',name:'Torrentio\nCAM',title:'👤 12 💾 1.2 GB'})).toEqual({
+      tags:['Torrentio','CAM','1.2 GB'],
+      detail:undefined,
+    });
+    expect(playerSourceInfo({url:'https://example.org/stream.mp4'})).toBeUndefined();
+    expect(videoQualityFromDimensions(3840,1600)).toBe('4K');
+    expect(videoQualityFromDimensions(1280,720)).toBe('720p');
+    expect(videoQualityFromDimensions(0,0)).toBeUndefined();
   });
 });

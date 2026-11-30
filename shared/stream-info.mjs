@@ -19,6 +19,19 @@ export function detectRelease(value='') {
   if(/\bweb[ ._-]?dl\b/i.test(value))return 'WEB-DL';
   if(/\bweb[ ._-]?rip\b/i.test(value))return 'WEBRip';
   if(/\bhdtv\b/i.test(value))return 'HDTV';
+  if(/\bdvd[ ._-]?rip\b/i.test(value))return 'DVDRip';
+  if(/\b(?:dvdscr|webscr|screener)\b/i.test(value))return 'Screener';
+  if(/\bhd[ ._-]?cam\b/i.test(value))return 'HDCAM';
+  if(/\b(?:camrip|cam)\b/i.test(value))return 'CAM';
+  if(/\b(?:hd[ ._-]?ts|telesync)\b/i.test(value))return 'Telesync';
+  if(/\b(?:hd[ ._-]?tc|telecine)\b/i.test(value))return 'Telecine';
+  return undefined;
+}
+export function detectDynamicRange(value='') {
+  if(/\b(?:dolby[ ._-]?vision|dovi)\b/i.test(value))return 'Dolby Vision';
+  if(/\bhdr10\+/i.test(value))return 'HDR10+';
+  if(/\bhdr10\b/i.test(value))return 'HDR10';
+  if(/\bhdr\b/i.test(value))return 'HDR';
   return undefined;
 }
 // A size in a source's text, in bytes. The size the source states after the release name ("💾 1.4 GB" on the
