@@ -4,6 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {app,BrowserWindow,dialog,ipcMain,Menu,screen,session,shell,utilityProcess} from 'electron';
 import {watchPointerActivity} from './player-activity.mjs';
+import {buildContextMenuTemplate} from './context-menu.mjs';
 import {createPictureInPicture} from './picture-in-picture.mjs';
 import electronUpdater from 'electron-updater';
 import {createUpdates} from './updates.mjs';
@@ -81,6 +82,7 @@ function createWindow() {
   // Links to other sites open in the browser; the window only ever shows the app.
   win.webContents.setWindowOpenHandler(({url})=>{if(/^https?:\/\//i.test(url))void shell.openExternal(url);return {action:'deny'};});
   win.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(origin+'/')){event.preventDefault();if(/^https?:\/\//i.test(url))void shell.openExternal(url);}});
+  win.webContents.on('context-menu',(_event,params)=>{const template=buildContextMenuTemplate(params);if(template.length)Menu.buildFromTemplate(template).popup({window:win});});
   win.once('ready-to-show',()=>win.show());
   win.webContents.once('did-finish-load',()=>app.emit('hasimio:startup-ready'));
   void win.loadURL(origin+'/');

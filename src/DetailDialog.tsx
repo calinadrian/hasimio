@@ -1,5 +1,5 @@
 import React,{forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {Check,ChevronLeft,ChevronRight,CircleCheck,Clock,ListVideo,LoaderCircle,Play,Plus,X} from 'lucide-react';
+import {Check,ChevronLeft,ChevronRight,CircleCheck,Clock,ListVideo,LoaderCircle,Play,X} from 'lucide-react';
 import type {PlayerEpisode} from './Player';
 import type {EngineState} from './engine';
 import type {PlayerSettings} from './preferences';
@@ -51,16 +51,14 @@ export type BrowseRowState={
 type Props={
   addons:Addon[];
   library:Meta[];
-  watchLater:Meta[];
   history:ProgressMap;
   preferences:PlayerSettings;
   engine:EngineState;
   saved:(meta:Meta)=>boolean;
-  inWatchLater:(meta:Meta)=>boolean;
   keepImdbTitle:(meta:Meta)=>boolean;
   cardProgress:(meta:Meta)=>CardProgress|undefined;
   onToggleSave:(meta:Meta)=>void;
-  onToggleWatchLater:(meta:Meta)=>void;
+  onToggleWatched:(meta:Meta)=>void;
   onUpdateMeta:(original:Meta,updated:Meta)=>void;
   onRememberProgressMetadata:(meta:Meta)=>void;
   onOpenActor:(person:Person)=>void;
@@ -69,9 +67,9 @@ type Props={
 };
 
 const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function DetailDialog({
-  addons,library,watchLater,history,preferences,engine,
-  saved,inWatchLater,keepImdbTitle,cardProgress,
-  onToggleSave,onToggleWatchLater,onUpdateMeta,onRememberProgressMetadata,
+  addons,library,history,preferences,engine,
+  saved,keepImdbTitle,cardProgress,
+  onToggleSave,onToggleWatched,onUpdateMeta,onRememberProgressMetadata,
   onOpenActor,onManageExtensions,getBrowseRow,
 },ref){
   const [selected,setSelected]=useState<Meta>();
@@ -104,8 +102,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const prefetched=useRef('');
 
   // Keep latest props in a ref so the imperative open() always sees fresh data without stale closures.
-  const latest=useRef({addons,library,watchLater,history,keepImdbTitle,onUpdateMeta,getBrowseRow});
-  latest.current={addons,library,watchLater,history,keepImdbTitle,onUpdateMeta,getBrowseRow};
+  const latest=useRef({addons,library,history,keepImdbTitle,onUpdateMeta,getBrowseRow});
+  latest.current={addons,library,history,keepImdbTitle,onUpdateMeta,getBrowseRow};
 
   const playing=playback?.stream;
 
@@ -156,13 +154,13 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const open=useCallback(async(meta:Meta,options?:OpenTitleOptions)=>{
     const {videoId,play=false,rowKey}=options??{};
     if(options&&'rowKey' in options)setBrowseRow(rowKey);
-    const {addons:currentAddons,library:currentLibrary,watchLater:currentWatchLater,history:currentHistory,keepImdbTitle:keepImdb,onUpdateMeta:updateMeta}=latest.current;
+    const {addons:currentAddons,library:currentLibrary,history:currentHistory,keepImdbTitle:keepImdb,onUpdateMeta:updateMeta}=latest.current;
     const request=++detailRequest.current;provisionalEpisode.current=undefined;
     if(!dialog.current?.open)opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
     detailAbort.current?.abort();
     const controller=new AbortController();detailAbort.current=controller;
     const cacheKey=JSON.stringify([meta.type,meta.id,currentAddons.filter(a=>a.enabled).map(a=>[a.url,a.manifest.version])]);
-    const savedMeta=currentLibrary.find(m=>sameTitle(m,meta))??currentWatchLater.find(m=>sameTitle(m,meta));
+    const savedMeta=currentLibrary.find(m=>sameTitle(m,meta));
     const cached=detailCache.current.get(cacheKey);
     const initial=cached??(savedMeta&&(!needsMetadata(savedMeta)||(savedMeta.videos?.length??0)>(meta.videos?.length??0))?savedMeta:meta);
     const initialEpisode=(videoId&&initial.videos?.some(v=>v.id===videoId)?videoId:undefined)??nextEpisodeToWatch(initial,currentHistory)??defaultEpisode(initial)?.id;
@@ -406,7 +404,6 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const reloadDetails=()=>{if(!selected||detailLoading)return;const keep=sourcesOpen;void open(selected);setSourcesOpen(keep);};
   const playLabel=`${currentProgress&&!currentProgress.completed&&currentProgress.position>0?'Resume':'Play'}${selected&&currentVideo?` ${episodeLabel(selected,currentVideo)}`:''}`;
   const inLibrary=selected?saved(selected):false;
-  const watchLaterSaved=selected?inWatchLater(selected):false;
 
   return <dialog
     aria-label={selected?.name||'Media details'}
@@ -455,8 +452,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                   <div className="detail-actions">
                     <button className="button primary" disabled={(!quickSource&&!playEarly||automatic)&&!isWebOS} aria-disabled={(!quickSource&&!playEarly)||automatic} onClick={()=>{if((quickSource||playEarly)&&!automatic){confirmEpisode();queuedSince.current=undefined;setQuickPlay(videoId);}}}>{episodeWait==='loading'||(automatic||streamLoading&&!quickSource)&&!playEarly?<LoaderCircle className="spin" size={17}/>:<Play size={17} fill="currentColor"/>} {episodeWait==='loading'?'Loading episodes…':episodeWait==='failed'?'Episodes unavailable':episodeWait==='none'?'No episodes yet':(automatic||streamLoading&&!quickSource)&&!playEarly?'Finding sources…':quickSource||playEarly?playLabel:'No playable source'}</button>
                     {isWebOS&&<button className="button secondary" aria-expanded={sourcesOpen} onClick={()=>setSourcesOpen(value=>!value)}><ListVideo size={18}/> {sourcesOpen?'Hide sources':'Other sources'}</button>}
-                    <button className={`button secondary${inLibrary?' is-saved':''}`} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Plus size={18}/>} {inLibrary?'Saved':'Save'}</button>
-                    <button className={`button secondary${watchLaterSaved?' is-saved':''}`} title={watchLaterSaved?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleWatchLater(selected)}>{watchLaterSaved?<Check size={18}/>:<Clock size={18}/>} Watch later</button>
+                    <button className={`button secondary${inLibrary?' is-saved':''}`} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Clock size={18}/>} Watch later</button>
                     {selected.type==='movie'&&<button className={`button secondary ${currentProgress?.completed?'is-saved':''}`} aria-pressed={!!currentProgress?.completed} onClick={()=>toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed?<Check size={18}/>:<CircleCheck size={18}/>} {currentProgress?.completed?'Watched':'Mark as watched'}</button>}
                   </div>
                 </div>
@@ -467,7 +463,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                 <TitleCast meta={selected} onSelect={person=>{closeDetail();onOpenActor(person);}}/>
                 {selected.type!=='movie'&&<EpisodeList meta={selected} episode={episode} history={history} onSelect={chooseEpisode} onToggleWatched={toggleWatched} onMarkPrevious={markPreviousWatched} onMarkAll={()=>markPreviousWatched()} onMarkAllUnwatched={markAllUnwatched} onMarkSeason={markSeasonWatched}/>}
                 {(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode||selected.id} kind={qualityFor} key={`${selected.type}:${episode||selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} onPlay={startPlayback} onRetry={episodeWait?reloadDetails:retryStreams} onManage={()=>{closeDetail();onManageExtensions();}}/>}
-                {moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} watchLater={inWatchLater(meta)} onToggleSave={()=>onToggleSave(meta)} onToggleWatchLater={()=>onToggleWatchLater(meta)} onClick={()=>void open(meta,{rowKey:undefined})}/>)}</MediaShelf>}
+                {moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} onToggleSave={()=>onToggleSave(meta)} onToggleWatched={()=>onToggleWatched(meta)} onClick={()=>void open(meta,{rowKey:undefined})}/>)}</MediaShelf>}
               </div>
             </>}
     </>}

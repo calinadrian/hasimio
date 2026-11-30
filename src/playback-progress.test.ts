@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {lastPlayedEpisode,progressKey,resumePosition,savedProgress,saveProgress,titleProgress,playbackHistory,subscribeProgress,continueWatching,continueHidden,hideFromContinue,setWatched,restoreProgress,episodesBefore,nextEpisodeToWatch,upgradeCreditsBookmarks} from './playback-progress';
+import {lastPlayedEpisode,progressKey,resumePosition,savedProgress,saveProgress,titleProgress,isFinishedProgress,playbackHistory,subscribeProgress,continueWatching,continueHidden,hideFromContinue,setWatched,restoreProgress,episodesBefore,nextEpisodeToWatch,upgradeCreditsBookmarks} from './playback-progress';
 
 let data:Map<string,string>;
 beforeEach(()=>{
@@ -213,5 +213,17 @@ describe('persistent playback progress',()=>{
     setWatched([{key:'series:tt11:1:1',titleKey:'series:tt11',videoId:'tt11:1:1'}]);
     expect(continueWatching(playbackHistory(),[show])).toEqual([]);
     expect(titleProgress(show,playbackHistory())?.status).toBe('Caught up');
+    expect(isFinishedProgress(titleProgress(show,playbackHistory()))).toBe(true);
+  });
+  it('identifies finished movies and completed or caught-up series, not partially watched ones',()=>{
+    const film={id:'tt20',type:'movie',name:'Film'};
+    const show={id:'tt21',type:'series',name:'Show',videos:[{id:'tt21:1:1',season:1,episode:1,released:'2020-01-01'},{id:'tt21:1:2',season:1,episode:2,released:'2020-01-08'}]};
+    expect(isFinishedProgress(titleProgress(film,{}))).toBe(false);
+    setWatched([{key:'movie:tt20',titleKey:'movie:tt20',videoId:'tt20'}]);
+    expect(isFinishedProgress(titleProgress(film,playbackHistory()))).toBe(true);
+    setWatched([{key:'series:tt21:1:1',titleKey:'series:tt21',videoId:'tt21:1:1'}]);
+    expect(isFinishedProgress(titleProgress(show,playbackHistory()))).toBe(false);
+    setWatched([{key:'series:tt21:1:2',titleKey:'series:tt21',videoId:'tt21:1:2'}]);
+    expect(isFinishedProgress(titleProgress(show,playbackHistory()))).toBe(true);
   });
 });

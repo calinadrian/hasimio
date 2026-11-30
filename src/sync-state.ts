@@ -61,13 +61,10 @@ function read(key:string,fallback:unknown){try{return JSON.parse(profileStorage.
 const titleSyncFields=['id','type','name','poster','background','releaseInfo','category','sourceUrl'] as const;
 const slimTitle=(meta:Meta)=>Object.fromEntries(titleSyncFields.filter(key=>meta[key]!==undefined).map(key=>[key,meta[key]]));
 export function localValues():Record<string,unknown>{
-  const values:Record<string,unknown>={};const library=read('hasimio:library',[]),watchLater=read('hasimio:watch-later',[]),addons=read('hasimio:addons',[]),settings=read(settingsKey,{});
+  const values:Record<string,unknown>={};const library=read('hasimio:library',[]),addons=read('hasimio:addons',[]),settings=read(settingsKey,{});
   for(const meta of Array.isArray(library)?library:[])if(title(meta)){
     // Sync membership and identity; provider metadata refreshes independently.
     values['library:'+meta.type+':'+meta.id]=slimTitle(meta);
-  }
-  for(const meta of Array.isArray(watchLater)?watchLater:[])if(title(meta)){
-    values['watchlater:'+meta.type+':'+meta.id]=slimTitle(meta);
   }
   for(const addon of Array.isArray(addons)?addons:[])if(source(addon))values['addon:'+addon.manifest.id]=addon;
   for(const [key,value] of Object.entries(readProgress(progressSnapshot(),true)))values['progress:'+key]=typeof value==='number'?removedProgress:value;
@@ -97,21 +94,20 @@ function sameEntries(text:string|null,values:Record<string,unknown>){try{return 
 function store(key:string,value:unknown,same=(text:string|null)=>text===JSON.stringify(value)){if(!same(profileStorage.getItem(key)))profileStorage.setItem(key,JSON.stringify(value));}
 export function applyDocument(document:SyncDocument){
   const existing=read('hasimio:library',[]) as Meta[];const metadata=new Map((Array.isArray(existing)?existing:[]).filter(title).map(meta=>[meta.type+':'+meta.id,meta]));
-  const existingWatchLater=read('hasimio:watch-later',[]) as Meta[];const watchLaterMeta=new Map((Array.isArray(existingWatchLater)?existingWatchLater:[]).filter(title).map(meta=>[meta.type+':'+meta.id,meta]));
-  const saved=new Map<string,Meta>(),later=new Map<string,Meta>(),addons:Addon[]=[],progress:Record<string,unknown>={},settings:Record<string,unknown>={},hidden:Record<string,unknown>={};
+  const saved=new Map<string,Meta>(),addons:Addon[]=[],progress:Record<string,unknown>={},settings:Record<string,unknown>={},hidden:Record<string,unknown>={};
   for(const [key,record] of Object.entries(document.records)){
     if(record.value===null||!validValue(key,record.value))continue;
     if(key.startsWith('library:')){const value=record.value as Meta,id=value.type+':'+value.id;saved.set(id,{...metadata.get(id),...value});}
-    else if(key.startsWith('watchlater:')){const value=record.value as Meta,id=value.type+':'+value.id;later.set(id,{...watchLaterMeta.get(id),...value});}
+    // Fold any legacy 0.1.117 watchlater: records into the unified library list so nothing synced earlier is lost.
+    else if(key.startsWith('watchlater:')){const value=record.value as Meta,id=value.type+':'+value.id;if(!saved.has(id))saved.set(id,{...metadata.get(id),...value});}
     else if(key.startsWith('addon:'))addons.push(record.value as Addon);
     else if(key.startsWith('progress:'))progress[key.slice(9)]=record.value;
     else if(key.startsWith('setting:'))settings[key.slice(8)]=record.value;
     else if(key.startsWith('hidden:'))hidden[key.slice(7)]=record.value;
   }
-  // Keep this device's library and watch-later order and append titles saved elsewhere.
+  // Keep this device's library order and append titles saved elsewhere.
   const library=[...[...metadata.keys()].filter(id=>saved.has(id)),...[...saved.keys()].filter(id=>!metadata.has(id))].map(id=>saved.get(id)!);
-  const watchLater=[...[...watchLaterMeta.keys()].filter(id=>later.has(id)),...[...later.keys()].filter(id=>!watchLaterMeta.has(id))].map(id=>later.get(id)!);
-  store('hasimio:library',library);if(watchLater.length||existingWatchLater.length)store('hasimio:watch-later',watchLater);store('hasimio:addons',addons);store(settingsKey,settings,text=>sameEntries(text,settings));store(hiddenKey,hidden,text=>sameEntries(text,hidden));
+  store('hasimio:library',library);store('hasimio:addons',addons);store(settingsKey,settings,text=>sameEntries(text,settings));store(hiddenKey,hidden,text=>sameEntries(text,hidden));
   // The playing position counts as stored: an upload that only carried it leaves the history file alone.
   if(!sameValues(playbackHistory(),progress)){profileStorage.setItem('hasimio:playback-progress:v1',JSON.stringify(progress));dropLivePosition();}
   window.dispatchEvent(new Event('hasimio:remote-data'));window.dispatchEvent(new Event('hasimio:playback-progress'));

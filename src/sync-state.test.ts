@@ -77,17 +77,14 @@ describe('offline device merging',()=>{
     applyDocument(captureChanges(emptyDocument(),a,{},{'library:movie:tt1':{id:'tt1',type:'movie',name:'First'},'library:movie:tt3':{id:'tt3',type:'movie',name:'Third'},'library:movie:tt2':{id:'tt2',type:'movie',name:'Second'}},100));
     expect(JSON.parse(storage.get('hasimio:library')!).map((m:{id:string})=>m.id)).toEqual(['tt2','tt1','tt3']);
   });
-  it('syncs Watch later titles independently of Library while keeping local order and removals',()=>{
-    storage.set('hasimio:watch-later',JSON.stringify([{id:'tt1',type:'movie',name:'Queued',description:'Local details'}]));
-    const doc=captureChanges(emptyDocument(),a,{},{'watchlater:movie:tt1':{id:'tt1',type:'movie',name:'Queued'},'watchlater:series:tt2':{id:'tt2',type:'series',name:'Next Show'}},100);
+  it('merges legacy 0.1.117 watchlater sync records into the unified library without losing titles',()=>{
+    storage.set('hasimio:library',JSON.stringify([{id:'tt1',type:'movie',name:'Saved',description:'Local details'}]));
+    const doc=captureChanges(emptyDocument(),a,{},{'library:movie:tt1':{id:'tt1',type:'movie',name:'Saved'},'watchlater:series:tt2':{id:'tt2',type:'series',name:'Next Show'}},100);
     applyDocument(doc);
-    const list=JSON.parse(storage.get('hasimio:watch-later')!);
+    const list=JSON.parse(storage.get('hasimio:library')!);
     expect(list.map((m:{id:string})=>m.id)).toEqual(['tt1','tt2']);
     expect(list[0].description).toBe('Local details');
-    expect(localValues()['watchlater:series:tt2']).toEqual({id:'tt2',type:'series',name:'Next Show'});
-    const removed=captureChanges(doc,b,localValues(),{'watchlater:series:tt2':{id:'tt2',type:'series',name:'Next Show'}},200);
-    applyDocument(removed);
-    expect(JSON.parse(storage.get('hasimio:watch-later')!).map((m:{id:string})=>m.id)).toEqual(['tt2']);
+    expect(localValues()['library:series:tt2']).toEqual({id:'tt2',type:'series',name:'Next Show'});
   });
   it('retains explicit progress deletions for offline peers and expires them after 90 days',()=>{
     const day=86400000,stamp=100*day;

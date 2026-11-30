@@ -38,4 +38,10 @@ describe('quality per kind of title',()=>{
     expect(validSetting('directPlay',false)).toBe(true);
     expect(validSetting('directPlay','direct')).toBe(false);
   });
+  it('accepts boolean showWatchedInDiscover preference and defaults to false',()=>{
+    expect(defaultSettings.showWatchedInDiscover).toBe(false);
+    expect(validSetting('showWatchedInDiscover',false)).toBe(true);
+    expect(validSetting('showWatchedInDiscover',true)).toBe(true);
+    expect(validSetting('showWatchedInDiscover','hide')).toBe(false);
+  });
 });

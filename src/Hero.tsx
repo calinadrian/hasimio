@@ -95,7 +95,7 @@ export default function Hero({featured,progressOf,label,saved,onPlay,onInfo,onTo
       <div className="hero-actions">
         <button className="button primary" onClick={()=>onPlay(featured)}><Play size={19} fill="currentColor"/> {resume?'Resume':'Play'}</button>
         <button className="button secondary" onClick={()=>onInfo(featured)}><Info size={19}/> More info</button>
-        <button className={`button secondary hero-save${inLibrary?' is-saved':''}`} aria-label={inLibrary?`Remove ${featured.name} from your library`:`Add ${featured.name} to your library`} title={inLibrary?'In your library':'Add to library'} onClick={()=>onToggleSave(featured)}>{inLibrary?<Check size={19}/>:<Plus size={19}/>}</button>
+        <button className={`button secondary hero-save${inLibrary?' is-saved':''}`} aria-label={inLibrary?`Remove ${featured.name} from Watch later`:`Add ${featured.name} to Watch later`} title={inLibrary?'In Watch later':'Add to Watch later'} onClick={()=>onToggleSave(featured)}>{inLibrary?<Check size={19}/>:<Plus size={19}/>}</button>
       </div>
       {/* Computer and phone: a short bar under the buttons. Along the hero's bottom edge it would cut through the rows below. */}
       {watching&&!isWebOS&&<div className="hero-resume"><span className="hero-resume-track" aria-hidden="true"><span style={{width:`${Math.max(3,progress!.percent)}%`}}/></span>{timeLeft(progress!.duration-progress!.position)}</div>}

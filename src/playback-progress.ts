@@ -181,6 +181,10 @@ export function episodesBefore(meta:Meta,videoId:string):Video[] {
   return index<0?[]:ordered.slice(0,index);
 }
 export type CardProgress=PlaybackProgress&{percent:number;episode?:string;status?:string};
+/** True when a movie is watched or every available episode of a series is watched. */
+export function isFinishedProgress(progress:CardProgress|undefined):boolean {
+  return progress?.status==='Watched'||progress?.status==='Caught up';
+}
 export function titleProgress(meta:Meta,history:ProgressMap):CardProgress|undefined {
   const key=progressKey(meta.type,meta.id);
   const entries=Object.entries(history).filter(([id,p])=>id===key||p.titleKey===key).sort((a,b)=>b[1].updatedAt-a[1].updatedAt);
@@ -217,7 +221,7 @@ export function titleProgress(meta:Meta,history:ProgressMap):CardProgress|undefi
       else if(last){
         const contiguous=available.slice(0,available.indexOf(last)+1).every(watched);
         status=contiguous?`Watched through ${label}`:`${completed.length}/${available.length} episodes watched`;
-      }else status=episode?`Watched ${episode}`:'Episode watched';
+      }else status=episode?`Watched ${episode}`:latest.videoId&&latest.videoId!==meta.id?'Episode watched':'Watched';
     }else if(label)status=`Resume ${label}`;
   }
   return {...latest,episode,status,percent:latest.completed?100:Math.min(100,Math.max(0,Math.floor(latest.position/latest.duration*100)))};

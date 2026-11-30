@@ -55,6 +55,11 @@ export default function Settings(){
       </div>
     </div>
     <div className="settings-card">
+      <h2>Discover</h2>
+      <label className="settings-field">Watched titles in Discover<select value={settings.showWatchedInDiscover?'show':'hide'} onChange={event=>update({showWatchedInDiscover:event.target.value==='show'})}><option value="hide">Hide watched titles</option><option value="show">Show watched titles</option></select></label>
+      <p>Hides finished movies and completed or caught-up series from Discover shelves and the featured spotlight. Search results, Continue watching, and Library still show them.</p>
+    </div>
+    <div className="settings-card">
       <h2>Playback</h2>
       <label className="settings-field">Preferred audio language<select value={settings.audioLanguage} onChange={event=>update({audioLanguage:event.target.value})}><option value="">Source default</option>{languages.map(code=><option key={code} value={code}>{languageName(code)}</option>)}</select></label>
       {(['movie','series','anime'] as const).map(kind=><label key={kind} className="settings-field">{kind==='movie'?'Movie quality':kind==='series'?'Series quality':'Anime quality'}<select value={preferredQualityFor(settings,kind)} onChange={event=>update({[qualityKeys[kind]]:event.target.value as PreferredQuality})}>{preferredQualities.map(quality=><option key={quality} value={quality}>{quality==='Auto'?'Auto (1080p preferred)':quality==='2K'?'2K · 1440p':quality==='4K'?'4K · 2160p':quality}</option>)}</select></label>)}
