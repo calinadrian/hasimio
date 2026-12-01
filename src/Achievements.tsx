@@ -292,6 +292,204 @@ function CrestIcon({crest}:{crest:AchievementCrest}){
         <circle cx="14.5" cy="17.5" r="1.4" fill="currentColor"/>
         <circle cx="21.5" cy="17.5" r="1.4" fill="currentColor"/>
       </svg>;
+    case 'kaiju':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M7 26L11 16L14 21L18 8L22 21L25 16L29 26H7Z" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round"/>
+        <line x1="9" y1="29.5" x2="27" y2="29.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>;
+    case 'conjuring':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 6V30M11 14H25" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
+        <circle cx="18" cy="14" r="4.5" stroke="currentColor" strokeWidth="1.6" opacity="0.75"/>
+      </svg>;
+    case 'zombie':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12" stroke="currentColor" strokeWidth="2"/>
+        <path d="M9 14L27 22M9 22L27 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+        <circle cx="18" cy="18" r="2.6" fill="currentColor"/>
+      </svg>;
+    case 'boys':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M20.5 6L10.5 19H17.5L15.5 30L25.5 17H18.5L20.5 6Z" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round"/>
+      </svg>;
+    case 'ranch':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M10 9L18 18L26 9M18 18V29" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+        <path d="M12 25H24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.7"/>
+      </svg>;
+    case 'terminator':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="8" y="9" width="20" height="18" rx="4" stroke="currentColor" strokeWidth="2"/>
+        <circle cx="14" cy="18" r="2.2" fill="currentColor"/>
+        <circle cx="22" cy="18" r="3" stroke="currentColor" strokeWidth="1.9"/>
+        <circle cx="22" cy="18" r="1.2" fill="currentColor"/>
+      </svg>;
+    case 'predator':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <polygon points="18,9 27,25 9,25" stroke="currentColor" strokeWidth="1.6" strokeDasharray="3 2.5" opacity="0.65"/>
+        <circle cx="18" cy="11.5" r="2.6" fill="currentColor"/>
+        <circle cx="11.5" cy="23.5" r="2.6" fill="currentColor"/>
+        <circle cx="24.5" cy="23.5" r="2.6" fill="currentColor"/>
+      </svg>;
+    case 'mockingjay':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12.5" stroke="currentColor" strokeWidth="2"/>
+        <path d="M10 21C13 15 17 12 24 11C21 15 21 19 25 22C20 22 16 21 12 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        <line x1="10" y1="26" x2="26" y2="10" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" opacity="0.75"/>
+      </svg>;
+    case 'faction':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12.5" stroke="currentColor" strokeWidth="2"/>
+        <path d="M18 10C15 14 14 17 15 21C16 24 20 24 21 21C22 17 21 14 18 10Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <circle cx="18" cy="19.5" r="1.8" fill="currentColor"/>
+      </svg>;
+    case 'maze':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M8 8H28V28H11V12H24V24H15V16H20V20" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>;
+    case 'fang':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M23.5 9.5A10.5 10.5 0 1 0 26 24.5A8.2 8.2 0 1 1 23.5 9.5Z" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round"/>
+        <circle cx="23" cy="14" r="1.6" fill="currentColor"/>
+      </svg>;
+    case 'narnia':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 7L22 11V16H14V11L18 7Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <line x1="18" y1="16" x2="18" y2="29" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>
+        <line x1="13" y1="29" x2="23" y2="29" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>
+      </svg>;
+    case 'pandora':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 7C12 13 10 19 18 29C26 19 24 13 18 7Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M18 11V25M14 17L18 20L22 17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>;
+    case 'fedora':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M11 21L13.5 12.5C14.5 11.5 16.5 12.5 18 12.5C19.5 12.5 21.5 11.5 22.5 12.5L25 21" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round"/>
+        <path d="M6.5 22.5C12 20.5 24 20.5 29.5 22.5" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round"/>
+      </svg>;
+    case 'delorean':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="8" y="7" width="20" height="22" rx="3.5" stroke="currentColor" strokeWidth="2"/>
+        <path d="M13 12L18 18L23 12M18 18V25" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+        <circle cx="18" cy="18" r="2" fill="currentColor"/>
+      </svg>;
+    case 'autobot':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <polygon points="10,9 18,7 26,9 27,20 22,28 14,28 9,20" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M13 16L16.5 17.5M23 16L19.5 17.5M14.5 23H21.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>;
+    case 'apes':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <polygon points="18,6 30,18 18,30 6,18" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round"/>
+        <line x1="18" y1="6" x2="18" y2="30" stroke="currentColor" strokeWidth="1.8"/>
+        <line x1="6" y1="18" x2="30" y2="18" stroke="currentColor" strokeWidth="1.8"/>
+      </svg>;
+    case 'wasteland':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="11" stroke="currentColor" strokeWidth="2.2"/>
+        <circle cx="18" cy="18" r="4" stroke="currentColor" strokeWidth="2"/>
+        <path d="M18 4V7M18 29V32M4 18H7M29 18H32M8 8L10.5 10.5M25.5 25.5L28 28M28 8L25.5 10.5M10.5 25.5L8 28" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>;
+    case 'boxing':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M12 10H23C25.5 10 27 12 27 14.5V19C27 22 24.5 24 21.5 24H13C10.5 24 9 22 9 19.5V14C9 11.5 10.5 10 12 10Z" stroke="currentColor" strokeWidth="2.1"/>
+        <rect x="12" y="24" width="12" height="5" rx="1.5" stroke="currentColor" strokeWidth="2"/>
+      </svg>;
+    case 'crosshair':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="10.5" stroke="currentColor" strokeWidth="2"/>
+        <circle cx="18" cy="18" r="2.3" fill="currentColor"/>
+        <path d="M18 5V11M18 25V31M5 18H11M25 18H31" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>;
+    case 'tower':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M11 29V11L18 6L25 11V29H11Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M15 15H21M15 20H21M15 25H21" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"/>
+      </svg>;
+    case 'diamond':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <polygon points="12,9 24,9 29,16 18,29 7,16" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M7 16H29M12 9L15 16L18 29L21 16L24 9" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+      </svg>;
+    case 'magnifying':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="16" cy="16" r="8.5" stroke="currentColor" strokeWidth="2.2"/>
+        <line x1="22.2" y1="22.2" x2="29" y2="29" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/>
+      </svg>;
+    case 'silent':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M8 18H12L15 11L19 25L22 16L25 18H28" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/>
+        <line x1="8" y1="28" x2="28" y2="8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>
+      </svg>;
+    case 'scream':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M11 14C11 9.5 14 7 18 7C22 7 25 9.5 25 14C25 19.5 22.5 27.5 18 29C13.5 27.5 11 19.5 11 14Z" stroke="currentColor" strokeWidth="2"/>
+        <ellipse cx="15" cy="15" rx="1.6" ry="2.2" fill="currentColor"/>
+        <ellipse cx="21" cy="15" rx="1.6" ry="2.2" fill="currentColor"/>
+        <ellipse cx="18" cy="23" rx="2" ry="3.4" fill="currentColor"/>
+      </svg>;
+    case 'ogre':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="20" r="9" stroke="currentColor" strokeWidth="2.1"/>
+        <path d="M11 14L7 8L13 11M25 14L29 8L23 11" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/>
+        <circle cx="15" cy="19" r="1.4" fill="currentColor"/>
+        <circle cx="21" cy="19" r="1.4" fill="currentColor"/>
+      </svg>;
+    case 'toothless':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M6 19C9 12 14 11 18 15C22 11 27 12 30 19C26 19 22 21 18 27C14 21 10 19 6 19Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <circle cx="18" cy="17.5" r="1.8" fill="currentColor"/>
+      </svg>;
+    case 'panda':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12" stroke="currentColor" strokeWidth="2"/>
+        <path d="M18 6A6 6 0 0 1 18 18A6 6 0 0 0 18 30" stroke="currentColor" strokeWidth="2"/>
+        <circle cx="18" cy="12" r="1.8" fill="currentColor"/>
+        <circle cx="18" cy="24" r="1.8" stroke="currentColor" strokeWidth="1.8"/>
+      </svg>;
+    case 'minion':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="9.5" stroke="currentColor" strokeWidth="2.4"/>
+        <circle cx="18" cy="18" r="3.4" fill="currentColor"/>
+        <line x1="5" y1="18" x2="8.5" y2="18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
+        <line x1="27.5" y1="18" x2="31" y2="18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
+      </svg>;
+    case 'acorn':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 6V10M10 15C10 11 13.5 9.5 18 9.5C22.5 9.5 26 11 26 15H10Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M12 15C12 22 14.5 26.5 18 29C21.5 26.5 24 22 24 15" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+      </svg>;
+    case 'sunglasses':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="6" y="14" width="10.5" height="8" rx="2.5" stroke="currentColor" strokeWidth="2.1"/>
+        <rect x="19.5" y="14" width="10.5" height="8" rx="2.5" stroke="currentColor" strokeWidth="2.1"/>
+        <line x1="16.5" y1="17" x2="19.5" y2="17" stroke="currentColor" strokeWidth="2.1"/>
+      </svg>;
+    case 'scarab':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <ellipse cx="18" cy="19" rx="7" ry="9" stroke="currentColor" strokeWidth="2"/>
+        <path d="M18 10V28M11 17H25M9 12L13 14M27 12L23 14M9 24L12 22M27 24L24 22" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"/>
+      </svg>;
+    case 'cards':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="10" y="8" width="16" height="20" rx="2.5" stroke="currentColor" strokeWidth="2"/>
+        <polygon points="18,13 21.5,18 18,23 14.5,18" fill="currentColor"/>
+      </svg>;
+    case 'umbrella':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M7 18C8.5 11.5 13 8.5 18 8.5C23 8.5 27.5 11.5 29 18H7Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M18 18V26.5C18 28.2 19.3 29.5 21 29.5C22.4 29.5 23.5 28.4 23.5 27" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round"/>
+      </svg>;
+    case 'wolfpack':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="8" y="8" width="20" height="20" rx="4" stroke="currentColor" strokeWidth="2"/>
+        <circle cx="13.5" cy="13.5" r="1.7" fill="currentColor"/>
+        <circle cx="22.5" cy="13.5" r="1.7" fill="currentColor"/>
+        <circle cx="18" cy="18" r="1.7" fill="currentColor"/>
+        <circle cx="13.5" cy="22.5" r="1.7" fill="currentColor"/>
+        <circle cx="22.5" cy="22.5" r="1.7" fill="currentColor"/>
+      </svg>;
     default:
       return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
         <circle cx="18" cy="18" r="11.5" stroke="currentColor" strokeWidth="3.2"/>
@@ -554,7 +752,7 @@ function TimelineUniverseCard({
                 railRef.current?.scrollTo({left:0,behavior:'smooth'});
               }}
             >
-              <Medallion crest={sub.definition.crest} status={sub.status} size="xs" justUnlocked={justUnlockedIds.has(sub.definition.id)}/>
+              <Medallion crest={sub.definition.crest} status={sub.status} size="sm" justUnlocked={justUnlockedIds.has(sub.definition.id)}/>
               <span className="ach-milestone-info">
                 <span className="ach-milestone-top">
                   <strong>{sub.definition.title}</strong>

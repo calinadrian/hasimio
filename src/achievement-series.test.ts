@@ -27,10 +27,10 @@ const watchedEpisode=(seriesId:string,season:number,episode:number,updatedAt=100
 ];
 
 describe('universe, saga, milestone, and grand achievements',()=>{
-  it('defines all 21 universes and film sagas with valid IMDb IDs, unique per-universe entries, and valid milestone references',()=>{
-    expect(MOVIE_SERIES_ACHIEVEMENTS).toHaveLength(21);
-    expect(MOVIE_SERIES_ACHIEVEMENTS.filter(s=>s.category==='universe')).toHaveLength(13);
-    expect(MOVIE_SERIES_ACHIEVEMENTS.filter(s=>s.category==='saga')).toHaveLength(8);
+  it('defines all 56 universes and film sagas with valid IMDb IDs, unique per-universe entries, and valid milestone references',()=>{
+    expect(MOVIE_SERIES_ACHIEVEMENTS).toHaveLength(56);
+    expect(MOVIE_SERIES_ACHIEVEMENTS.filter(s=>s.category==='universe')).toHaveLength(20);
+    expect(MOVIE_SERIES_ACHIEVEMENTS.filter(s=>s.category==='saga')).toHaveLength(36);
 
     const universeIds=new Set<string>();
     const allSubIds=new Set<string>();
@@ -57,12 +57,14 @@ describe('universe, saga, milestone, and grand achievements',()=>{
     // achievementTitleMetas is deduplicated across crossover universes (e.g. MCU Spider-Man & Spider-Man Multiverse).
     const metaKeys=achievementTitleMetas.map(m=>`${m.type}:${m.id}`);
     expect(new Set(metaKeys).size).toBe(achievementTitleMetas.length);
-    expect(achievementTitleMetas.length).toBeGreaterThan(230);
+    expect(achievementTitleMetas.length).toBeGreaterThan(390);
+    expect(MOVIE_SERIES_ACHIEVEMENTS.some(s=>s.id==='hunger-games')).toBe(true);
+    expect(MOVIE_SERIES_ACHIEVEMENTS.some(s=>s.id==='divergent')).toBe(true);
   });
 
   it('provides strict 1..N release ordering for every universe with an order toggle',()=>{
     const toggleable=MOVIE_SERIES_ACHIEVEMENTS.filter(u=>u.supportsOrderToggle);
-    expect(toggleable.length).toBeGreaterThanOrEqual(13);
+    expect(toggleable.length).toBeGreaterThanOrEqual(24);
 
     for(const universe of toggleable){
       const orders=universe.items.map(i=>i.releaseOrder).sort((a,b)=>(a??0)-(b??0));
@@ -73,9 +75,13 @@ describe('universe, saga, milestone, and grand achievements',()=>{
     expect(fast.items[5].id).toBe('tt0463985'); // Tokyo Drift chronologically after Fast & Furious 6
     expect(orderedSeriesEntries(fast,'release')[2].id).toBe('tt0463985'); // Released 3rd (2006)
 
-    const alien=MOVIE_SERIES_ACHIEVEMENTS.find(s=>s.id==='alien')!;
-    expect(alien.items[0].id).toBe('tt1446714'); // Prometheus first chronologically
-    expect(orderedSeriesEntries(alien,'release')[0].id).toBe('tt0078748'); // Alien (1979) first by release
+    const hunger=MOVIE_SERIES_ACHIEVEMENTS.find(s=>s.id==='hunger-games')!;
+    expect(hunger.items[0].id).toBe('tt10545296'); // Ballad of Songbirds & Snakes first chronologically
+    expect(orderedSeriesEntries(hunger,'release')[0].id).toBe('tt1392170'); // The Hunger Games (2012) first by release
+
+    const conjuring=MOVIE_SERIES_ACHIEVEMENTS.find(s=>s.id==='conjuring')!;
+    expect(conjuring.items[0].id).toBe('tt5814060'); // The Nun (1952) first chronologically
+    expect(orderedSeriesEntries(conjuring,'release')[0].id).toBe('tt1457767'); // The Conjuring (2013) first by release
   });
 
   it('deduplicates crossover titles in global totals while awarding milestone credit in both universes',()=>{

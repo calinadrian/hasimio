@@ -15,7 +15,11 @@ export type AchievementCrest=
   |'star-wars'|'rebel'|'clone'|'mandalorian'|'sequel'|'visions'
   |'lotr'|'hobbit'|'lore'
   |'throne'|'dragon'|'flask'|'bat'|'superman'|'xmen'|'claws'|'wick'|'dino'|'alien'|'dune'
-  |'bond'|'mission'|'matrix'|'pirate'|'wheel'|'rose'|'toystory'|'ghibli';
+  |'kaiju'|'conjuring'|'zombie'|'boys'|'ranch'|'terminator'|'predator'
+  |'mockingjay'|'faction'|'maze'|'fang'|'narnia'|'pandora'
+  |'bond'|'mission'|'matrix'|'pirate'|'wheel'|'rose'|'toystory'|'ghibli'
+  |'fedora'|'delorean'|'autobot'|'apes'|'wasteland'|'boxing'|'crosshair'|'tower'|'diamond'|'magnifying'|'silent'|'scream'
+  |'ogre'|'toothless'|'panda'|'minion'|'acorn'|'sunglasses'|'scarab'|'cards'|'umbrella'|'wolfpack';
 
 export type SeriesEntry={
   id:string;
@@ -854,7 +858,388 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
   },
 
   // ===========================================================================
-  // 14. JAMES BOND 007 (25 films · 5 era milestones + Grand)
+  // 14. MONSTERVERSE: GODZILLA & KONG (6 titles · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'monsterverse',
+    category:'universe',
+    crest:'kaiju',
+    title:'MonsterVerse (Godzilla & Kong)',
+    achievementName:'King of the Monsters',
+    subtitle:'Kong: Skull Island, Godzilla, Monarch: Legacy of Monsters & Hollow Earth battles',
+    era:'2014 – 2024',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt3731562','Kong: Skull Island','Kong: Skull Island',2017,118,'6.7',['Action','Adventure','Fantasy'],28,2),
+      movie('tt0831387','Godzilla','Godzilla (2014)',2014,123,'6.4',['Action','Adventure','Science Fiction'],214,1),
+      tvSeries('tt17220216','Monarch: Legacy of Monsters','Monarch: Legacy of Monsters',2023,46,20,'7.0',['Action','Adventure','Science Fiction'],196,5),
+      movie('tt3741700','Godzilla: King of the Monsters','King of the Monsters',2019,132,'6.0',['Action','Adventure','Fantasy'],208,3),
+      movie('tt5034838','Godzilla vs. Kong','Godzilla vs. Kong',2021,113,'6.3',['Action','Science Fiction','Thriller'],292,4),
+      movie('tt14539740','Godzilla x Kong: The New Empire','The New Empire',2024,115,'6.0',['Action','Adventure','Fantasy'],326,6),
+    ],
+    subAchievements:[
+      {
+        id:'mv-rise',crest:'kaiju',title:'Titans Rise',achievementName:'Long Live the King',
+        subtitle:'Kong: Skull Island, Godzilla & King of the Monsters',
+        itemIds:['tt3731562','tt0831387','tt3741700'],
+      },
+      {
+        id:'mv-hollow',crest:'kaiju',title:'Monarch & Hollow Earth',achievementName:'Apex Titan',
+        subtitle:'Monarch: Legacy of Monsters, Godzilla vs. Kong & The New Empire',
+        itemIds:['tt17220216','tt5034838','tt14539740'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 15. THE CONJURING UNIVERSE (10 films · 3 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'conjuring',
+    category:'universe',
+    crest:'conjuring',
+    title:'The Conjuring Universe',
+    achievementName:'Demonologist',
+    subtitle:'The Nun, Annabelle & Ed and Lorraine Warren’s complete supernatural timeline',
+    era:'2013 – 2025',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt5814060','The Nun','The Nun',2018,96,'5.4',['Horror','Mystery','Thriller'],220,5),
+      movie('tt5140878','Annabelle: Creation','Annabelle: Creation',2017,109,'6.5',['Horror','Mystery','Thriller'],26,4),
+      movie('tt10160976','The Nun II','The Nun II',2023,110,'5.6',['Horror','Mystery','Thriller'],216,9),
+      movie('tt3322940','Annabelle','Annabelle',2014,99,'5.5',['Horror','Mystery','Thriller'],14,2),
+      movie('tt1457767','The Conjuring','The Conjuring',2013,112,'7.5',['Horror','Mystery','Thriller'],208,1),
+      movie('tt8350360','Annabelle Comes Home','Annabelle Comes Home',2019,106,'5.9',['Horror','Mystery','Thriller'],32,6),
+      movie('tt4913966','The Curse of La Llorona','Curse of La Llorona',2019,93,'5.3',['Horror','Mystery','Thriller'],202,7),
+      movie('tt3065204','The Conjuring 2','The Conjuring 2',2016,134,'7.3',['Horror','Mystery','Thriller'],214,3),
+      movie('tt7069210','The Conjuring: The Devil Made Me Do It','Devil Made Me Do It',2021,112,'6.2',['Horror','Mystery','Thriller'],352,8),
+      movie('tt22898462','The Conjuring: Last Rites','Last Rites',2025,135,'6.2',['Horror','Mystery','Thriller'],358,10),
+    ],
+    subAchievements:[
+      {
+        id:'conj-warrens',crest:'conjuring',title:'The Warren Case Files',achievementName:'Artifact Room Keeper',
+        subtitle:'All 4 main Conjuring films',
+        itemIds:['tt1457767','tt3065204','tt7069210','tt22898462'],
+      },
+      {
+        id:'conj-annabelle',crest:'conjuring',title:'Annabelle Trilogy',achievementName:'Miss Me?',
+        subtitle:'Annabelle: Creation, Annabelle & Annabelle Comes Home',
+        itemIds:['tt5140878','tt3322940','tt8350360'],
+      },
+      {
+        id:'conj-spirits',crest:'conjuring',title:'Valak & Dark Spirits',achievementName:'Saint Carta',
+        subtitle:'The Nun, The Nun II & The Curse of La Llorona',
+        itemIds:['tt5814060','tt10160976','tt4913966'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 16. THE WALKING DEAD UNIVERSE (6 series · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'walking-dead',
+    category:'universe',
+    crest:'zombie',
+    title:'The Walking Dead Universe',
+    achievementName:'We Are the Walking Dead',
+    subtitle:'The complete apocalypse saga from Atlanta to Dead City, Daryl Dixon & Rick’s return',
+    era:'2010 – 2026',
+    items:[
+      tvSeries('tt1520211','The Walking Dead','The Walking Dead',2010,45,177,'8.1',['Drama','Horror','Thriller'],34),
+      tvSeries('tt3743822','Fear the Walking Dead','Fear the Walking Dead',2015,44,113,'6.7',['Drama','Horror','Science Fiction'],24),
+      tvSeries('tt10148174','The Walking Dead: World Beyond','World Beyond',2020,45,20,'4.6',['Drama','Horror'],168),
+      tvSeries('tt18546730','The Walking Dead: Dead City','Dead City',2023,46,22,'7.0',['Action','Adventure','Drama'],212),
+      tvSeries('tt13062500','The Walking Dead: Daryl Dixon','Daryl Dixon',2023,47,27,'7.5',['Drama','Horror'],206),
+      tvSeries('tt9859436','The Walking Dead: The Ones Who Live','The Ones Who Live',2024,60,6,'7.7',['Drama','Horror','Thriller'],356),
+    ],
+    subAchievements:[
+      {
+        id:'twd-original',crest:'zombie',title:'The Survivors Era',achievementName:'Alexandria Defender',
+        subtitle:'The Walking Dead, Fear the Walking Dead & World Beyond',
+        itemIds:['tt1520211','tt3743822','tt10148174'],
+      },
+      {
+        id:'twd-spinoffs',crest:'zombie',title:'New Frontiers',achievementName:'The Ones Who Live',
+        subtitle:'Dead City, Daryl Dixon & The Ones Who Live',
+        itemIds:['tt18546730','tt13062500','tt9859436'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 17. THE BOYS UNIVERSE (3 series · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'the-boys',
+    category:'universe',
+    crest:'boys',
+    title:'The Boys Universe',
+    achievementName:'Diabolical',
+    subtitle:'The Boys, Diabolical & Gen V — every corrupt Supe showdown in order',
+    era:'2019 – 2026',
+    items:[
+      tvSeries('tt1190634','The Boys','The Boys',2019,60,40,'8.5',['Action','Comedy','Crime'],354),
+      tvSeries('tt16350094','The Boys Presents: Diabolical','Diabolical',2022,14,8,'6.8',['Action','Adventure','Animation'],38),
+      tvSeries('tt13159924','Gen V','Gen V',2023,50,16,'7.6',['Action','Adventure','Comedy'],214),
+    ],
+    subAchievements:[
+      {
+        id:'boys-main',crest:'boys',title:'Vought & The Seven',achievementName:'Compound V',
+        subtitle:'The Boys main series',
+        itemIds:['tt1190634'],
+      },
+      {
+        id:'boys-campus',crest:'boys',title:'Godolkin & Diabolical',achievementName:'Top of the Class',
+        subtitle:'Diabolical & Gen V',
+        itemIds:['tt16350094','tt13159924'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 18. YELLOWSTONE UNIVERSE (3 series · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'yellowstone',
+    category:'universe',
+    crest:'ranch',
+    title:'Yellowstone Universe',
+    achievementName:'Dutton Ranch',
+    subtitle:'Generations of the Dutton family from the 1883 trail through 1923 and modern Montana',
+    era:'2018 – 2025',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      tvSeries('tt13991232','1883','1883',2021,60,10,'8.6',['Drama','Western'],34,2),
+      tvSeries('tt18335752','1923','1923',2022,60,15,'8.3',['Drama','Western'],28,3),
+      tvSeries('tt4236770','Yellowstone','Yellowstone',2018,60,53,'8.6',['Drama','Western'],40,1),
+    ],
+    subAchievements:[
+      {
+        id:'ys-origins',crest:'ranch',title:'Dutton Origins',achievementName:'Frontier Pioneer',
+        subtitle:'1883 & 1923',
+        itemIds:['tt13991232','tt18335752'],
+      },
+      {
+        id:'ys-modern',crest:'ranch',title:'Modern Montana',achievementName:'Branded for Life',
+        subtitle:'All 5 seasons of Yellowstone',
+        itemIds:['tt4236770'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 19. TERMINATOR (7 titles · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'terminator',
+    category:'universe',
+    crest:'terminator',
+    title:'Terminator',
+    achievementName:'No Fate',
+    subtitle:'From Skynet’s 1984 arrival through Judgment Day, Dark Fate & Terminator Zero',
+    era:'1984 – 2024',
+    items:[
+      movie('tt0088247','The Terminator','The Terminator',1984,107,'8.1',['Action','Adventure','Science Fiction'],214),
+      movie('tt0103064','Terminator 2: Judgment Day','Terminator 2',1991,137,'8.6',['Action','Adventure','Science Fiction'],206),
+      movie('tt0181852','Terminator 3: Rise of the Machines','Rise of the Machines',2003,109,'6.3',['Action','Science Fiction'],24),
+      movie('tt0438488','Terminator Salvation','Salvation',2009,115,'6.5',['Action','Adventure','Science Fiction'],32),
+      movie('tt1340138','Terminator Genisys','Genisys',2015,126,'6.3',['Action','Adventure','Science Fiction'],218),
+      movie('tt6450804','Terminator: Dark Fate','Dark Fate',2019,128,'6.2',['Action','Adventure','Science Fiction'],16),
+      tvSeries('tt14153236','Terminator Zero','Terminator Zero',2024,28,8,'6.9',['Action','Adventure','Animation'],356),
+    ],
+    subAchievements:[
+      {
+        id:'term-cameron',crest:'terminator',title:'Cameron Classics (1–2)',achievementName:'I’ll Be Back',
+        subtitle:'The Terminator & Terminator 2: Judgment Day',
+        itemIds:['tt0088247','tt0103064'],
+      },
+      {
+        id:'term-future',crest:'terminator',title:'Resistance & Future Wars',achievementName:'Judgment Day Survivor',
+        subtitle:'T3, Salvation, Genisys, Dark Fate & Terminator Zero',
+        itemIds:['tt0181852','tt0438488','tt1340138','tt6450804','tt14153236'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 20. PREDATOR (7 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'predator',
+    category:'universe',
+    crest:'predator',
+    title:'Predator',
+    achievementName:'Apex Hunter',
+    subtitle:'Prey, Killer of Killers, Predator 1–4 & Badlands across three centuries of the hunt',
+    era:'1987 – 2025',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt11866324','Prey','Prey',2022,100,'7.1',['Action','Adventure','Horror'],152,5),
+      movie('tt36463894','Predator: Killer of Killers','Killer of Killers',2025,85,'7.4',['Action','Adventure','Animation'],18,6),
+      movie('tt0093773','Predator','Predator',1987,107,'7.8',['Action','Adventure','Horror'],142,1),
+      movie('tt0100403','Predator 2','Predator 2',1990,108,'6.3',['Action','Horror','Science Fiction'],26,2),
+      movie('tt1424381','Predators','Predators',2010,107,'6.4',['Action','Adventure','Science Fiction'],148,3),
+      movie('tt3829266','The Predator','The Predator',2018,107,'5.3',['Action','Adventure','Science Fiction'],208,4),
+      movie('tt31227572','Predator: Badlands','Badlands',2025,107,'7.2',['Action','Adventure','Science Fiction'],32,7),
+    ],
+    subAchievements:[
+      {
+        id:'pred-classic',crest:'predator',title:'The Classic Hunt',achievementName:'Get to the Choppa',
+        subtitle:'Predator, Predator 2, Predators & The Predator',
+        itemIds:['tt0093773','tt0100403','tt1424381','tt3829266'],
+      },
+      {
+        id:'pred-modern',crest:'predator',title:'New Yautja Era',achievementName:'Blooded Warrior',
+        subtitle:'Prey, Predator: Killer of Killers & Predator: Badlands',
+        itemIds:['tt11866324','tt36463894','tt31227572'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 21. THE HUNGER GAMES (5 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'hunger-games',
+    category:'saga',
+    crest:'mockingjay',
+    title:'The Hunger Games',
+    achievementName:'The Mockingjay',
+    subtitle:'The Ballad of Songbirds & Snakes and Katniss Everdeen’s complete Panem rebellion',
+    era:'2012 – 2023',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt10545296','The Hunger Games: The Ballad of Songbirds & Snakes','Songbirds & Snakes',2023,157,'6.6',['Action','Adventure','Science Fiction'],42,5),
+      movie('tt1392170','The Hunger Games','The Hunger Games',2012,142,'7.2',['Action','Adventure','Science Fiction'],28,1),
+      movie('tt1951264','The Hunger Games: Catching Fire','Catching Fire',2013,146,'7.5',['Action','Adventure','Romance'],20,2),
+      movie('tt1951265','The Hunger Games: Mockingjay - Part 1','Mockingjay Part 1',2014,123,'6.6',['Action','Adventure','Science Fiction'],14,3),
+      movie('tt1951266','The Hunger Games: Mockingjay - Part 2','Mockingjay Part 2',2015,137,'6.6',['Action','Adventure','Science Fiction'],358,4),
+    ],
+    subAchievements:[
+      {
+        id:'hg-katniss',crest:'mockingjay',title:'Katniss Everdeen Saga (1–4)',achievementName:'Girl on Fire',
+        subtitle:'The Hunger Games, Catching Fire & Mockingjay Parts 1–2',
+        itemIds:['tt1392170','tt1951264','tt1951265','tt1951266'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 22. DIVERGENT (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'divergent',
+    category:'saga',
+    crest:'faction',
+    title:'Divergent',
+    achievementName:'Dauntless',
+    subtitle:'Tris Prior’s complete faction trilogy: Divergent, Insurgent & Allegiant',
+    era:'2014 – 2016',
+    items:[
+      movie('tt1840309','Divergent','Divergent',2014,139,'6.6',['Action','Adventure','Drama'],214),
+      movie('tt2908446','The Divergent Series: Insurgent','Insurgent',2015,119,'6.2',['Action','Adventure','Romance'],206),
+      movie('tt3410834','The Divergent Series: Allegiant','Allegiant',2016,120,'5.7',['Action','Adventure','Fantasy'],24),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 23. THE MAZE RUNNER (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'maze-runner',
+    category:'saga',
+    crest:'maze',
+    title:'The Maze Runner',
+    achievementName:'Glader Runner',
+    subtitle:'Escape the Glade, survive the Scorch, and face WCKD in order',
+    era:'2014 – 2018',
+    items:[
+      movie('tt1790864','The Maze Runner','The Maze Runner',2014,113,'6.8',['Action','Mystery','Science Fiction'],148),
+      movie('tt4046784','Maze Runner: The Scorch Trials','The Scorch Trials',2015,131,'6.3',['Action','Adventure','Science Fiction'],32),
+      movie('tt4500922','Maze Runner: The Death Cure','The Death Cure',2018,143,'6.3',['Action','Adventure','Science Fiction'],208),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 24. THE TWILIGHT SAGA (5 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'twilight',
+    category:'saga',
+    crest:'fang',
+    title:'The Twilight Saga',
+    achievementName:'Forever Eternal',
+    subtitle:'All 5 chapters of Bella, Edward & Forks from Twilight through Breaking Dawn',
+    era:'2008 – 2012',
+    items:[
+      movie('tt1099212','Twilight','Twilight',2008,122,'5.4',['Drama','Fantasy','Romance'],204),
+      movie('tt1259571','The Twilight Saga: New Moon','New Moon',2009,130,'4.8',['Adventure','Drama','Fantasy'],32),
+      movie('tt1325004','The Twilight Saga: Eclipse','Eclipse',2010,124,'5.1',['Action','Adventure','Drama'],216),
+      movie('tt1324999','The Twilight Saga: Breaking Dawn - Part 1','Breaking Dawn Pt. 1',2011,117,'5.0',['Adventure','Drama','Fantasy'],28),
+      movie('tt1673434','The Twilight Saga: Breaking Dawn - Part 2','Breaking Dawn Pt. 2',2012,115,'5.6',['Adventure','Drama','Fantasy'],352),
+    ],
+    subAchievements:[
+      {
+        id:'twi-forks',crest:'fang',title:'The Forks Trilogy',achievementName:'Cullen Coven',
+        subtitle:'Twilight, New Moon & Eclipse',
+        itemIds:['tt1099212','tt1259571','tt1325004'],
+      },
+      {
+        id:'twi-dawn',crest:'fang',title:'Breaking Dawn Finale',achievementName:'Volturi Stand',
+        subtitle:'Breaking Dawn Parts 1 & 2',
+        itemIds:['tt1324999','tt1673434'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 25. THE CHRONICLES OF NARNIA (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'narnia',
+    category:'saga',
+    crest:'narnia',
+    title:'The Chronicles of Narnia',
+    achievementName:'Monarch of Narnia',
+    subtitle:'Step through the wardrobe across all 3 Pevensie adventures in order',
+    era:'2005 – 2010',
+    items:[
+      movie('tt0363771','The Chronicles of Narnia: The Lion, the Witch and the Wardrobe','Lion, Witch & Wardrobe',2005,143,'6.9',['Adventure','Family','Fantasy'],212),
+      movie('tt0499448','The Chronicles of Narnia: Prince Caspian','Prince Caspian',2008,150,'6.5',['Action','Adventure','Family'],36),
+      movie('tt0980970','The Chronicles of Narnia: The Voyage of the Dawn Treader','Dawn Treader',2010,113,'6.3',['Adventure','Family','Fantasy'],202),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 26. AVATAR (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'avatar',
+    category:'saga',
+    crest:'pandora',
+    title:'Avatar',
+    achievementName:'Toruk Makto',
+    subtitle:'James Cameron’s Pandora epic from the Omatikaya forest to the seas and ash',
+    era:'2009 – 2025',
+    items:[
+      movie('tt0499549','Avatar','Avatar',2009,162,'7.9',['Action','Adventure','Fantasy'],200),
+      movie('tt1630029','Avatar: The Way of Water','The Way of Water',2022,192,'7.5',['Action','Adventure','Fantasy'],194),
+      movie('tt1757678','Avatar: Fire and Ash','Fire and Ash',2025,197,'7.2',['Action','Adventure','Drama'],14),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 27. JAMES BOND 007 (25 films · 5 era milestones + Grand)
   // ===========================================================================
   {
     id:'james-bond',
@@ -1150,6 +1535,598 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
         itemIds:['tt0876563','tt2013293','tt6587046'],
       },
     ],
+  },
+
+  // ===========================================================================
+  // 35. INDIANA JONES (5 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'indiana-jones',
+    category:'saga',
+    crest:'fedora',
+    title:'Indiana Jones',
+    achievementName:'Fortune and Glory',
+    subtitle:'All 5 globetrotting Indy expeditions from Temple of Doom through Dial of Destiny',
+    era:'1981 – 2023',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt0087469','Indiana Jones and the Temple of Doom','Temple of Doom',1984,118,'7.5',['Action','Adventure'],22,2),
+      movie('tt0082971','Raiders of the Lost Ark','Raiders of the Lost Ark',1981,115,'8.4',['Adventure'],34,1),
+      movie('tt0097576','Indiana Jones and the Last Crusade','The Last Crusade',1989,127,'8.2',['Adventure'],38,3),
+      movie('tt0367882','Indiana Jones and the Kingdom of the Crystal Skull','Crystal Skull',2008,122,'6.2',['Action','Adventure'],30,4),
+      movie('tt1462764','Indiana Jones and the Dial of Destiny','Dial of Destiny',2023,154,'6.5',['Action','Adventure','Science Fiction'],212,5),
+    ],
+    subAchievements:[
+      {
+        id:'indy-classic',crest:'fedora',title:'The Classic Trilogy',achievementName:'It Belongs in a Museum',
+        subtitle:'Raiders, Temple of Doom & The Last Crusade',
+        itemIds:['tt0087469','tt0082971','tt0097576'],
+      },
+      {
+        id:'indy-later',crest:'fedora',title:'Later Expeditions',achievementName:'Archaeologist’s Legacy',
+        subtitle:'Kingdom of the Crystal Skull & Dial of Destiny',
+        itemIds:['tt0367882','tt1462764'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 36. BACK TO THE FUTURE (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'back-to-the-future',
+    category:'saga',
+    crest:'delorean',
+    title:'Back to the Future',
+    achievementName:'1.21 Gigawatts',
+    subtitle:'Marty McFly & Doc Brown’s complete DeLorean time-travel trilogy',
+    era:'1985 – 1990',
+    items:[
+      movie('tt0088763','Back to the Future','Back to the Future',1985,116,'8.5',['Adventure','Comedy','Science Fiction'],204),
+      movie('tt0096874','Back to the Future Part II','Part II',1989,108,'7.8',['Adventure','Comedy','Science Fiction'],32),
+      movie('tt0099088','Back to the Future Part III','Part III',1990,118,'7.5',['Adventure','Comedy','Science Fiction'],24),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 37. TRANSFORMERS (8 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'transformers',
+    category:'saga',
+    crest:'autobot',
+    title:'Transformers',
+    achievementName:'Autobots, Roll Out',
+    subtitle:'From Transformers One on Cybertron through Bumblebee and the Earth Wars',
+    era:'2007 – 2024',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt8864596','Transformers One','Transformers One',2024,104,'7.6',['Action','Adventure','Animation'],38,8),
+      movie('tt4701182','Bumblebee','Bumblebee',2018,114,'6.7',['Action','Adventure','Science Fiction'],46,6),
+      movie('tt5090568','Transformers: Rise of the Beasts','Rise of the Beasts',2023,127,'6.0',['Action','Adventure','Science Fiction'],26,7),
+      movie('tt0418279','Transformers','Transformers',2007,144,'7.1',['Action','Adventure','Science Fiction'],214,1),
+      movie('tt1055369','Transformers: Revenge of the Fallen','Revenge of the Fallen',2009,149,'6.0',['Action','Adventure','Science Fiction'],22,2),
+      movie('tt1399103','Transformers: Dark of the Moon','Dark of the Moon',2011,154,'6.2',['Action','Adventure','Comedy'],208,3),
+      movie('tt2109248','Transformers: Age of Extinction','Age of Extinction',2014,165,'5.6',['Action','Adventure','Comedy'],200,4),
+      movie('tt3371366','Transformers: The Last Knight','The Last Knight',2017,154,'5.2',['Action','Adventure','Comedy'],224,5),
+    ],
+    subAchievements:[
+      {
+        id:'tf-cybertron',crest:'autobot',title:'Cybertron & Reboot Era',achievementName:'Till All Are One',
+        subtitle:'Transformers One, Bumblebee & Rise of the Beasts',
+        itemIds:['tt8864596','tt4701182','tt5090568'],
+      },
+      {
+        id:'tf-bay',crest:'autobot',title:'Earth War Quintology (1–5)',achievementName:'More Than Meets the Eye',
+        subtitle:'Transformers through The Last Knight',
+        itemIds:['tt0418279','tt1055369','tt1399103','tt2109248','tt3371366'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 38. PLANET OF THE APES (4 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'planet-of-the-apes',
+    category:'saga',
+    crest:'apes',
+    title:'Planet of the Apes',
+    achievementName:'Apes Together Strong',
+    subtitle:'Caesar’s rise and the Kingdom centuries later in chronological order',
+    era:'2011 – 2024',
+    items:[
+      movie('tt1318514','Rise of the Planet of the Apes','Rise',2011,105,'7.6',['Action','Drama','Science Fiction'],210),
+      movie('tt2103281','Dawn of the Planet of the Apes','Dawn',2014,130,'7.6',['Action','Adventure','Drama'],152),
+      movie('tt3450958','War for the Planet of the Apes','War',2017,140,'7.4',['Action','Adventure','Drama'],204),
+      movie('tt11389872','Kingdom of the Planet of the Apes','Kingdom',2024,145,'6.8',['Action','Adventure','Drama'],142),
+    ],
+    subAchievements:[
+      {
+        id:'apes-caesar',crest:'apes',title:'Caesar’s Trilogy',achievementName:'Caesar Is Home',
+        subtitle:'Rise, Dawn & War for the Planet of the Apes',
+        itemIds:['tt1318514','tt2103281','tt3450958'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 39. MAD MAX (5 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'mad-max',
+    category:'saga',
+    crest:'wasteland',
+    title:'Mad Max',
+    achievementName:'Road Warrior',
+    subtitle:'George Miller’s Wasteland anthology from 1979 through Furiosa & Fury Road',
+    era:'1979 – 2024',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt0079501','Mad Max','Mad Max',1979,88,'6.8',['Action','Adventure','Science Fiction'],26,1),
+      movie('tt0082694','The Road Warrior','The Road Warrior',1981,96,'7.6',['Action','Adventure','Science Fiction'],32,2),
+      movie('tt0089530','Mad Max: Beyond Thunderdome','Beyond Thunderdome',1985,107,'6.2',['Action','Adventure','Science Fiction'],28,3),
+      movie('tt12037194','Furiosa: A Mad Max Saga','Furiosa',2024,148,'7.4',['Action','Adventure','Science Fiction'],20,5),
+      movie('tt1392190','Mad Max: Fury Road','Fury Road',2015,120,'8.1',['Action','Adventure','Science Fiction'],18,4),
+    ],
+    subAchievements:[
+      {
+        id:'mm-original',crest:'wasteland',title:'Classic Wasteland Trilogy',achievementName:'Interceptor Driver',
+        subtitle:'Mad Max, The Road Warrior & Beyond Thunderdome',
+        itemIds:['tt0079501','tt0082694','tt0089530'],
+      },
+      {
+        id:'mm-fury',crest:'wasteland',title:'Furiosa & Fury Road',achievementName:'Witness Me',
+        subtitle:'Furiosa: A Mad Max Saga & Mad Max: Fury Road',
+        itemIds:['tt12037194','tt1392190'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 40. ROCKY & CREED (9 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'rocky-creed',
+    category:'saga',
+    crest:'boxing',
+    title:'Rocky & Creed',
+    achievementName:'Eye of the Tiger',
+    subtitle:'Every heavyweight bout from Philadelphia 1976 through Adonis Creed’s trilogy',
+    era:'1976 – 2023',
+    items:[
+      movie('tt0075148','Rocky','Rocky',1976,120,'8.1',['Drama','Sport'],24),
+      movie('tt0079817','Rocky II','Rocky II',1979,119,'7.3',['Drama','Sport'],30),
+      movie('tt0084602','Rocky III','Rocky III',1982,99,'6.9',['Drama','Sport'],36),
+      movie('tt0089927','Rocky IV','Rocky IV',1985,91,'6.9',['Drama','Sport'],354),
+      movie('tt0100507','Rocky V','Rocky V',1990,104,'5.4',['Drama','Sport'],216),
+      movie('tt0479143','Rocky Balboa','Rocky Balboa',2006,102,'7.1',['Drama','Sport'],28),
+      movie('tt3076658','Creed','Creed',2015,133,'7.6',['Action','Drama','Sport'],34),
+      movie('tt6343314','Creed II','Creed II',2018,130,'7.1',['Action','Drama','Sport'],20),
+      movie('tt11145118','Creed III','Creed III',2023,116,'6.7',['Action','Drama','Sport'],358),
+    ],
+    subAchievements:[
+      {
+        id:'rc-rocky',crest:'boxing',title:'The Rocky Saga (1–6)',achievementName:'Italian Stallion',
+        subtitle:'Rocky through Rocky Balboa',
+        itemIds:['tt0075148','tt0079817','tt0084602','tt0089927','tt0100507','tt0479143'],
+      },
+      {
+        id:'rc-creed',crest:'boxing',title:'The Creed Trilogy',achievementName:'Heavyweight Legacy',
+        subtitle:'Creed, Creed II & Creed III',
+        itemIds:['tt3076658','tt6343314','tt11145118'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 41. JASON BOURNE (5 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'bourne',
+    category:'saga',
+    crest:'crosshair',
+    title:'Jason Bourne',
+    achievementName:'Treadstone Asset',
+    subtitle:'Identity, Supremacy, Ultimatum, Legacy & Jason Bourne in order',
+    era:'2002 – 2016',
+    items:[
+      movie('tt0258463','The Bourne Identity','The Bourne Identity',2002,119,'7.8',['Action','Mystery','Thriller'],212),
+      movie('tt0372183','The Bourne Supremacy','The Bourne Supremacy',2004,108,'7.7',['Action','Mystery','Thriller'],216),
+      movie('tt0440963','The Bourne Ultimatum','The Bourne Ultimatum',2007,115,'8.0',['Action','Mystery','Thriller'],208),
+      movie('tt1194173','The Bourne Legacy','The Bourne Legacy',2012,135,'6.6',['Action','Adventure','Thriller'],202),
+      movie('tt4196776','Jason Bourne','Jason Bourne',2016,123,'6.6',['Action','Thriller'],220),
+    ],
+    subAchievements:[
+      {
+        id:'bourne-trilogy',crest:'crosshair',title:'Original Bourne Trilogy',achievementName:'Jesus Christ, It’s Jason Bourne',
+        subtitle:'Identity, Supremacy & Ultimatum',
+        itemIds:['tt0258463','tt0372183','tt0440963'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 42. DIE HARD (5 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'die-hard',
+    category:'saga',
+    crest:'tower',
+    title:'Die Hard',
+    achievementName:'Yippee-Ki-Yay',
+    subtitle:'All 5 John McClane action thrillers from Nakatomi Plaza onward',
+    era:'1988 – 2013',
+    items:[
+      movie('tt0095016','Die Hard','Die Hard',1988,132,'8.2',['Action','Thriller'],20),
+      movie('tt0099423','Die Hard 2','Die Hard 2',1990,124,'7.2',['Action','Thriller'],212),
+      movie('tt0112864','Die Hard with a Vengeance','With a Vengeance',1995,129,'7.6',['Action','Adventure','Thriller'],32),
+      movie('tt0337978','Live Free or Die Hard','Live Free or Die Hard',2007,128,'7.1',['Action','Thriller'],206),
+      movie('tt1606378','A Good Day to Die Hard','A Good Day to Die Hard',2013,98,'5.2',['Action','Thriller'],16),
+    ],
+    subAchievements:[
+      {
+        id:'dh-classic',crest:'tower',title:'Classic McClane Trilogy (1–3)',achievementName:'Nakatomi Survivor',
+        subtitle:'Die Hard, Die Hard 2 & Die Hard with a Vengeance',
+        itemIds:['tt0095016','tt0099423','tt0112864'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 43. OCEAN’S (4 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'oceans',
+    category:'saga',
+    crest:'diamond',
+    title:'Ocean’s',
+    achievementName:'Vault Mastermind',
+    subtitle:'Danny & Debbie Ocean’s complete high-stakes heist collection',
+    era:'2001 – 2018',
+    items:[
+      movie('tt0240772','Ocean’s Eleven','Ocean’s Eleven',2001,116,'7.7',['Crime','Thriller'],34),
+      movie('tt0349903','Ocean’s Twelve','Ocean’s Twelve',2004,125,'6.5',['Crime','Thriller'],28),
+      movie('tt0496806','Ocean’s Thirteen','Ocean’s Thirteen',2007,122,'6.9',['Crime','Thriller'],40),
+      movie('tt5164214','Ocean’s Eight','Ocean’s Eight',2018,110,'6.3',['Comedy','Crime','Thriller'],354),
+    ],
+    subAchievements:[
+      {
+        id:'oceans-trilogy',crest:'diamond',title:'Danny Ocean’s Trilogy',achievementName:'Bellagio Crew',
+        subtitle:'Ocean’s Eleven, Twelve & Thirteen',
+        itemIds:['tt0240772','tt0349903','tt0496806'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 44. KNIVES OUT — BENOIT BLANC (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'knives-out',
+    category:'saga',
+    crest:'magnifying',
+    title:'Knives Out (Benoit Blanc)',
+    achievementName:'Master Detective',
+    subtitle:'Solve every Benoit Blanc whodunit mystery in order',
+    era:'2019 – 2025',
+    items:[
+      movie('tt8946378','Knives Out','Knives Out',2019,130,'7.9',['Comedy','Crime','Drama'],32),
+      movie('tt11564570','Glass Onion','Glass Onion',2022,139,'7.1',['Comedy','Crime','Drama'],202),
+      movie('tt14364480','Wake Up Dead Man','Wake Up Dead Man',2025,144,'7.3',['Comedy','Crime','Drama'],216),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 45. A QUIET PLACE (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'quiet-place',
+    category:'saga',
+    crest:'silent',
+    title:'A Quiet Place',
+    achievementName:'Dead Silent',
+    subtitle:'Day One through the Abbott family’s fight for survival in chronological order',
+    era:'2018 – 2024',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt13433802','A Quiet Place: Day One','Day One',2024,99,'6.2',['Drama','Horror','Science Fiction'],24,3),
+      movie('tt6644200','A Quiet Place','A Quiet Place',2018,90,'7.5',['Drama','Horror','Science Fiction'],212,1),
+      movie('tt8332922','A Quiet Place Part II','Part II',2020,97,'7.2',['Drama','Horror','Science Fiction'],206,2),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 46. SCREAM (7 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'scream',
+    category:'saga',
+    crest:'scream',
+    title:'Scream',
+    achievementName:'Final Girl',
+    subtitle:'Survive all 7 Ghostface slasher mysteries from Woodsboro to Scream 7',
+    era:'1996 – 2026',
+    items:[
+      movie('tt0117571','Scream','Scream (1996)',1996,111,'7.5',['Horror','Mystery'],356),
+      movie('tt0120082','Scream 2','Scream 2',1997,120,'6.4',['Horror','Mystery'],352),
+      movie('tt0134084','Scream 3','Scream 3',2000,116,'5.7',['Horror','Mystery'],218),
+      movie('tt1262416','Scream 4','Scream 4',2011,111,'6.3',['Horror','Mystery'],358),
+      movie('tt11245972','Scream','Scream (2022)',2022,114,'6.3',['Horror','Mystery','Thriller'],354),
+      movie('tt17663992','Scream VI','Scream VI',2023,122,'6.4',['Horror','Mystery','Thriller'],348),
+      movie('tt27047903','Scream 7','Scream 7',2026,114,'5.4',['Horror','Mystery','Thriller'],356),
+    ],
+    subAchievements:[
+      {
+        id:'scream-classic',crest:'scream',title:'Woodsboro Classics (1–4)',achievementName:'Favorite Scary Movie',
+        subtitle:'Wes Craven’s original four Scream films',
+        itemIds:['tt0117571','tt0120082','tt0134084','tt1262416'],
+      },
+      {
+        id:'scream-modern',crest:'scream',title:'New Ghostface Era (5–7)',achievementName:'Survive the Sequel',
+        subtitle:'Scream (2022), Scream VI & Scream 7',
+        itemIds:['tt11245972','tt17663992','tt27047903'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 47. SHREK & PUSS IN BOOTS (6 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'shrek',
+    category:'saga',
+    crest:'ogre',
+    title:'Shrek & Puss in Boots',
+    achievementName:'Far Far Away Royalty',
+    subtitle:'All 4 Shrek adventures plus Puss in Boots & The Last Wish',
+    era:'2001 – 2022',
+    items:[
+      movie('tt0126029','Shrek','Shrek',2001,90,'7.9',['Adventure','Animation','Comedy'],96),
+      movie('tt0298148','Shrek 2','Shrek 2',2004,93,'7.4',['Adventure','Animation','Comedy'],104),
+      movie('tt0413267','Shrek the Third','Shrek the Third',2007,93,'6.1',['Adventure','Animation','Comedy'],92),
+      movie('tt0892791','Shrek Forever After','Shrek Forever After',2010,93,'6.4',['Adventure','Animation','Comedy'],110),
+      movie('tt0448694','Puss in Boots','Puss in Boots',2011,90,'6.6',['Action','Adventure','Animation'],30),
+      movie('tt3915174','Puss in Boots: The Last Wish','The Last Wish',2022,102,'7.9',['Action','Adventure','Animation'],24),
+    ],
+    subAchievements:[
+      {
+        id:'shrek-main',crest:'ogre',title:'Shrek Quadrilogy (1–4)',achievementName:'Ogre of the Swamp',
+        subtitle:'Shrek, Shrek 2, Shrek the Third & Forever After',
+        itemIds:['tt0126029','tt0298148','tt0413267','tt0892791'],
+      },
+      {
+        id:'shrek-puss',crest:'ogre',title:'Puss in Boots Duology',achievementName:'Fearless Hero',
+        subtitle:'Puss in Boots & Puss in Boots: The Last Wish',
+        itemIds:['tt0448694','tt3915174'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 48. HOW TO TRAIN YOUR DRAGON (4 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'httyd',
+    category:'saga',
+    crest:'toothless',
+    title:'How to Train Your Dragon',
+    achievementName:'Dragon Rider',
+    subtitle:'Hiccup & Toothless across the animated Berk trilogy and the 2025 live-action film',
+    era:'2010 – 2025',
+    items:[
+      movie('tt0892769','How to Train Your Dragon','HTTYD (2010)',2010,98,'8.1',['Action','Adventure','Animation'],208),
+      movie('tt1646971','How to Train Your Dragon 2','HTTYD 2',2014,102,'7.8',['Action','Adventure','Animation'],214),
+      movie('tt2386490','How to Train Your Dragon: The Hidden World','The Hidden World',2019,104,'7.4',['Action','Adventure','Animation'],276),
+      movie('tt26743210','How to Train Your Dragon','HTTYD (2025)',2025,125,'7.7',['Action','Adventure','Comedy'],204),
+    ],
+    subAchievements:[
+      {
+        id:'httyd-trilogy',crest:'toothless',title:'Animated Berk Trilogy',achievementName:'Night Fury',
+        subtitle:'How to Train Your Dragon 1, 2 & The Hidden World',
+        itemIds:['tt0892769','tt1646971','tt2386490'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 49. KUNG FU PANDA (4 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'kung-fu-panda',
+    category:'saga',
+    crest:'panda',
+    title:'Kung Fu Panda',
+    achievementName:'Dragon Warrior',
+    subtitle:'Po’s complete martial arts journey across the Valley of Peace and beyond',
+    era:'2008 – 2024',
+    items:[
+      movie('tt0441773','Kung Fu Panda','Kung Fu Panda',2008,92,'7.6',['Action','Adventure','Animation'],34),
+      movie('tt1302011','Kung Fu Panda 2','Kung Fu Panda 2',2011,90,'7.3',['Action','Adventure','Animation'],16),
+      movie('tt2267968','Kung Fu Panda 3','Kung Fu Panda 3',2016,95,'7.1',['Action','Adventure','Animation'],42),
+      movie('tt21692408','Kung Fu Panda 4','Kung Fu Panda 4',2024,94,'6.3',['Action','Adventure','Animation'],28),
+    ],
+    subAchievements:[
+      {
+        id:'kfp-trilogy',crest:'panda',title:'Original Trilogy (1–3)',achievementName:'Inner Peace',
+        subtitle:'Kung Fu Panda 1, 2 & 3',
+        itemIds:['tt0441773','tt1302011','tt2267968'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 50. DESPICABLE ME & MINIONS (7 films · 2 milestones + Grand)
+  // ===========================================================================
+  {
+    id:'despicable-me',
+    category:'saga',
+    crest:'minion',
+    title:'Despicable Me & Minions',
+    achievementName:'Supervillain',
+    subtitle:'Gru and the Minions from 1968 origin stories through Despicable Me 4',
+    era:'2010 – 2026',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt2293640','Minions','Minions',2015,91,'6.4',['Adventure','Animation','Comedy'],48,3),
+      movie('tt5113044','Minions: The Rise of Gru','The Rise of Gru',2022,87,'6.5',['Adventure','Animation','Comedy'],44,5),
+      movie('tt32890033','Minions & Monsters','Minions & Monsters',2026,90,'6.3',['Adventure','Animation','Comedy'],50,7),
+      movie('tt1323594','Despicable Me','Despicable Me',2010,95,'7.6',['Adventure','Animation','Comedy'],212,1),
+      movie('tt1690953','Despicable Me 2','Despicable Me 2',2013,98,'7.3',['Adventure','Animation','Comedy'],206,2),
+      movie('tt3469046','Despicable Me 3','Despicable Me 3',2017,90,'6.3',['Adventure','Animation','Comedy'],274,4),
+      movie('tt7510222','Despicable Me 4','Despicable Me 4',2024,94,'6.2',['Adventure','Animation','Comedy'],216,6),
+    ],
+    subAchievements:[
+      {
+        id:'dm-main',crest:'minion',title:'Despicable Me (1–4)',achievementName:'Moon Heist',
+        subtitle:'All 4 main Despicable Me films',
+        itemIds:['tt1323594','tt1690953','tt3469046','tt7510222'],
+      },
+      {
+        id:'dm-minions',crest:'minion',title:'Minions Prequels',achievementName:'Bello!',
+        subtitle:'Minions, The Rise of Gru & Minions & Monsters',
+        itemIds:['tt2293640','tt5113044','tt32890033'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 51. ICE AGE (5 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'ice-age',
+    category:'saga',
+    crest:'acorn',
+    title:'Ice Age',
+    achievementName:'The Herd',
+    subtitle:'Manny, Sid, Diego & Scrat across all 5 prehistoric adventures',
+    era:'2002 – 2016',
+    items:[
+      movie('tt0268380','Ice Age','Ice Age',2002,81,'7.5',['Adventure','Animation','Comedy'],200),
+      movie('tt0438097','Ice Age: The Meltdown','The Meltdown',2006,91,'6.8',['Adventure','Animation','Comedy'],196),
+      movie('tt1080016','Ice Age: Dawn of the Dinosaurs','Dawn of the Dinosaurs',2009,94,'6.9',['Adventure','Animation','Comedy'],148),
+      movie('tt1667889','Ice Age: Continental Drift','Continental Drift',2012,88,'6.5',['Adventure','Animation','Comedy'],204),
+      movie('tt3416828','Ice Age: Collision Course','Collision Course',2016,94,'5.7',['Action','Adventure','Animation'],268),
+    ],
+    subAchievements:[
+      {
+        id:'ice-trilogy',crest:'acorn',title:'Original Trilogy (1–3)',achievementName:'Sub-Zero Squad',
+        subtitle:'Ice Age, The Meltdown & Dawn of the Dinosaurs',
+        itemIds:['tt0268380','tt0438097','tt1080016'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 52. MEN IN BLACK (4 films · 1 milestone + Grand)
+  // ===========================================================================
+  {
+    id:'men-in-black',
+    category:'saga',
+    crest:'sunglasses',
+    title:'Men in Black',
+    achievementName:'Agent of MIB',
+    subtitle:'Earth’s secret galactic immigration agency across all 4 films',
+    era:'1997 – 2019',
+    items:[
+      movie('tt0119654','Men in Black','Men in Black',1997,98,'7.3',['Action','Adventure','Comedy'],212),
+      movie('tt0120912','Men in Black II','Men in Black II',2002,88,'6.2',['Action','Adventure','Comedy'],216),
+      movie('tt1409024','Men in Black 3','Men in Black 3',2012,106,'6.8',['Action','Adventure','Comedy'],206),
+      movie('tt2283336','Men in Black: International','MIB: International',2019,114,'5.6',['Action','Adventure','Comedy'],220),
+    ],
+    subAchievements:[
+      {
+        id:'mib-trilogy',crest:'sunglasses',title:'Agents J & K Trilogy (1–3)',achievementName:'Neuralyzed',
+        subtitle:'Men in Black 1, 2 & 3',
+        itemIds:['tt0119654','tt0120912','tt1409024'],
+      },
+    ],
+  },
+
+  // ===========================================================================
+  // 53. THE MUMMY (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'mummy',
+    category:'saga',
+    crest:'scarab',
+    title:'The Mummy',
+    achievementName:'Curse Breaker',
+    subtitle:'Rick O’Connell’s complete globe-spanning supernatural adventure trilogy',
+    era:'1999 – 2008',
+    items:[
+      movie('tt0120616','The Mummy','The Mummy',1999,124,'7.1',['Action','Adventure','Fantasy'],34),
+      movie('tt0209163','The Mummy Returns','The Mummy Returns',2001,130,'6.4',['Action','Adventure','Fantasy'],28),
+      movie('tt0859163','The Mummy: Tomb of the Dragon Emperor','Dragon Emperor',2008,112,'5.3',['Action','Adventure','Fantasy'],20),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 54. NOW YOU SEE ME (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'now-you-see-me',
+    category:'saga',
+    crest:'cards',
+    title:'Now You See Me',
+    achievementName:'The Four Horsemen',
+    subtitle:'Follow the Eye through every stage-magic heist across all 3 films',
+    era:'2013 – 2025',
+    items:[
+      movie('tt1670345','Now You See Me','Now You See Me',2013,115,'7.2',['Crime','Mystery','Thriller'],214),
+      movie('tt3110958','Now You See Me 2','Now You See Me 2',2016,129,'6.4',['Action','Adventure','Comedy'],206),
+      movie('tt4712810','Now You See Me: Now You Don’t','Now You Don’t',2025,113,'5.9',['Crime','Thriller'],276),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 55. KINGSMAN (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'kingsman',
+    category:'saga',
+    crest:'umbrella',
+    title:'Kingsman',
+    achievementName:'Manners Maketh Man',
+    subtitle:'The King’s Man origin story through Eggsy’s secret spy agency missions',
+    era:'2014 – 2021',
+    supportsOrderToggle:true,
+    orderLabels:{story:'Chronological',release:'Release order'},
+    items:[
+      movie('tt6856242','The King’s Man','The King’s Man',2021,131,'6.3',['Action','Adventure','Thriller'],28,3),
+      movie('tt2802144','Kingsman: The Secret Service','The Secret Service',2014,129,'7.7',['Action','Adventure','Comedy'],34,1),
+      movie('tt4649466','Kingsman: The Golden Circle','The Golden Circle',2017,141,'6.7',['Action','Adventure','Comedy'],42,2),
+    ],
+    subAchievements:[],
+  },
+
+  // ===========================================================================
+  // 56. THE HANGOVER (3 films · Grand)
+  // ===========================================================================
+  {
+    id:'hangover',
+    category:'saga',
+    crest:'wolfpack',
+    title:'The Hangover',
+    achievementName:'The Wolfpack',
+    subtitle:'Las Vegas, Bangkok & back again — all 3 Wolfpack misadventures in order',
+    era:'2009 – 2013',
+    items:[
+      movie('tt1119646','The Hangover','The Hangover',2009,100,'7.7',['Comedy'],36),
+      movie('tt1411697','The Hangover Part II','Part II',2011,102,'6.5',['Comedy'],28),
+      movie('tt1951261','The Hangover Part III','Part III',2013,100,'5.9',['Comedy','Crime'],22),
+    ],
+    subAchievements:[],
   },
 ];
 
