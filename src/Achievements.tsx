@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
-import {Check,ChevronLeft,ChevronRight,Crown,Film,LayoutGrid,ListVideo,Play,Rows3,Search,Trophy,X} from 'lucide-react';
+import {Check,ChevronLeft,ChevronRight,Crown,Film,LayoutGrid,ListVideo,Play,Rows3,Search,Sparkles,Trophy,X} from 'lucide-react';
 import {episodeLabel,releasedEpisodes,type Meta} from './media';
 import PosterImage,{ArtImage} from './PosterImage';
 import {backdropSources,posterSources} from './poster-artwork';
@@ -11,6 +11,7 @@ import {
   loadAchievementPrefs,
   newlyUnlockedAchievements,
   saveAchievementPrefs,
+  type AchievementCategory,
   type AchievementCrest,
   type AchievementEntryProgress,
   type AchievementLayout,
@@ -22,6 +23,7 @@ import {
 import './achievements.css';
 
 type FilterKind='all'|'in-progress'|'unlocked'|'locked';
+type CategoryFilter='all'|AchievementCategory;
 type ChecklistTarget={universeId:string;subId?:string};
 
 function formatShortDate(timestamp?:number){
@@ -167,6 +169,12 @@ function CrestIcon({crest}:{crest:AchievementCrest}){
         <line x1="26" y1="26" x2="10" y2="10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
         <circle cx="18" cy="18" r="3" fill="currentColor"/>
       </svg>;
+    case 'visions':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="11.5" stroke="currentColor" strokeWidth="2"/>
+        <path d="M10 22C13 15 23 15 26 22" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+        <circle cx="18" cy="14" r="2.2" fill="currentColor"/>
+      </svg>;
     case 'hobbit':
       return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
         <circle cx="18" cy="18" r="12" stroke="currentColor" strokeWidth="2.2"/>
@@ -178,6 +186,111 @@ function CrestIcon({crest}:{crest:AchievementCrest}){
       return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
         <path d="M8 26L15 11L20 20L23.5 14L28 26H8Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
         <circle cx="24" cy="9.5" r="2" fill="currentColor"/>
+      </svg>;
+    case 'throne':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M9 26L11 11L15 17L18 8L21 17L25 11L27 26H9Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <line x1="8" y1="29" x2="28" y2="29" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>;
+    case 'dragon':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 7C13 10 10 14 10 19C10 24 14 28 18 29C22 28 26 24 26 19C26 15 23 11 18 7Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M15 22C15 19 18 16 18 13C20 15 21 18 21 21C21 23 19.5 25 18 25C16.5 25 15 23.5 15 22Z" fill="currentColor"/>
+      </svg>;
+    case 'flask':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M14 7H22M15.5 7V14L9.5 24.5A2.5 2.5 0 0 0 11.7 28H24.3A2.5 2.5 0 0 0 26.5 24.5L20.5 14V7" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/>
+        <line x1="12" y1="22" x2="24" y2="22" stroke="currentColor" strokeWidth="1.8"/>
+      </svg>;
+    case 'bat':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M6 17C9 13 12 13 15 16L16.5 12L18 14.5L19.5 12L21 16C24 13 27 13 30 17C26 18 24 20 22 24C20.5 21.5 19.2 21.5 18 24C16.8 21.5 15.5 21.5 14 24C12 20 10 18 6 17Z" fill="currentColor"/>
+      </svg>;
+    case 'superman':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <polygon points="11,9 25,9 29,16 18,29 7,16" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round"/>
+        <path d="M14 14H22L15 21H21" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>;
+    case 'xmen':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="13" stroke="currentColor" strokeWidth="2.1"/>
+        <line x1="10.5" y1="10.5" x2="25.5" y2="25.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+        <line x1="25.5" y1="10.5" x2="10.5" y2="25.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+      </svg>;
+    case 'claws':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M11 8L13 28M18 7L18 29M25 8L23 28" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/>
+      </svg>;
+    case 'wick':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12" stroke="currentColor" strokeWidth="2.2"/>
+        <circle cx="18" cy="18" r="7.5" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.5 2"/>
+        <polygon points="18,12 21.5,18 18,24 14.5,18" fill="currentColor"/>
+      </svg>;
+    case 'dino':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12.5" stroke="currentColor" strokeWidth="2"/>
+        <path d="M13 24V15C13 11.5 16 10 20 10C22.5 10 24 11.5 24 13.5C24 15.5 22 16.5 19.5 16.5H17V20L21 24" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>;
+    case 'alien':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <ellipse cx="18" cy="19" rx="8.5" ry="11" stroke="currentColor" strokeWidth="2.1"/>
+        <path d="M14 13L18 16L22 13M13 20H23M15 24H21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+      </svg>;
+    case 'dune':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="14" r="6" stroke="currentColor" strokeWidth="2"/>
+        <path d="M6 25C11 20 15 21 19 24C23 27 26 22 30 21" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round"/>
+        <path d="M8 29C14 25 22 25 28 29" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity="0.7"/>
+      </svg>;
+    case 'bond':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12.5" stroke="currentColor" strokeWidth="2"/>
+        <circle cx="18" cy="18" r="5" stroke="currentColor" strokeWidth="2"/>
+        <line x1="18" y1="5.5" x2="18" y2="11" stroke="currentColor" strokeWidth="2"/>
+        <line x1="18" y1="25" x2="18" y2="30.5" stroke="currentColor" strokeWidth="2"/>
+        <line x1="5.5" y1="18" x2="11" y2="18" stroke="currentColor" strokeWidth="2"/>
+        <line x1="25" y1="18" x2="30.5" y2="18" stroke="currentColor" strokeWidth="2"/>
+      </svg>;
+    case 'mission':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M8 23C12 16 17 15 22 15" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>
+        <path d="M24 9L25.5 13.5L30 15L25.5 16.5L24 21L22.5 16.5L18 15L22.5 13.5Z" fill="currentColor"/>
+      </svg>;
+    case 'matrix':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M11 8V28M18 11V25M25 8V28" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeDasharray="4 3"/>
+      </svg>;
+    case 'pirate':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="16" r="7.5" stroke="currentColor" strokeWidth="2"/>
+        <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>
+        <circle cx="20.5" cy="15.5" r="1.4" fill="currentColor"/>
+        <path d="M11 27L25 22M25 27L11 22" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>;
+    case 'wheel':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12" stroke="currentColor" strokeWidth="2.2"/>
+        <circle cx="18" cy="18" r="3" stroke="currentColor" strokeWidth="2"/>
+        <path d="M18 6V15M18 21V30M6 18H15M21 18H30" stroke="currentColor" strokeWidth="1.9"/>
+      </svg>;
+    case 'rose':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 29V18" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round"/>
+        <circle cx="18" cy="13.5" r="6" stroke="currentColor" strokeWidth="2"/>
+        <path d="M15 13.5C15 11.8 16.3 10.5 18 10.5C19.7 10.5 21 11.8 21 13.5C21 15 19.7 16 18 16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+        <path d="M18 24C21 22 23 23 24 25C21.5 26 19.5 25.5 18 24Z" fill="currentColor"/>
+      </svg>;
+    case 'toystory':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 7L21 14L28.5 14.8L22.8 19.8L24.5 27.2L18 23.3L11.5 27.2L13.2 19.8L7.5 14.8L15 14Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <circle cx="18" cy="17.5" r="2.2" fill="currentColor"/>
+      </svg>;
+    case 'ghibli':
+      return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M12 13L13.5 7L16.5 12H19.5L22.5 7L24 13C26.5 15 27.5 18 27 22C26.5 26 23 28.5 18 28.5C13 28.5 9.5 26 9 22C8.5 18 9.5 15 12 13Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        <circle cx="14.5" cy="17.5" r="1.4" fill="currentColor"/>
+        <circle cx="21.5" cy="17.5" r="1.4" fill="currentColor"/>
       </svg>;
     default:
       return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
@@ -202,6 +315,7 @@ function Medallion({
 }){
   const stateClass=status==='unlocked'?'is-unlocked':status==='in-progress'?'is-progress':'is-locked';
   return <span className={`ach-medallion ${stateClass}${size?' is-'+size:''}${grand?' is-grand':''}${justUnlocked?' just-unlocked':''}`} aria-hidden="true">
+    <span className="ach-medallion-shine"/>
     <CrestIcon crest={crest}/>
     {grand&&<span className="ach-grand-crown"><Crown size={11} strokeWidth={2.5}/></span>}
   </span>;
@@ -364,10 +478,10 @@ function TimelineUniverseCard({
             <div className="ach-card-title-row">
               <h2>{series.title}</h2>
               {unlocked
-                ?<span className="ach-pill is-unlocked"><Check size={12} strokeWidth={3} aria-hidden="true"/>Grand Unlocked{unlockedAt?` · ${formatShortDate(unlockedAt)}`:''}</span>
+                ?<span className="ach-pill is-grand-unlocked"><Crown size={12} strokeWidth={2.5} aria-hidden="true"/>Grand Unlocked{unlockedAt?` · ${formatShortDate(unlockedAt)}`:''}</span>
                 :watchedCount>0
-                  ?<span className="ach-pill is-progress">{unlockedSubCount}/{totalSubCount} crests · {remaining} {remaining===1?'title':'titles'} left</span>
-                  :<span className="ach-pill is-locked">0/{totalSubCount} crests</span>}
+                  ?<span className="ach-pill is-progress">{totalSubCount?`${unlockedSubCount}/${totalSubCount} crests · `:''}{remaining} {remaining===1?'title':'titles'} left</span>
+                  :<span className="ach-pill is-locked">{totalSubCount?`0/${totalSubCount} crests`:`${totalCount} titles`}</span>}
             </div>
             <div className="ach-card-meta">
               <span>{series.era}</span>
@@ -410,8 +524,7 @@ function TimelineUniverseCard({
         <span className="ach-meter-label">{watchedCount} of {totalCount} · {percent}%</span>
       </div>
 
-      {/* Milestone Sub-Achievements */}
-      <div className="ach-milestones">
+      {subAchievements.length>0&&<div className="ach-milestones">
         <div className="ach-milestones-head">
           <div className="ach-milestones-label">
             <h3>Milestones</h3>
@@ -453,7 +566,7 @@ function TimelineUniverseCard({
             </button>;
           })}
         </div>
-      </div>
+      </div>}
 
       {selectedSub&&<div className="ach-rail-banner">
         <div className="ach-rail-banner-text">
@@ -516,8 +629,8 @@ function CompactUniverseCard({
           <div className="ach-card-title-row" style={{justifyContent:'space-between'}}>
             <h2>{series.title}</h2>
             {unlocked
-              ?<span className="ach-pill is-unlocked"><Check size={12} strokeWidth={3} aria-hidden="true"/>Grand Unlocked</span>
-              :<span className="ach-pill is-progress">{unlockedSubCount}/{totalSubCount} crests</span>}
+              ?<span className="ach-pill is-grand-unlocked"><Crown size={11} strokeWidth={2.5} aria-hidden="true"/>Grand Unlocked</span>
+              :<span className="ach-pill is-progress">{totalSubCount?`${unlockedSubCount}/${totalSubCount} crests`:`${watchedCount}/${totalCount}`}</span>}
           </div>
           <div className="ach-card-meta">
             <span>{series.era}</span>
@@ -529,7 +642,7 @@ function CompactUniverseCard({
         </div>
       </div>
 
-      <div className="ach-compact-pills">
+      {subAchievements.length>0&&<div className="ach-compact-pills">
         {subAchievements.map(sub=><button
           key={sub.definition.id}
           type="button"
@@ -541,7 +654,7 @@ function CompactUniverseCard({
           {sub.definition.title}
           <span>{sub.watchedCount}/{sub.totalCount}</span>
         </button>)}
-      </div>
+      </div>}
 
       <div className="ach-compact-stepper">
         <div className="ach-meter-track" role="progressbar" aria-label={`${series.title} completion`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
@@ -733,7 +846,9 @@ export default function Achievements({
   searchQuery?:string;
   onSearchChange?:(value:string)=>void;
 }){
+  const shelfRef=useRef<HTMLDivElement>(null);
   const [prefs,setPrefs]=useState(loadAchievementPrefs);
+  const [category,setCategory]=useState<CategoryFilter>('all');
   const [filter,setFilter]=useState<FilterKind>('all');
   const [activeUniverseId,setActiveUniverseId]=useState<string>();
   const [checklistTarget,setChecklistTarget]=useState<ChecklistTarget>();
@@ -757,7 +872,12 @@ export default function Achievements({
   const summary=useMemo(()=>achievementsSummary(history,titles,prefs.orderModes),[history,titles,prefs.orderModes]);
   const query=searchQuery.trim().toLocaleLowerCase();
 
-  const visible=useMemo(()=>summary.items.filter(item=>{
+  const categoryScoped=useMemo(
+    ()=>category==='all'?summary.items:summary.items.filter(item=>item.series.category===category),
+    [summary.items,category],
+  );
+
+  const visible=useMemo(()=>categoryScoped.filter(item=>{
     if(activeUniverseId&&item.series.id!==activeUniverseId)return false;
     if(filter!=='all'&&item.status!==filter)return false;
     if(!query)return true;
@@ -765,7 +885,7 @@ export default function Achievements({
       ||item.series.achievementName.toLocaleLowerCase().includes(query)
       ||item.subAchievements.some(sub=>sub.definition.title.toLocaleLowerCase().includes(query)||sub.definition.achievementName.toLocaleLowerCase().includes(query))
       ||item.entries.some(entry=>entry.entry.title.toLocaleLowerCase().includes(query));
-  }),[summary.items,activeUniverseId,filter,query]);
+  }),[categoryScoped,activeUniverseId,filter,query]);
 
   const activeModalUniverse=useMemo(
     ()=>checklistTarget?summary.items.find(item=>item.series.id===checklistTarget.universeId):undefined,
@@ -851,16 +971,29 @@ export default function Achievements({
   };
 
   const heroBackdrop=summary.lastWatched?.entry.meta??summary.items[0]?.backdropMeta;
-  const ringRadius=21;
+  const ringRadius=22;
   const ringCircumference=2*Math.PI*ringRadius;
   const ringOffset=ringCircumference*(1-summary.overallPercent/100);
 
-  const filterButtons:{id:FilterKind;label:string;count:number}[]=[
-    {id:'all',label:'All universes',count:summary.totalSeries},
-    {id:'in-progress',label:'In progress',count:summary.inProgressCount},
-    {id:'unlocked',label:'Grand unlocked',count:summary.unlockedCount},
-    {id:'locked',label:'Not started',count:summary.lockedCount},
+  const universeCount=summary.items.filter(i=>i.series.category==='universe').length;
+  const sagaCount=summary.items.filter(i=>i.series.category==='saga').length;
+  const scopedInProgress=categoryScoped.filter(i=>i.status==='in-progress').length;
+  const scopedUnlocked=categoryScoped.filter(i=>i.status==='unlocked').length;
+  const scopedLocked=categoryScoped.filter(i=>i.status==='locked').length;
+
+  const categoryButtons:{id:CategoryFilter;label:string;count:number}[]=[
+    {id:'all',label:'All',count:summary.totalSeries},
+    {id:'universe',label:'Universes',count:universeCount},
+    {id:'saga',label:'Film sagas',count:sagaCount},
   ];
+  const filterButtons:{id:FilterKind;label:string;count:number}[]=[
+    {id:'all',label:'Any status',count:categoryScoped.length},
+    {id:'in-progress',label:'In progress',count:scopedInProgress},
+    {id:'unlocked',label:'Grand unlocked',count:scopedUnlocked},
+    {id:'locked',label:'Not started',count:scopedLocked},
+  ];
+
+  const scrollShelf=(direction:-1|1)=>{shelfRef.current?.scrollBy({left:direction*640,behavior:'smooth'});};
 
   return <section className="achievements-page">
     <div className="achievements-header">
@@ -877,9 +1010,9 @@ export default function Achievements({
 
       <div className="ach-hero-top">
         <div className="ach-hero-lead">
-          <span>Universe &amp; milestone achievements</span>
-          <strong>{summary.totalUnlockedCrests}<small>of {summary.totalCrests} unlocked</small></strong>
-          <p>Earn milestone crests as you finish each character arc, trilogy, and series — then complete the entire timeline to unlock each universe’s Grand Achievement.</p>
+          <span><Sparkles size={15} aria-hidden="true"/>Trophy Hall · {summary.totalSeries} Universes &amp; Sagas</span>
+          <strong>{summary.totalUnlockedCrests}<small>of {summary.totalCrests} crests unlocked</small></strong>
+          <p>Forge golden milestone crests as you finish each character arc, trilogy, and series — then complete the entire timeline to claim its diamond-platinum Grand Achievement.</p>
         </div>
 
         <div className="ach-hero-ring">
@@ -888,9 +1021,16 @@ export default function Achievements({
             <span>{summary.watchedSeconds?formatWatchTime(summary.watchedSeconds):'0m'} watched</span>
           </div>
           <div className="ach-ring-wrap">
-            <svg viewBox="0 0 54 54" aria-hidden="true">
-              <circle className="ach-ring-track" cx="27" cy="27" r={ringRadius}/>
-              <circle className="ach-ring-fill" cx="27" cy="27" r={ringRadius} strokeDasharray={ringCircumference} strokeDashoffset={ringOffset}/>
+            <svg viewBox="0 0 56 56" aria-hidden="true">
+              <defs>
+                <linearGradient id="ach-gold-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#c59230"/>
+                  <stop offset="52%" stopColor="#f5d680"/>
+                  <stop offset="100%" stopColor="#fff8dc"/>
+                </linearGradient>
+              </defs>
+              <circle className="ach-ring-track" cx="28" cy="28" r={ringRadius}/>
+              <circle className="ach-ring-fill" cx="28" cy="28" r={ringRadius} stroke="url(#ach-gold-ring)" strokeDasharray={ringCircumference} strokeDashoffset={ringOffset}/>
             </svg>
             <span>{summary.overallPercent}%</span>
           </div>
@@ -898,16 +1038,16 @@ export default function Achievements({
       </div>
 
       <div className="ach-hero-stats">
-        <article className="ach-stat">
-          <span>Grand achievements</span>
+        <article className={`ach-stat${summary.unlockedCount>0?' is-gold':''}`}>
+          <span><Crown size={14} aria-hidden="true"/>Grand achievements</span>
           <strong>{summary.unlockedCount}<small>/ {summary.totalSeries}</small></strong>
         </article>
-        <article className="ach-stat">
-          <span>Milestone crests</span>
+        <article className={`ach-stat${summary.unlockedMilestones>0?' is-gold':''}`}>
+          <span><Trophy size={14} aria-hidden="true"/>Milestone crests</span>
           <strong>{summary.unlockedMilestones}<small>/ {summary.totalMilestones}</small></strong>
         </article>
         <article className="ach-stat">
-          <span>Titles watched</span>
+          <span>Unique titles watched</span>
           <strong>{summary.watchedEntries}<small>/ {summary.totalEntries}</small></strong>
         </article>
         <article className="ach-stat">
@@ -917,32 +1057,56 @@ export default function Achievements({
       </div>
     </section>
 
-    <div className="ach-shelf" role="group" aria-label="Filter by universe">
-      {summary.items.map(item=>{
-        const selected=activeUniverseId===item.series.id;
-        return <button
-          key={item.series.id}
-          type="button"
-          aria-pressed={selected}
-          className={`ach-trophy-chip${item.unlocked?' is-unlocked':''}${selected?' is-active':''}`}
-          onClick={()=>setActiveUniverseId(current=>current===item.series.id?undefined:item.series.id)}
-        >
-          <Medallion crest={item.series.crest} status={item.status} size="sm" grand justUnlocked={justUnlockedIds.has(item.series.id)}/>
-          <span className="ach-trophy-info">
-            <strong>{item.series.title}</strong>
-            <span>{item.unlockedSubCount}/{item.totalSubCount} crests · {item.series.achievementName}</span>
-            <span className="ach-trophy-meter">
-              <i aria-hidden="true"><b style={{width:`${item.percent}%`}}/></i>
-              <small>{item.watchedCount}/{item.totalCount}</small>
+    <div className="ach-shelf-wrap">
+      <button type="button" className="ach-shelf-arrow is-left" aria-label="Scroll trophy shelf left" onClick={()=>scrollShelf(-1)}>
+        <ChevronLeft size={18}/>
+      </button>
+      <button type="button" className="ach-shelf-arrow is-right" aria-label="Scroll trophy shelf right" onClick={()=>scrollShelf(1)}>
+        <ChevronRight size={18}/>
+      </button>
+      <div className="ach-shelf" ref={shelfRef} role="group" aria-label="Quick select a universe or saga">
+        {summary.items.map(item=>{
+          const selected=activeUniverseId===item.series.id;
+          return <button
+            key={item.series.id}
+            type="button"
+            aria-pressed={selected}
+            className={`ach-trophy-chip${item.unlocked?' is-unlocked':''}${selected?' is-active':''}`}
+            onClick={()=>{
+              setCategory('all');
+              setFilter('all');
+              setActiveUniverseId(current=>current===item.series.id?undefined:item.series.id);
+            }}
+          >
+            <Medallion crest={item.series.crest} status={item.status} size="sm" grand justUnlocked={justUnlockedIds.has(item.series.id)}/>
+            <span className="ach-trophy-info">
+              <strong>{item.series.title}</strong>
+              <span>{item.totalSubCount?`${item.unlockedSubCount}/${item.totalSubCount} crests · `:''}{item.series.achievementName}</span>
+              <span className="ach-trophy-meter">
+                <i aria-hidden="true"><b style={{width:`${item.percent}%`}}/></i>
+                <small>{item.watchedCount}/{item.totalCount}</small>
+              </span>
             </span>
-          </span>
-        </button>;
-      })}
+          </button>;
+        })}
+      </div>
     </div>
 
     <div className="ach-toolbar">
       <div className="ach-toolbar-left">
-        <div className="ach-segmented" role="group" aria-label="Filter universe achievements">
+        <div className="ach-segmented" role="group" aria-label="Filter by collection type">
+          {categoryButtons.map(btn=><button
+            key={btn.id}
+            type="button"
+            aria-pressed={category===btn.id&&!activeUniverseId}
+            onClick={()=>{setCategory(btn.id);setActiveUniverseId(undefined);}}
+          >
+            {btn.label}
+            <span>{btn.count}</span>
+          </button>)}
+        </div>
+
+        <div className="ach-segmented" role="group" aria-label="Filter by completion status">
           {filterButtons.map(btn=><button
             key={btn.id}
             type="button"
@@ -953,9 +1117,10 @@ export default function Achievements({
             <span>{btn.count}</span>
           </button>)}
         </div>
+
         {activeUniverseId&&<button type="button" className="ach-inline-btn is-accent" onClick={()=>setActiveUniverseId(undefined)}>
           <X size={13} aria-hidden="true"/>
-          Showing 1 universe · Show all
+          Showing 1 · Show all
         </button>}
       </div>
 
@@ -997,8 +1162,8 @@ export default function Achievements({
       :<div className="ach-empty">
         {query?<Search size={26}/>:<Trophy size={26}/>}
         <h3>{query?'No matching universes or milestones':'Nothing in this filter yet'}</h3>
-        <p>{query?'Try searching another franchise, character arc, movie, or show.':'Watch titles in a universe or switch back to All universes.'}</p>
-        <button type="button" className="button secondary" onClick={()=>{setFilter('all');setActiveUniverseId(undefined);onSearchChange?.('');}}>Show all universes</button>
+        <p>{query?'Try searching another franchise, character arc, movie, or show.':'Watch titles in a universe or switch back to All.'}</p>
+        <button type="button" className="button secondary" onClick={()=>{setCategory('all');setFilter('all');setActiveUniverseId(undefined);onSearchChange?.('');}}>Show all</button>
       </div>}
 
     <SeriesChecklistDialog

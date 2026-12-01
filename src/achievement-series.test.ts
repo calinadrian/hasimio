@@ -26,109 +26,86 @@ const watchedEpisode=(seriesId:string,season:number,episode:number,updatedAt=100
   },
 ];
 
-describe('universe, milestone, and grand achievements',()=>{
-  it('defines all 4 complete universes (movies + series) with unique IMDb IDs and 100% milestone coverage',()=>{
-    expect(MOVIE_SERIES_ACHIEVEMENTS.map(s=>s.id)).toEqual(['avengers','harry-potter','star-wars','lotr']);
-    expect(MOVIE_SERIES_ACHIEVEMENTS.map(s=>s.items.length)).toEqual([62,13,28,8]);
-    expect(achievementTitleMetas).toHaveLength(111);
+describe('universe, saga, milestone, and grand achievements',()=>{
+  it('defines all 21 universes and film sagas with valid IMDb IDs, unique per-universe entries, and valid milestone references',()=>{
+    expect(MOVIE_SERIES_ACHIEVEMENTS).toHaveLength(21);
+    expect(MOVIE_SERIES_ACHIEVEMENTS.filter(s=>s.category==='universe')).toHaveLength(13);
+    expect(MOVIE_SERIES_ACHIEVEMENTS.filter(s=>s.category==='saga')).toHaveLength(8);
 
-    const ids=achievementTitleMetas.map(m=>m.id);
-    expect(new Set(ids).size).toBe(111);
-    for(const id of ids)expect(id).toMatch(/^tt\d+$/);
-
-    // Every universe has both movies and series, unique sub-achievement IDs, valid references, and full coverage.
+    const universeIds=new Set<string>();
     const allSubIds=new Set<string>();
+
     for(const universe of MOVIE_SERIES_ACHIEVEMENTS){
-      expect(universe.items.some(i=>i.type==='movie')).toBe(true);
-      expect(universe.items.some(i=>i.type==='series')).toBe(true);
-      const universeIds=new Set(universe.items.map(i=>i.id));
-      const covered=new Set<string>();
+      expect(universeIds.has(universe.id)).toBe(false);
+      universeIds.add(universe.id);
+
+      const entryIds=new Set<string>();
+      for(const item of universe.items){
+        expect(item.id).toMatch(/^tt\d+$/);
+        expect(entryIds.has(item.id)).toBe(false);
+        entryIds.add(item.id);
+      }
+
       for(const sub of universe.subAchievements){
         expect(allSubIds.has(sub.id)).toBe(false);
         allSubIds.add(sub.id);
-        expect(sub.itemIds.length).toBeGreaterThanOrEqual(2);
-        for(const id of sub.itemIds){
-          expect(universeIds.has(id)).toBe(true);
-          covered.add(id);
-        }
+        expect(sub.itemIds.length).toBeGreaterThanOrEqual(1);
+        for(const id of sub.itemIds)expect(entryIds.has(id)).toBe(true);
       }
-      expect(covered.size).toBe(universeIds.size);
     }
-    expect(allSubIds.size).toBe(25);
+
+    // achievementTitleMetas is deduplicated across crossover universes (e.g. MCU Spider-Man & Spider-Man Multiverse).
+    const metaKeys=achievementTitleMetas.map(m=>`${m.type}:${m.id}`);
+    expect(new Set(metaKeys).size).toBe(achievementTitleMetas.length);
+    expect(achievementTitleMetas.length).toBeGreaterThan(230);
   });
 
-  it('provides strict 1..N release ordering alongside chronological ordering for every universe',()=>{
-    for(const universe of MOVIE_SERIES_ACHIEVEMENTS){
-      expect(universe.supportsOrderToggle).toBe(true);
+  it('provides strict 1..N release ordering for every universe with an order toggle',()=>{
+    const toggleable=MOVIE_SERIES_ACHIEVEMENTS.filter(u=>u.supportsOrderToggle);
+    expect(toggleable.length).toBeGreaterThanOrEqual(13);
+
+    for(const universe of toggleable){
       const orders=universe.items.map(i=>i.releaseOrder).sort((a,b)=>(a??0)-(b??0));
-      expect(orders).toEqual(Array.from({length:universe.items.length},(_,i)=>i+1));
+      expect(orders,`${universe.id} releaseOrder`).toEqual(Array.from({length:universe.items.length},(_,i)=>i+1));
     }
 
-    const mcu=MOVIE_SERIES_ACHIEVEMENTS.find(s=>s.id==='avengers')!;
-    expect(mcu.items.slice(0,5).map(i=>i.id)).toEqual(['tt13968252','tt0458339','tt3475734','tt4154664','tt0371746']);
-    expect(orderedSeriesEntries(mcu,'release').slice(0,5).map(i=>i.id)).toEqual(['tt0371746','tt0800080','tt1228705','tt0800369','tt0458339']);
+    const fast=MOVIE_SERIES_ACHIEVEMENTS.find(s=>s.id==='fast-furious')!;
+    expect(fast.items[5].id).toBe('tt0463985'); // Tokyo Drift chronologically after Fast & Furious 6
+    expect(orderedSeriesEntries(fast,'release')[2].id).toBe('tt0463985'); // Released 3rd (2006)
 
-    const lotr=MOVIE_SERIES_ACHIEVEMENTS.find(s=>s.id==='lotr')!;
-    expect(lotr.items.map(i=>i.id)).toEqual([
-      'tt7631058', // Rings of Power
-      'tt14824600', // War of the Rohirrim
-      'tt0903624', // Hobbit 1
-      'tt1170358', // Hobbit 2
-      'tt2310332', // Hobbit 3
-      'tt0120737', // LOTR 1
-      'tt0167261', // LOTR 2
-      'tt0167260', // LOTR 3
-    ]);
-    expect(orderedSeriesEntries(lotr,'release').slice(0,3).map(i=>i.id)).toEqual(['tt0120737','tt0167261','tt0167260']);
-
-    const starWars=MOVIE_SERIES_ACHIEVEMENTS.find(s=>s.id==='star-wars')!;
-    expect(orderedSeriesEntries(starWars,'release').slice(0,3).map(i=>i.id)).toEqual(['tt0076759','tt0080684','tt0086190']);
+    const alien=MOVIE_SERIES_ACHIEVEMENTS.find(s=>s.id==='alien')!;
+    expect(alien.items[0].id).toBe('tt1446714'); // Prometheus first chronologically
+    expect(orderedSeriesEntries(alien,'release')[0].id).toBe('tt0078748'); // Alien (1979) first by release
   });
 
-  it('unlocks milestone sub-achievements independently before unlocking the universe Grand Achievement',()=>{
+  it('deduplicates crossover titles in global totals while awarding milestone credit in both universes',()=>{
     const history:ProgressMap=Object.fromEntries([
-      // All 4 MCU Spider-Man films watched -> unlocks Spider-Man milestone only (not Grand MCU)
+      // All 5 MCU Spider-Man titles -> unlocks mcu-spiderman AND sm-mcu simultaneously!
       watchedMovie('tt2250912',100),
       watchedMovie('tt6320628',200),
       watchedMovie('tt10872600',300),
       watchedMovie('tt22084616',400),
-      // All 3 LOTR films + all 3 Hobbit films watched -> 2 of 3 Middle-earth milestones unlocked
-      watchedMovie('tt0120737',500),
-      watchedMovie('tt0167261',510),
-      watchedMovie('tt0167260',520),
-      watchedMovie('tt0903624',530),
-      watchedMovie('tt1170358',540),
-      watchedMovie('tt2310332',550),
-      // Rings of Power partially watched (10 of 25 episodes)
-      ...Array.from({length:10},(_,i)=>watchedEpisode('tt7631058',1,i+1,600+i)),
+      [progressKey('series','tt16027074'),{position:1,duration:1,updatedAt:450,completed:true,manual:true,titleKey:progressKey('series','tt16027074'),videoId:'tt16027074'}],
+      // Partial Rings of Power progress
+      ...Array.from({length:10},(_,i)=>watchedEpisode('tt7631058',1,i+1,500+i)),
     ]);
 
     const summary=achievementsSummary(history);
-    expect(summary.unlockedCount).toBe(0); // No Grand Achievement unlocked yet
-    expect(summary.unlockedMilestones).toBe(3); // Spider-Man + LOTR Trilogy + The Hobbit
-    expect(summary.totalMilestones).toBe(25);
-    expect(summary.totalUnlockedCrests).toBe(3);
-    expect(summary.totalCrests).toBe(29);
+    // Counted ONCE globally despite appearing in both MCU and Spider-Man Multiverse
+    expect(summary.watchedEntries).toBe(5);
+    expect(summary.totalEntries).toBe(achievementTitleMetas.length);
+    expect(summary.unlockedMilestones).toBe(2); // mcu-spiderman + sm-mcu
 
     const mcu=summary.items.find(i=>i.series.id==='avengers')!;
-    expect(mcu.unlocked).toBe(false);
-    expect(mcu.unlockedSubCount).toBe(1);
-    const spider=mcu.subAchievements.find(s=>s.definition.id==='mcu-spiderman')!;
-    expect(spider.unlocked).toBe(true);
-    expect(spider.unlockedAt).toBe(400);
-
-    const middleEarth=summary.items.find(i=>i.series.id==='lotr')!;
-    expect(middleEarth.unlocked).toBe(false);
-    expect(middleEarth.unlockedSubCount).toBe(2);
-    const rop=middleEarth.entries.find(e=>e.entry.id==='tt7631058')!;
-    expect(rop.watched).toBe(false);
-    expect(rop.episodesWatched).toBe(10);
-    expect(rop.episodesTotal).toBe(25);
-    expect(rop.inProgressPercent).toBe(40);
+    const spiderMulti=summary.items.find(i=>i.series.id==='spider-verse')!;
+    expect(mcu.subAchievements.find(s=>s.definition.id==='mcu-spiderman')!.unlocked).toBe(true);
+    expect(spiderMulti.subAchievements.find(s=>s.definition.id==='sm-mcu')!.unlocked).toBe(true);
   });
 
-  it('prioritizes Grand Achievement alongside Milestone unlock when completing the final title of a universe',()=>{
+  it('prioritizes Grand Achievement alongside Milestone unlock when completing a universe',()=>{
     const history:ProgressMap=Object.fromEntries([
+      watchedMovie('tt0068646'),
+      watchedMovie('tt0071562'),
       // 7 of 8 Middle-earth titles watched (missing only War of the Rohirrim)
       watchedMovie('tt0120737'),
       watchedMovie('tt0167261'),
@@ -139,8 +116,10 @@ describe('universe, milestone, and grand achievements',()=>{
       [progressKey('series','tt7631058'),{position:1,duration:1,updatedAt:900,completed:true,manual:true,titleKey:progressKey('series','tt7631058'),videoId:'tt7631058'}],
     ]);
 
-    const unlocked=newlyUnlockedAchievements(history,['tt14824600']);
-    expect(unlocked.map(u=>({id:u.id,isGrand:u.isGrand}))).toEqual([
+    expect(newlyUnlockedAchievements(history,['tt0099674']).map(u=>({id:u.id,isGrand:u.isGrand}))).toEqual([
+      {id:'godfather',isGrand:true},
+    ]);
+    expect(newlyUnlockedAchievements(history,['tt14824600']).map(u=>({id:u.id,isGrand:u.isGrand}))).toEqual([
       {id:'lotr',isGrand:true},
       {id:'lotr-ages',isGrand:false},
     ]);

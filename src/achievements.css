@@ -1,11 +1,14 @@
-/* Series & Universe Achievements: neutral black/grey Hasimio cinema design.
-   Colour comes solely from real movie & series artwork; chrome stays neutral. */
+/* Series & Universe Achievements: neutral Hasimio cinema surfaces elevated with
+   collectible metallic gold & diamond-platinum trophy finishes. */
 .achievements-page{
   --ach-surface:#151515;
   --ach-surface-unlocked:#171717;
   --ach-inset:#242424;
   --ach-hover:#2e2e2e;
   --ach-border:#262626;
+  --ach-gold-hi:#fff5cf;
+  --ach-gold:#efc96c;
+  --ach-gold-deep:#b88424;
   width:100%;
   container-type:inline-size;
 }
@@ -16,7 +19,7 @@
 .ach-hero{
   position:relative;isolation:isolate;overflow:hidden;
   display:flex;flex-direction:column;justify-content:flex-end;gap:28px;
-  min-height:280px;margin-bottom:24px;padding:36px 38px 32px;
+  min-height:284px;margin-bottom:22px;padding:36px 38px 32px;
   border-radius:24px;background:#111;
 }
 .ach-hero-art{position:absolute;inset:0 0 0 auto;width:72%;max-width:1180px;z-index:-1;overflow:hidden}
@@ -31,7 +34,7 @@
 }
 .ach-hero-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px}
 .ach-hero-lead{display:flex;flex-direction:column;gap:4px}
-.ach-hero-lead>span{font-size:14px;font-weight:600;color:#d4d4d4}
+.ach-hero-lead>span{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:#e7cf8f}
 .ach-hero-lead>strong{
   font-family:'Manrope Variable',Manrope,sans-serif;
   font-size:66px;font-weight:750;line-height:1;letter-spacing:-2.4px;
@@ -45,97 +48,182 @@
 .ach-hero-ring{
   display:flex;align-items:center;gap:16px;
   padding:14px 18px;border-radius:18px;
-  background:#0e0e0eb8;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
-  border:1px solid #ffffff1a;
+  background:#0e0e0ec2;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border:1px solid #f0cc7238;box-shadow:0 10px 30px #0006,inset 0 1px 0 #fff5cf24;
 }
 .ach-ring-meta{text-align:right;font-variant-numeric:tabular-nums}
-.ach-ring-meta>strong{display:block;font-size:14px;font-weight:600;color:#f2f2f2}
+.ach-ring-meta>strong{display:block;font-size:14px;font-weight:600;color:#f6f0dc}
 .ach-ring-meta>span{display:block;margin-top:2px;font-size:12px;color:#bcbcbc}
-.ach-ring-wrap{position:relative;width:54px;height:54px;display:grid;place-items:center;flex:none}
-.ach-ring-wrap svg{width:54px;height:54px;transform:rotate(-90deg)}
-.ach-ring-wrap span{position:absolute;font-size:13px;font-weight:700;color:#f2f2f2;font-variant-numeric:tabular-nums}
-.ach-ring-track{fill:none;stroke:#ffffff24;stroke-width:4.5}
-.ach-ring-fill{fill:none;stroke:#f2f2f2;stroke-width:4.5;stroke-linecap:round;transition:stroke-dashoffset .4s ease}
+.ach-ring-wrap{position:relative;width:56px;height:56px;display:grid;place-items:center;flex:none}
+.ach-ring-wrap svg{width:56px;height:56px;transform:rotate(-90deg);filter:drop-shadow(0 0 8px #f0cc7240)}
+.ach-ring-wrap span{position:absolute;font-size:13px;font-weight:700;color:#fff6d6;font-variant-numeric:tabular-nums}
+.ach-ring-track{fill:none;stroke:#ffffff22;stroke-width:4.5}
+.ach-ring-fill{fill:none;stroke-width:4.5;stroke-linecap:round;transition:stroke-dashoffset .4s ease}
 
-.ach-hero-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:880px}
+.ach-hero-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:900px}
 .ach-stat{
   min-width:0;display:flex;flex-direction:column;gap:4px;
   padding:15px 18px;border-radius:16px;
   background:#ffffff0f;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border:1px solid #ffffff12;
 }
-.ach-stat>span{font-size:13px;color:#b8b8b8}
+.ach-stat.is-gold{
+  background:linear-gradient(145deg,#efc96c1f,#ffffff0a);
+  border-color:#efc96c3d;
+  box-shadow:inset 0 1px 0 #fff5cf2e;
+}
+.ach-stat>span{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#b8b8b8}
+.ach-stat.is-gold>span{color:#edd087}
 .ach-stat>strong{
   font-family:'Manrope Variable',Manrope,sans-serif;
   font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.4px;
   font-variant-numeric:tabular-nums;color:#fff;
 }
+.ach-stat.is-gold>strong{color:#fff7db}
 .ach-stat>strong small{font-size:14px;font-weight:500;color:#a8a8a8;margin-left:3px}
 
-/* ---------- Universe Quick-Select Shelf ---------- */
-.ach-shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:26px}
-.achievements-page .ach-trophy-chip{
-  display:flex;align-items:center;gap:14px;min-width:0;padding:14px 16px;
-  border-radius:16px;background:var(--ach-surface);border:1px solid var(--ach-border);
-  color:var(--text);text-align:left;transition:background-color .18s,border-color .18s,transform .18s;
+/* ---------- Gleaming Horizontal Trophy Case Ribbon ---------- */
+.ach-shelf-wrap{position:relative;margin-bottom:24px}
+.ach-shelf{
+  display:flex;gap:12px;overflow-x:auto;padding:8px 2px 6px;
+  scrollbar-width:none;scroll-behavior:smooth;
 }
-.achievements-page .ach-trophy-chip:hover{background:#1f1f1f;border-color:#3a3a3a;transform:translateY(-2px)}
-.achievements-page .ach-trophy-chip.is-unlocked{border-color:#3e3e3e}
-.achievements-page .ach-trophy-chip.is-active{background:#222;border-color:#e4e4e4}
+.ach-shelf::-webkit-scrollbar{display:none}
+.achievements-page .ach-shelf-arrow{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:4;
+  width:38px;min-width:38px;height:38px;min-height:38px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:50%;background:#181818f0;border:1px solid #3c3c3c;color:#f2f2f2;
+  box-shadow:0 8px 24px #000c;opacity:0;transition:opacity .18s,background-color .15s;
+}
+.achievements-page .ach-shelf-arrow:hover{background:#323232;color:#fff}
+.ach-shelf-arrow.is-left{left:6px}
+.ach-shelf-arrow.is-right{right:6px}
+@media(hover:hover){
+  .ach-shelf-wrap:hover .ach-shelf-arrow,.ach-shelf-wrap:focus-within .ach-shelf-arrow{opacity:1}
+}
+@media(hover:none){.ach-shelf-arrow{display:none}}
+
+.achievements-page .ach-trophy-chip{
+  position:relative;flex:none;width:248px;
+  display:flex;align-items:center;gap:13px;min-width:0;padding:12px 14px;
+  border-radius:16px;background:var(--ach-surface);border:1px solid var(--ach-border);
+  color:var(--text);text-align:left;transition:background-color .18s,border-color .18s,transform .18s,box-shadow .18s;
+}
+.achievements-page .ach-trophy-chip:hover{background:#1e1e1e;border-color:#444;transform:translateY(-2px)}
+.achievements-page .ach-trophy-chip.is-unlocked{
+  background:linear-gradient(155deg,#211c11 0%,#161616 65%);
+  border-color:#e5be6266;
+  box-shadow:0 6px 22px #e5be621a,inset 0 1px 0 #fff2be36;
+}
+.achievements-page .ach-trophy-chip.is-unlocked:hover{border-color:#f3d27ea3;box-shadow:0 8px 26px #e5be622e,inset 0 1px 0 #fff2be52}
+.achievements-page .ach-trophy-chip.is-active{background:#232323;border-color:#f2d382;box-shadow:0 0 0 1px #f2d38266}
 .ach-trophy-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
-.ach-trophy-info>strong{font-family:'Manrope Variable',Manrope,sans-serif;font-size:15px;font-weight:700;color:#f2f2f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-trophy-info>strong{font-family:'Manrope Variable',Manrope,sans-serif;font-size:14px;font-weight:700;color:#f2f2f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-trophy-chip.is-unlocked .ach-trophy-info>strong{color:#fff7db}
 .ach-trophy-info>span{font-size:12px;color:#9c9c9c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ach-trophy-meter{display:flex;align-items:center;gap:8px;margin-top:6px}
 .ach-trophy-meter>i{flex:1;height:4px;border-radius:999px;background:#ffffff1a;overflow:hidden;display:block}
-.ach-trophy-meter>i>b{display:block;height:100%;border-radius:inherit;background:#d8d8d8;transition:width .3s ease}
-.ach-trophy-chip.is-unlocked .ach-trophy-meter>i>b{background:#f2f2f2}
+.ach-trophy-meter>i>b{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#9c9c9c,#e6e6e6);transition:width .3s ease}
+.ach-trophy-chip.is-unlocked .ach-trophy-meter>i>b{background:linear-gradient(90deg,#c59230,#f5d680,#fff4cc)}
 .ach-trophy-meter>small{font-size:12px;font-weight:600;color:#bcbcbc;font-variant-numeric:tabular-nums}
-.ach-trophy-chip.is-unlocked .ach-trophy-meter>small{color:#fff}
+.ach-trophy-chip.is-unlocked .ach-trophy-meter>small{color:#f8df96}
 
-/* ---------- Engraved medallions (Milestone & Grand Crowned) ---------- */
+/* ---------- Shiny Metallic Medallions (Obsidian -> Satin Silver -> 24k Gold -> Diamond Platinum) ---------- */
+@keyframes ach-foil-sweep{
+  0%{transform:translateX(-150%) skewX(-24deg)}
+  24%,100%{transform:translateX(190%) skewX(-24deg)}
+}
+@keyframes ach-unlock-pop{0%{transform:scale(.88)}50%{transform:scale(1.12)}100%{transform:scale(1)}}
+
 .ach-medallion{
   position:relative;display:grid;place-items:center;flex:none;
   width:54px;height:54px;border-radius:15px;
-  transition:transform .3s ease,box-shadow .3s ease,background .3s ease,border-color .3s ease,color .3s ease;
+  transition:transform .28s ease,box-shadow .28s ease,background .28s ease,border-color .28s ease,color .28s ease;
 }
-.ach-medallion.is-xs{width:36px;height:36px;border-radius:10px}
+.ach-medallion.is-xs{width:38px;height:38px;border-radius:11px}
 .ach-medallion.is-sm{width:46px;height:46px;border-radius:13px}
-.ach-medallion.is-lg{width:62px;height:62px;border-radius:17px}
-.ach-medallion>svg{width:56%;height:56%}
-.ach-medallion.is-locked{background:linear-gradient(145deg,#222,#171717);border:1px solid #303030;color:#6f6f6f}
-.ach-medallion.is-progress{background:linear-gradient(145deg,#2c2c2c,#1b1b1b);border:1px solid #4a4a4a;color:#dcdcdc}
+.ach-medallion.is-lg{width:64px;height:64px;border-radius:18px}
+.ach-medallion>svg{position:relative;z-index:1;width:56%;height:56%}
+
+.ach-medallion-shine{
+  position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:2;
+}
+.ach-medallion-shine::after{
+  content:'';position:absolute;inset:-20% -35%;
+  background:linear-gradient(90deg,transparent 0%,#ffffff00 32%,#ffffffb0 50%,#fff7d6d9 54%,#ffffff00 72%,transparent 100%);
+  transform:translateX(-150%) skewX(-24deg);
+}
+.ach-medallion.is-unlocked .ach-medallion-shine::after{
+  animation:ach-foil-sweep 5.6s ease-in-out infinite;
+}
+.ach-medallion.is-grand.is-unlocked .ach-medallion-shine::after{
+  animation:ach-foil-sweep 4.4s ease-in-out infinite;
+}
+.ach-milestone:hover .ach-medallion.is-unlocked .ach-medallion-shine::after,
+.ach-trophy-chip:hover .ach-medallion.is-unlocked .ach-medallion-shine::after,
+.ach-card:hover .ach-medallion.is-unlocked .ach-medallion-shine::after{
+  animation-duration:2.2s;
+}
+
+/* Tier 0: Forged Obsidian (Locked) */
+.ach-medallion.is-locked{
+  background:linear-gradient(145deg,#212121 0%,#141414 100%);
+  border:1px solid #303030;
+  color:#6c6c6c;
+  box-shadow:inset 0 1px 0 #ffffff10,inset 0 -2px 4px #00000066;
+}
+/* Tier 1: Brushed Satin Silver (In Progress) */
+.ach-medallion.is-progress{
+  background:linear-gradient(145deg,#434343 0%,#282828 48%,#1b1b1b 100%);
+  border:1px solid #6e6e6e;
+  color:#f0f0f0;
+  box-shadow:0 4px 16px #00000059,0 0 14px #ffffff12,inset 0 1px 0 #ffffff40;
+}
+/* Tier 2: 24k Champagne Gold Foil (Unlocked Milestone) */
 .ach-medallion.is-unlocked{
-  background:linear-gradient(145deg,#f6f6f6 0%,#d6d6d6 52%,#aaaaaa 100%);
-  border:1px solid #fff;color:#111;
-  box-shadow:0 6px 24px #ffffff22,inset 0 1px 0 #ffffffe0;
+  background:linear-gradient(135deg,#fff6d4 0%,#f2cf78 28%,#c38e2d 58%,#fbe29a 84%,#a47119 100%);
+  border:1px solid #ffefc2;
+  color:#1a1204;
+  box-shadow:0 0 22px #efc96c45,0 6px 18px #00000073,inset 0 1px 1px #ffffffeb,inset 0 -2px 4px #784f0a66;
 }
+/* Tier 3: Diamond Platinum + Gold Halo (Unlocked Grand Achievement) */
 .ach-medallion.is-grand.is-unlocked{
-  box-shadow:0 0 0 2px #171717,0 0 0 3.5px #ffffff88,0 8px 28px #ffffff2b,inset 0 1px 0 #fff;
+  background:linear-gradient(135deg,#ffffff 0%,#e0f2fe 22%,#fef3c7 46%,#ffffff 66%,#e2e8f0 84%,#fff3c4 100%);
+  border:1px solid #ffffff;
+  color:#14131a;
+  box-shadow:0 0 0 2px #171717,0 0 0 3.5px #f2cd72d9,0 0 30px #f2cd7254,0 0 18px #ffffff38,inset 0 1px 1px #fff;
 }
+
 .ach-grand-crown{
-  position:absolute;top:-7px;right:-7px;
-  width:20px;height:20px;border-radius:50%;
+  position:absolute;top:-7px;right:-7px;z-index:3;
+  width:21px;height:21px;border-radius:50%;
   display:grid;place-items:center;
-  background:#242424;border:1px solid #444;color:#9a9a9a;
+  background:linear-gradient(145deg,#2a2a2a,#181818);border:1px solid #484848;color:#9a9a9a;
 }
-.ach-medallion.is-unlocked .ach-grand-crown{background:#f2f2f2;border-color:#fff;color:#111;box-shadow:0 2px 8px #0008}
+.ach-medallion.is-progress .ach-grand-crown{border-color:#787878;color:#dcdcdc}
+.ach-medallion.is-unlocked .ach-grand-crown{
+  background:linear-gradient(135deg,#fff7d6 0%,#f0c969 50%,#b47e1d 100%);
+  border-color:#fff5d1;color:#1c1304;
+  box-shadow:0 0 12px #f2cd7280,0 2px 8px #0008;
+}
 .ach-grand-crown>svg{width:11px;height:11px}
 
-@keyframes ach-unlock-pop{0%{transform:scale(.9)}50%{transform:scale(1.09)}100%{transform:scale(1)}}
-.ach-medallion.just-unlocked{animation:ach-unlock-pop .45s cubic-bezier(.22,1,.36,1)}
+.ach-medallion.just-unlocked{animation:ach-unlock-pop .48s cubic-bezier(.22,1,.36,1)}
 
-/* ---------- Toolbar: filters + layout toggle ---------- */
+/* ---------- Toolbar: categories + status filters + layout toggle ---------- */
 .ach-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
 .ach-toolbar-left{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .ach-segmented{display:inline-flex;flex-wrap:wrap;gap:3px;padding:4px;border-radius:14px;background:#1c1c1c}
 .achievements-page .ach-segmented button{
-  display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;
-  border:0;border-radius:10px;background:transparent;color:#bcbcbc;font-size:14px;font-weight:600;
+  display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 13px;
+  border:0;border-radius:10px;background:transparent;color:#bcbcbc;font-size:13px;font-weight:600;
 }
 .achievements-page .ach-segmented button:hover:not([aria-pressed=true]){background:#2a2a2a;color:#f2f2f2}
 .achievements-page .ach-segmented button[aria-pressed=true]{background:#494949;color:#fff}
 .achievements-page .ach-segmented button>span{font-size:12px;font-weight:400;opacity:.8;font-variant-numeric:tabular-nums}
 
-/* ---------- Universe cards (seamless full-height backdrop fading into card surface) ---------- */
+/* ---------- Universe cards (seamless full-height backdrop + golden foil accent when unlocked) ---------- */
 .ach-list{display:flex;flex-direction:column;gap:26px}
 .ach-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 
@@ -146,10 +234,15 @@
 }
 .ach-card:hover{border-color:#3a3a3a}
 .ach-card.is-unlocked{
-  background:var(--ach-surface-unlocked);border-color:#3c3c3c;
-  box-shadow:inset 0 1px 0 #ffffff1a;
+  background:var(--ach-surface-unlocked);
+  border-color:#e2bb5d59;
+  box-shadow:0 12px 38px #e2bb5d14,inset 0 1px 0 #fff3c73d;
 }
-.ach-card.is-unlocked:hover{border-color:#545454}
+.ach-card.is-unlocked::before{
+  content:'';position:absolute;top:0;right:8%;left:8%;height:2px;z-index:2;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0%,#d7aa4488 24%,#fff7d6f0 50%,#d7aa4488 76%,transparent 100%);
+}
+.ach-card.is-unlocked:hover{border-color:#f2ce7480;box-shadow:0 14px 44px #e2bb5d22,inset 0 1px 0 #fff3c754}
 
 /* Full-height right-aligned backdrop with zero vertical or horizontal box seams */
 .ach-card-backdrop{
@@ -161,7 +254,7 @@
   opacity:0;transition:opacity .35s ease;
 }
 .ach-card-backdrop img.loaded,.hasimio-tv .ach-card-backdrop img{opacity:.28}
-.ach-card.is-unlocked .ach-card-backdrop img.loaded,.hasimio-tv .ach-card.is-unlocked .ach-card-backdrop img{opacity:.36}
+.ach-card.is-unlocked .ach-card-backdrop img.loaded,.hasimio-tv .ach-card.is-unlocked .ach-card-backdrop img{opacity:.38}
 .ach-card.is-locked .ach-card-backdrop img.loaded{opacity:.17;filter:saturate(.3)}
 .ach-card-backdrop::after{
   content:'';position:absolute;inset:0;
@@ -181,20 +274,29 @@
 .ach-card-titles{min-width:0}
 .ach-grand-kicker{
   display:inline-flex;align-items:center;gap:6px;margin-bottom:3px;
-  font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#a6a6a6;
+  font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#a8a8a8;
 }
-.ach-card.is-unlocked .ach-grand-kicker{color:#e6e6e6}
+.ach-card.is-unlocked .ach-grand-kicker{color:#f3d27d}
 .ach-card-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
 .ach-card-title-row h2{
   font-family:'Manrope Variable',Manrope,sans-serif;
   font-size:23px;font-weight:700;letter-spacing:-.4px;line-height:1.2;color:#f4f4f4;
 }
 .ach-pill{
-  display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 10px;
+  display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 11px;
   border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;
 }
-.ach-pill.is-unlocked{background:#f2f2f2;color:#111;font-weight:700}
-.ach-pill.is-progress{background:#2b2b2b;color:#dfdfdf}
+.ach-pill.is-unlocked{
+  background:linear-gradient(135deg,#fff5cc 0%,#ecc563 52%,#fae29a 100%);
+  color:#1a1204;font-weight:700;
+  box-shadow:0 0 16px #efc96c40,inset 0 1px 0 #ffffffd9;
+}
+.ach-pill.is-grand-unlocked{
+  background:linear-gradient(135deg,#ffffff 0%,#fef1c4 48%,#f0cb6e 100%);
+  color:#161105;font-weight:700;
+  box-shadow:0 0 22px #f2cd7254,inset 0 1px 0 #fff;
+}
+.ach-pill.is-progress{background:#2b2b2b;color:#e4e4e4;border:1px solid #3c3c3c}
 .ach-pill.is-locked{background:#222;color:#9a9a9a}
 .ach-card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;margin-top:5px;font-size:13px;color:#b2b2b2;font-variant-numeric:tabular-nums}
 .ach-card-meta>b{font-weight:600;color:#e4e4e4}
@@ -212,21 +314,28 @@
 
 .ach-meter{display:flex;align-items:center;gap:14px}
 .ach-meter-track{flex:1;height:6px;border-radius:999px;background:#ffffff1a;overflow:hidden}
-.ach-meter-track>span{display:block;height:100%;border-radius:inherit;background:#d6d6d6;transition:width .35s ease}
-.ach-card.is-unlocked .ach-meter-track>span{background:#f2f2f2}
+.ach-meter-track>span{
+  display:block;height:100%;border-radius:inherit;
+  background:linear-gradient(90deg,#b8b8b8,#f2f2f2);
+  transition:width .35s ease;
+}
+.ach-card.is-unlocked .ach-meter-track>span{
+  background:linear-gradient(90deg,#c59230 0%,#f2cf78 52%,#fff6d6 100%);
+  box-shadow:0 0 12px #f2cf7866;
+}
 .ach-meter-label{font-size:13px;font-weight:600;color:#c2c2c2;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ach-card.is-unlocked .ach-meter-label{color:#fff}
+.ach-card.is-unlocked .ach-meter-label{color:#fae29b}
 .achievements-page .ach-jump-next{
   min-height:30px;padding:4px 10px;border:0;border-radius:8px;
   background:#282828;color:#dedede;font-size:12px;font-weight:600;white-space:nowrap;
 }
 .achievements-page .ach-jump-next:hover{background:#383838;color:#fff}
 
-/* ---------- Milestone Sub-Achievements Grid ---------- */
+/* ---------- Milestone Sub-Achievements Grid (Shiny Collectible Badges) ---------- */
 .ach-milestones{display:flex;flex-direction:column;gap:12px}
 .ach-milestones-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}
-.ach-milestones-label{display:flex;align-items:baseline;gap:10px}
-.ach-milestones-label h3{font-family:'Manrope Variable',Manrope,sans-serif;font-size:15px;font-weight:700;color:#e8e8e8}
+.ach-milestones-label{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ach-milestones-label h3{font-family:'Manrope Variable',Manrope,sans-serif;font-size:15px;font-weight:700;color:#ececec}
 .ach-milestones-label span{font-size:12px;color:#9e9e9e;font-variant-numeric:tabular-nums}
 .ach-milestones-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .achievements-page .ach-inline-btn{
@@ -237,28 +346,45 @@
 .achievements-page .ach-inline-btn.is-accent{background:#e6e6e6;color:#141414}
 .achievements-page .ach-inline-btn.is-accent:hover{background:#fff}
 
-.ach-milestones-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.ach-milestones-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(224px,1fr));gap:10px}
 .achievements-page .ach-milestone{
+  position:relative;overflow:hidden;
   display:flex;align-items:center;gap:11px;min-width:0;padding:10px 12px;
   border-radius:13px;background:#1d1d1dd1;border:1px solid #2d2d2d;
-  color:var(--text);text-align:left;transition:background-color .16s,border-color .16s,transform .16s;
+  color:var(--text);text-align:left;transition:background-color .18s,border-color .18s,transform .18s,box-shadow .18s;
 }
-.achievements-page .ach-milestone:hover{background:#262626;border-color:#444;transform:translateY(-1px)}
-.achievements-page .ach-milestone.is-unlocked{background:#212121de;border-color:#444}
-.achievements-page .ach-milestone.is-selected{background:#2b2b2b;border-color:#e8e8e8}
+.achievements-page .ach-milestone:hover{background:#252525;border-color:#4a4a4a;transform:translateY(-2px)}
+.achievements-page .ach-milestone.is-unlocked{
+  background:linear-gradient(150deg,#251f11e6 0%,#1b1a17e6 55%,#181818e6 100%);
+  border-color:#e4be605c;
+  box-shadow:0 4px 18px #e4be6018,inset 0 1px 0 #fff2be36;
+}
+.achievements-page .ach-milestone.is-unlocked::before{
+  content:'';position:absolute;top:0;right:12%;left:12%;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#f5d680a6,transparent);
+}
+.achievements-page .ach-milestone.is-unlocked:hover{
+  border-color:#f4d37e9e;
+  box-shadow:0 6px 24px #e4be602c,inset 0 1px 0 #fff2be52;
+}
+.achievements-page .ach-milestone.is-selected{
+  background:#2a2a2a;border-color:#f2d382;box-shadow:0 0 0 1px #f2d38266;
+}
 .ach-milestone-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
 .ach-milestone-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .ach-milestone-top>strong{font-size:13px;font-weight:700;color:#f0f0f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-milestone.is-unlocked .ach-milestone-top>strong{color:#fff6d6}
 .ach-milestone-top>small{font-size:12px;font-weight:600;color:#9e9e9e;font-variant-numeric:tabular-nums;flex:none;display:inline-flex;align-items:center;gap:3px}
-.ach-milestone.is-unlocked .ach-milestone-top>small{color:#f2f2f2}
+.ach-milestone.is-unlocked .ach-milestone-top>small{color:#f5d680}
 .ach-milestone-info>span{font-size:12px;color:#989898;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-milestone.is-unlocked .ach-milestone-info>span{color:#cbb886}
 .ach-milestone-bar{display:block;height:3px;border-radius:999px;background:#ffffff17;overflow:hidden;margin-top:5px}
-.ach-milestone-bar>i{display:block;height:100%;border-radius:inherit;background:#bcbcbc;transition:width .3s ease}
-.ach-milestone.is-unlocked .ach-milestone-bar>i{background:#f2f2f2}
+.ach-milestone-bar>i{display:block;height:100%;border-radius:inherit;background:#bdbdbd;transition:width .3s ease}
+.ach-milestone.is-unlocked .ach-milestone-bar>i{background:linear-gradient(90deg,#c59230,#f5d680,#fff4cc)}
 
 .ach-rail-banner{
   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
-  padding:10px 14px;border-radius:12px;background:#222222d9;border:1px solid #353535;
+  padding:10px 14px;border-radius:12px;background:#222222d9;border:1px solid #3c3c3c;
 }
 .ach-rail-banner-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13px;color:#bcbcbc}
 .ach-rail-banner-text strong{font-family:'Manrope Variable',Manrope,sans-serif;font-size:14px;font-weight:700;color:#fff}
@@ -291,8 +417,8 @@
 .ach-step-line{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:#2e2e2e;pointer-events:none;transition:background-color .25s}
 .ach-step-line.is-left{left:0;right:50%}
 .ach-step-line.is-right{left:50%;right:-16px}
-.ach-step-line.is-done{background:#dedede}
-.ach-step-line.is-leading{background:#787878}
+.ach-step-line.is-done{background:linear-gradient(90deg,#c99634,#f6dc8d)}
+.ach-step-line.is-leading{background:linear-gradient(90deg,#b48632,#6e6e6e)}
 .achievements-page .ach-node{
   position:relative;z-index:1;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;
   display:grid;place-items:center;border-radius:50%;border:0;
@@ -301,9 +427,13 @@
 }
 .achievements-page .ach-node::after{content:'';position:absolute;inset:-9px}
 .achievements-page .ach-node:hover{transform:scale(1.12);background:#3a3a3a;color:#fff}
-.achievements-page .ach-node.is-watched{background:#f2f2f2;color:#111}
-.achievements-page .ach-node.is-watched:hover{background:#fff}
-.achievements-page .ach-node.is-next{background:#181818;color:#fff;box-shadow:0 0 0 2px #f2f2f2}
+.achievements-page .ach-node.is-watched{
+  background:linear-gradient(135deg,#fff5cf 0%,#ecc563 55%,#c69330 100%);
+  color:#1a1204;
+  box-shadow:0 0 12px #efc96c45;
+}
+.achievements-page .ach-node.is-watched:hover{filter:brightness(1.08)}
+.achievements-page .ach-node.is-next{background:#181818;color:#fff4cc;box-shadow:0 0 0 2px #f2d27d,0 0 12px #f2d27d38}
 
 /* Film / series poster button */
 .ach-film-card{position:relative;display:flex;flex-direction:column;gap:9px;min-width:0}
@@ -313,11 +443,11 @@
   transition:transform .2s ease,box-shadow .2s ease;
 }
 .ach-film:hover .ach-poster-btn{transform:translateY(-4px);box-shadow:0 14px 30px #000b}
-.ach-film.is-next .ach-poster-btn{box-shadow:0 0 0 2px #e4e4e4,0 12px 26px #0009}
+.ach-film.is-next .ach-poster-btn{box-shadow:0 0 0 2px #f2d27d,0 0 24px #f2d27d30,0 12px 26px #0009}
 .ach-poster-art{position:absolute;inset:0;overflow:hidden;transition:filter .25s ease,transform .32s ease}
 .ach-film:hover .ach-poster-art{transform:scale(1.03)}
 .ach-film.is-locked .ach-poster-art{filter:saturate(.24) brightness(.64)}
-.ach-film.is-locked:hover .ach-poster-art{filter:saturate(.6) brightness(.85)}
+.ach-film.is-locked:hover .ach-poster-art{filter:saturate(.65) brightness(.88)}
 .ach-poster-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .2s ease}
 .ach-poster-art img.loaded,.hasimio-tv .ach-poster-art img{opacity:1}
 .ach-poster-art img.loaded+.ach-poster-fallback{opacity:0}
@@ -344,7 +474,8 @@
   background:#0e0e0ec9;color:#dcdcdc;border:1px solid #ffffff24;
   font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
 }
-.ach-film.is-watched .ach-order-tag,.ach-film.is-next .ach-order-tag{background:#f2f2f2;color:#111;border-color:transparent}
+.ach-film.is-watched .ach-order-tag{background:linear-gradient(135deg,#fff5cc,#ebc462);color:#1a1204;border-color:transparent}
+.ach-film.is-next .ach-order-tag{background:#f2f2f2;color:#111;border-color:transparent}
 .ach-type-tag{
   position:absolute;left:8px;bottom:8px;z-index:2;
   display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;
@@ -354,7 +485,7 @@
 .ach-next-badge{
   position:absolute;top:8px;right:8px;z-index:2;
   display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;
-  background:#f2f2f2;color:#111;font-size:12px;font-weight:700;box-shadow:0 2px 8px #0008;
+  background:linear-gradient(135deg,#fff5cc,#f0c969);color:#1a1204;font-size:12px;font-weight:700;box-shadow:0 2px 10px #0008;
 }
 .achievements-page .ach-poster-check{
   position:absolute;top:7px;right:7px;z-index:3;
@@ -363,19 +494,23 @@
   background:#141414d9;color:#ededed;border:1px solid #ffffff38;
   opacity:0;transition:opacity .15s,background-color .15s,color .15s;
 }
-.achievements-page .ach-poster-check.is-watched{background:#f2f2f2;color:#111;border-color:#f2f2f2;opacity:1}
+.achievements-page .ach-poster-check.is-watched{
+  background:linear-gradient(135deg,#fff5cf,#ebc462);
+  color:#1a1204;border-color:#fff2be;opacity:1;
+  box-shadow:0 0 10px #efc96c52;
+}
 .ach-film:hover .ach-poster-check,.ach-film:focus-within .ach-poster-check{opacity:1}
 .achievements-page .ach-poster-check:hover{background:#fff;color:#111;border-color:#fff}
 .ach-film.is-next:not(:hover):not(:focus-within) .ach-poster-check{opacity:0}
 .ach-film.is-next:hover .ach-next-badge,.ach-film.is-next:focus-within .ach-next-badge{opacity:0}
 .ach-poster-progress{position:absolute;right:0;bottom:0;left:0;z-index:2;height:4px;background:#ffffff42}
-.ach-poster-progress>span{display:block;height:100%;background:#f2f2f2}
+.ach-poster-progress>span{display:block;height:100%;background:linear-gradient(90deg,#d8ad46,#fff1be)}
 
 .ach-film-caption{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 2px}
 .ach-film-caption>strong{font-size:14px;font-weight:600;color:#ededed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ach-film-caption>small{font-size:12px;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.ach-film.is-next .ach-film-caption>small{color:#f2f2f2;font-weight:600}
-.ach-film.is-watched .ach-film-caption>small{color:#c9c9c9}
+.ach-film.is-next .ach-film-caption>small{color:#f6dc8d;font-weight:600}
+.ach-film.is-watched .ach-film-caption>small{color:#d4c8a6}
 
 /* ---------- Compact card specifics ---------- */
 .ach-card.is-compact .ach-card-inner{height:100%;justify-content:space-between;padding:22px;gap:16px}
@@ -389,13 +524,17 @@
   color:#b5b5b5;font-size:12px;font-weight:600;
 }
 .achievements-page .ach-compact-pill:hover{background:#2d2d2d;color:#fff}
-.achievements-page .ach-compact-pill.is-unlocked{background:#f2f2f2;border-color:#f2f2f2;color:#111}
+.achievements-page .ach-compact-pill.is-unlocked{
+  background:linear-gradient(135deg,#fff4c7,#ecc462);
+  border-color:#ffefc0;color:#1a1204;
+  box-shadow:0 0 12px #efc96c38;
+}
 .ach-compact-stepper{display:flex;flex-direction:column;gap:8px}
 .ach-stepper-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#a8a8a8;font-variant-numeric:tabular-nums}
 .ach-stepper-caption>span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ach-stepper-caption>b{color:#e6e6e6;font-weight:600;flex:none}
 .ach-compact-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:2px}
-.ach-compact-done{font-size:13px;color:#c9c9c9;font-weight:500}
+.ach-compact-done{font-size:13px;color:#f2d482;font-weight:600}
 
 /* ---------- Empty filter state ---------- */
 .ach-empty{padding:44px 20px;border-radius:20px;background:var(--ach-surface);border:1px solid var(--ach-border);text-align:center;color:#a8a8a8}
@@ -403,7 +542,7 @@
 .ach-empty p{font-size:14px}
 .ach-empty button{margin-top:16px}
 
-/* ---------- Ordered checklist dialog (matching Hasimio detail-dialog) ---------- */
+/* ---------- Ordered checklist dialog ---------- */
 .ach-dialog{
   border:1px solid #484848;border-radius:14px;background:#181818;color:#ededed;
   padding:0;margin:auto;width:min(840px,calc(100vw - 32px));max-height:88dvh;
@@ -431,11 +570,11 @@
 }
 .ach-dialog-banner-row{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
 .ach-dialog-banner-info{min-width:0;flex:1 1 240px}
-.ach-dialog-kicker{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#bcbcbc}
+.ach-dialog-kicker{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e5c36d}
 .ach-dialog-banner-info h2{font-family:'Manrope Variable',Manrope,sans-serif;font-size:24px;font-weight:700;color:#fff;margin-top:3px}
 .ach-dialog-banner-info p{font-size:14px;color:#c9c9c9;margin-top:4px;line-height:1.45}
 .ach-dialog-score{text-align:right;font-variant-numeric:tabular-nums}
-.ach-dialog-score strong{display:block;font-family:'Manrope Variable',Manrope,sans-serif;font-size:30px;font-weight:800;line-height:1;color:#fff}
+.ach-dialog-score strong{display:block;font-family:'Manrope Variable',Manrope,sans-serif;font-size:30px;font-weight:800;line-height:1;color:#fff6d6}
 .ach-dialog-score span{display:block;margin-top:4px;font-size:12px;color:#b8b8b8}
 .ach-dialog-order-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;font-size:13px;color:#bdbdbd}
 .ach-dialog .ach-order-toggle button{
@@ -452,14 +591,14 @@
   transition:background-color .15s,border-color .15s;
 }
 .ach-check-row:hover{background:#262626}
-.ach-check-row.is-next{background:#262626;border-color:#4b4b4b}
+.ach-check-row.is-next{background:#262626;border-color:#e5be6266}
 .ach-check-num{
   width:32px;height:32px;border-radius:8px;flex:none;
   display:grid;place-items:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
   background:#2c2c2c;color:#a8a8a8;
 }
-.ach-check-row.is-watched .ach-check-num{background:#f2f2f2;color:#111}
-.ach-check-row.is-next .ach-check-num{background:#424242;color:#fff}
+.ach-check-row.is-watched .ach-check-num{background:linear-gradient(135deg,#fff4c7,#ebc462);color:#1a1204}
+.ach-check-row.is-next .ach-check-num{background:#424242;color:#fff4cc}
 .ach-check-thumb{
   position:relative;width:38px;height:56px;border-radius:6px;flex:none;overflow:hidden;background:#2a2a2a;
 }
@@ -498,12 +637,15 @@
   width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
   border:2px solid #6b6b6b;color:transparent;transition:background-color .15s,border-color .15s,color .15s;
 }
-.ach-toggle-btn:hover .ach-toggle-circle{border-color:#d4d4d4}
-.ach-toggle-btn[aria-pressed=true] .ach-toggle-circle{background:#f2f2f2;border-color:#f2f2f2;color:#111}
+.ach-toggle-btn:hover .ach-toggle-circle{border-color:#e8c76f}
+.ach-toggle-btn[aria-pressed=true] .ach-toggle-circle{
+  background:linear-gradient(135deg,#fff4c7,#ebc462);
+  border-color:#ffefc0;color:#1a1204;
+  box-shadow:0 0 10px #efc96c45;
+}
 
 /* ---------- Responsive container breakpoints ---------- */
 @container(max-width:1100px){
-  .ach-shelf{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ach-hero-lead>strong{font-size:56px}
 }
 @container(max-width:860px){
@@ -519,7 +661,7 @@
   .ach-hero-lead>strong{font-size:46px;letter-spacing:-1.8px}
   .ach-hero-ring{width:100%;justify-content:space-between}
   .ach-ring-meta{text-align:left}
-  .ach-shelf{grid-template-columns:minmax(0,1fr);gap:10px}
+  .achievements-page .ach-trophy-chip{width:224px}
   .ach-milestones-grid{grid-template-columns:minmax(0,1fr)}
   .ach-card-inner{padding:18px 16px}
   .ach-film{width:130px}
@@ -530,7 +672,7 @@
 }
 
 @media(prefers-reduced-motion:reduce){
-  .ach-rail{scroll-behavior:auto}
+  .ach-rail,.ach-shelf{scroll-behavior:auto}
   .ach-medallion,.ach-card,.ach-poster-art,.ach-poster-btn,.ach-ring-fill,.ach-meter-track>span{transition:none}
-  .ach-medallion.just-unlocked{animation:none}
+  .ach-medallion.just-unlocked,.ach-medallion.is-unlocked .ach-medallion-shine::after{animation:none}
 }
