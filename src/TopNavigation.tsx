@@ -6,7 +6,7 @@ import {deviceSync} from './device-sync';
 // Desktop navigation (computers only; the TV keeps its rail and phones their
 // tab bar). The pages people move between sit in the top bar; the rest, which
 // are visited now and then, sit in the profile menu.
-const pages=['Discover','Live TV','Library','Progress','Calendar'];
+const pages=['Discover','Live TV','Library','Progress','Achievements','Calendar'];
 const menuPages=[{name:'Extensions',icon:Puzzle},{name:'Sync devices',icon:MonitorSmartphone},{name:'Settings',icon:Settings}];
 
 export function TopNavigation({page,onNavigate}:{page:string;onNavigate:(page:string)=>void}){

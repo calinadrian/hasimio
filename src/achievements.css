@@ -1,0 +1,443 @@
+/* Movie Series Achievements: neutral black/grey Hasimio cinema design.
+   Colour comes from real movie posters & backdrops; controls stay monochrome. */
+.achievements-page{
+  --ach-surface:#161616;
+  --ach-surface-raised:#1c1c1c;
+  --ach-inset:#242424;
+  --ach-hover:#2e2e2e;
+  --ach-border:#262626;
+  width:100%;
+  container-type:inline-size;
+}
+.achievements-header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px 20px;margin-bottom:24px}
+.achievements-header>.section-intro{margin:0}
+
+/* ---------- Hero banner ---------- */
+.ach-hero{
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:26px;
+  min-height:270px;margin-bottom:28px;padding:34px 36px 32px;
+  border-radius:24px;background:#111;border:1px solid #222;
+}
+.ach-hero-art{position:absolute;inset:0 0 0 auto;width:70%;max-width:1080px;z-index:-2}
+.ach-hero-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 26%;opacity:0;transition:opacity .35s ease}
+.ach-hero-art img.loaded,.hasimio-tv .ach-hero-art img{opacity:.78}
+.ach-hero-art::after{
+  content:'';position:absolute;inset:0;
+  background:
+    linear-gradient(90deg,#111 0%,#111111e8 22%,#11111199 48%,#1111112e 78%,#11111100 100%),
+    linear-gradient(0deg,#111 0%,#111111b3 24%,#11111100 65%);
+}
+.ach-hero-wash{position:absolute;inset:0;z-index:-3;pointer-events:none}
+.ach-hero-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px}
+.ach-hero-lead{display:flex;flex-direction:column;gap:4px}
+.ach-hero-lead>span{font-size:14px;font-weight:600;color:#cfcfcf}
+.ach-hero-lead>strong{
+  font-family:'Manrope Variable',Manrope,sans-serif;
+  font-size:66px;font-weight:750;line-height:1;letter-spacing:-2.4px;
+  font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 2px 24px #0006;
+}
+.ach-hero-lead>strong small{
+  margin-left:6px;font-size:.38em;font-weight:600;letter-spacing:-.4px;color:#b8b8b8;
+}
+.ach-hero-lead>p{margin-top:8px;max-width:54ch;font-size:14px;line-height:1.55;color:#bcbcbc}
+
+.ach-hero-ring{
+  display:flex;align-items:center;gap:16px;
+  padding:14px 18px;border-radius:18px;
+  background:#ffffff0f;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  border:1px solid #ffffff14;
+}
+.ach-ring-meta{text-align:right;font-variant-numeric:tabular-nums}
+.ach-ring-meta>strong{display:block;font-size:14px;font-weight:600;color:#f2f2f2}
+.ach-ring-meta>span{display:block;margin-top:2px;font-size:12px;color:#b5b5b5}
+.ach-ring-wrap{position:relative;width:54px;height:54px;display:grid;place-items:center;flex:none}
+.ach-ring-wrap svg{width:54px;height:54px;transform:rotate(-90deg)}
+.ach-ring-wrap span{position:absolute;font-size:13px;font-weight:700;color:#f2f2f2;font-variant-numeric:tabular-nums}
+.ach-ring-track{fill:none;stroke:#ffffff1f;stroke-width:4.5}
+.ach-ring-fill{fill:none;stroke:#f2f2f2;stroke-width:4.5;stroke-linecap:round;transition:stroke-dashoffset .4s ease}
+
+.ach-hero-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:860px}
+.ach-stat{
+  min-width:0;display:flex;flex-direction:column;gap:4px;
+  padding:14px 18px;border-radius:16px;
+  background:#ffffff0f;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+}
+.ach-stat>span{font-size:13px;color:#b5b5b5}
+.ach-stat>strong{
+  font-family:'Manrope Variable',Manrope,sans-serif;
+  font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.4px;
+  font-variant-numeric:tabular-nums;color:#fff;
+}
+.ach-stat>strong small{font-size:14px;font-weight:500;color:#a8a8a8;margin-left:3px}
+
+/* ---------- Trophy shelf quick-jump strip ---------- */
+.ach-shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:28px}
+.achievements-page .ach-trophy-chip{
+  display:flex;align-items:center;gap:14px;min-width:0;padding:13px 15px;
+  border-radius:16px;background:var(--ach-surface);border:1px solid var(--ach-border);
+  color:var(--text);text-align:left;transition:background-color .18s,border-color .18s,transform .18s;
+}
+.achievements-page .ach-trophy-chip:hover{background:#1f1f1f;border-color:#3a3a3a;transform:translateY(-2px)}
+.achievements-page .ach-trophy-chip.is-unlocked{border-color:#ffffff33}
+.achievements-page .ach-trophy-chip.is-unlocked:hover{border-color:#ffffff52}
+.ach-trophy-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.ach-trophy-info>strong{font-family:'Manrope Variable',Manrope,sans-serif;font-size:15px;font-weight:700;color:#f2f2f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-trophy-info>span{font-size:12px;color:#9c9c9c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-trophy-meter{display:flex;align-items:center;gap:8px;margin-top:6px}
+.ach-trophy-meter>i{flex:1;height:4px;border-radius:999px;background:#ffffff1a;overflow:hidden;display:block}
+.ach-trophy-meter>i>b{display:block;height:100%;border-radius:inherit;background:#d8d8d8;transition:width .3s ease}
+.ach-trophy-chip.is-unlocked .ach-trophy-meter>i>b{background:#f2f2f2}
+.ach-trophy-meter>small{font-size:12px;font-weight:600;color:#bcbcbc;font-variant-numeric:tabular-nums}
+.ach-trophy-chip.is-unlocked .ach-trophy-meter>small{color:#fff}
+
+/* ---------- Engraved franchise medallions ---------- */
+.ach-medallion{
+  position:relative;display:grid;place-items:center;flex:none;
+  width:52px;height:52px;border-radius:15px;
+  transition:transform .3s ease,box-shadow .3s ease,background .3s ease,border-color .3s ease,color .3s ease;
+}
+.ach-medallion.is-sm{width:46px;height:46px;border-radius:13px}
+.ach-medallion.is-lg{width:62px;height:62px;border-radius:17px}
+.ach-medallion svg{width:56%;height:56%}
+.ach-medallion.is-locked{background:linear-gradient(145deg,#222,#171717);border:1px solid #303030;color:#6f6f6f}
+.ach-medallion.is-progress{background:linear-gradient(145deg,#2c2c2c,#1b1b1b);border:1px solid #4a4a4a;color:#dcdcdc}
+.ach-medallion.is-unlocked{
+  background:linear-gradient(145deg,#f6f6f6 0%,#d6d6d6 52%,#aaaaaa 100%);
+  border:1px solid #fff;color:#111;
+  box-shadow:0 6px 24px #ffffff26,inset 0 1px 0 #ffffffe0;
+}
+@keyframes ach-unlock-pop{0%{transform:scale(.9)}50%{transform:scale(1.09)}100%{transform:scale(1)}}
+.ach-medallion.just-unlocked{animation:ach-unlock-pop .45s cubic-bezier(.22,1,.36,1)}
+
+/* ---------- Toolbar: filters + layout toggle ---------- */
+.ach-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.ach-segmented{display:inline-flex;flex-wrap:wrap;gap:3px;padding:4px;border-radius:14px;background:#1c1c1c}
+.achievements-page .ach-segmented button{
+  display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;
+  border:0;border-radius:10px;background:transparent;color:#bcbcbc;font-size:14px;font-weight:600;
+}
+.achievements-page .ach-segmented button:hover:not([aria-pressed=true]){background:#2a2a2a;color:#f2f2f2}
+.achievements-page .ach-segmented button[aria-pressed=true]{background:#494949;color:#fff}
+.achievements-page .ach-segmented button>span{font-size:12px;font-weight:400;opacity:.8;font-variant-numeric:tabular-nums}
+
+/* ---------- Saga cards (Ordered Timelines & Compact Cards) ---------- */
+.ach-list{display:flex;flex-direction:column;gap:22px}
+.ach-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+
+.ach-card{
+  position:relative;isolation:isolate;overflow:hidden;
+  border-radius:20px;background:var(--ach-surface);border:1px solid var(--ach-border);
+  transition:border-color .22s ease,box-shadow .22s ease;
+}
+.ach-card:hover{border-color:#3a3a3a}
+.ach-card.is-unlocked{
+  background:#181818;border-color:#ffffff38;
+  box-shadow:inset 0 1px 0 #ffffff1c,0 16px 40px #0006;
+}
+.ach-card.is-unlocked:hover{border-color:#ffffff52}
+.ach-card-wash{position:absolute;inset:0;z-index:-2;pointer-events:none;transition:opacity .35s ease}
+.ach-card.is-locked .ach-card-wash{opacity:.48}
+.ach-card-backdrop{position:absolute;top:0;right:0;width:62%;height:210px;z-index:-1;pointer-events:none;overflow:hidden}
+.ach-card-backdrop img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 28%;opacity:0;transition:opacity .35s ease}
+.ach-card-backdrop img.loaded,.hasimio-tv .ach-card-backdrop img{opacity:.38}
+.ach-card.is-unlocked .ach-card-backdrop img.loaded,.hasimio-tv .ach-card.is-unlocked .ach-card-backdrop img{opacity:.52}
+.ach-card.is-locked .ach-card-backdrop img.loaded{opacity:.22;filter:saturate(.35)}
+.ach-card-backdrop::after{
+  content:'';position:absolute;inset:0;
+  background:
+    linear-gradient(90deg,#161616 0%,#161616d6 26%,#16161659 64%,#16161600 100%),
+    linear-gradient(0deg,#161616 0%,#161616b8 38%,#16161600 100%);
+}
+.ach-card.is-unlocked .ach-card-backdrop::after{
+  background:
+    linear-gradient(90deg,#181818 0%,#181818d6 26%,#18181859 64%,#18181800 100%),
+    linear-gradient(0deg,#181818 0%,#181818b8 38%,#18181800 100%);
+}
+
+.ach-card-inner{padding:24px 26px 22px;display:flex;flex-direction:column;gap:18px}
+.ach-card-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px}
+.ach-card-identity{display:flex;align-items:flex-start;gap:16px;min-width:0;flex:1 1 320px}
+.ach-card-titles{min-width:0}
+.ach-card-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.ach-card-title-row h2{
+  font-family:'Manrope Variable',Manrope,sans-serif;
+  font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.2;color:#f4f4f4;
+}
+.ach-pill{
+  display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 10px;
+  border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;
+}
+.ach-pill.is-unlocked{background:#f2f2f2;color:#111;font-weight:700}
+.ach-pill.is-progress{background:#2b2b2b;color:#dfdfdf}
+.ach-pill.is-locked{background:#222;color:#9a9a9a}
+.ach-card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;margin-top:5px;font-size:13px;color:#adadad;font-variant-numeric:tabular-nums}
+.ach-card-meta>b{font-weight:600;color:#dedede}
+
+.ach-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-left:auto}
+.ach-order-toggle{display:inline-flex;padding:3px;border-radius:11px;background:#202020;border:1px solid #323232}
+.achievements-page .ach-order-toggle button{
+  min-height:36px;padding:6px 11px;border:0;border-radius:8px;
+  background:transparent;color:#a8a8a8;font-size:12px;font-weight:600;white-space:nowrap;
+}
+.achievements-page .ach-order-toggle button:hover:not([aria-pressed=true]){color:#f2f2f2}
+.achievements-page .ach-order-toggle button[aria-pressed=true]{background:#484848;color:#fff}
+.achievements-page .ach-action-primary{min-height:42px;padding:9px 16px;font-size:14px}
+.achievements-page .ach-action-secondary{min-height:42px;padding:9px 14px;font-size:14px}
+
+.ach-meter{display:flex;align-items:center;gap:14px}
+.ach-meter-track{flex:1;height:6px;border-radius:999px;background:#ffffff1a;overflow:hidden}
+.ach-meter-track>span{display:block;height:100%;border-radius:inherit;background:#d6d6d6;transition:width .35s ease}
+.ach-card.is-unlocked .ach-meter-track>span{background:#f2f2f2}
+.ach-meter-label{font-size:13px;font-weight:600;color:#c2c2c2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ach-card.is-unlocked .ach-meter-label{color:#fff}
+
+/* ---------- Ordered Film Rail ---------- */
+.ach-rail-wrap{position:relative}
+.ach-rail{
+  display:flex;gap:16px;overflow-x:auto;padding:4px 2px 6px;
+  scrollbar-width:none;scroll-behavior:smooth;
+}
+.ach-rail::-webkit-scrollbar{display:none}
+.achievements-page .ach-rail-arrow{
+  position:absolute;top:52%;transform:translateY(-50%);z-index:4;
+  width:40px;min-width:40px;height:40px;min-height:40px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:50%;background:#181818eb;border:1px solid #3c3c3c;color:#f2f2f2;
+  box-shadow:0 8px 24px #000b;opacity:0;transition:opacity .18s,background-color .15s;
+}
+.achievements-page .ach-rail-arrow:hover{background:#323232;color:#fff}
+.ach-rail-arrow.is-left{left:8px}
+.ach-rail-arrow.is-right{right:8px}
+@media(hover:hover){
+  .ach-rail-wrap:hover .ach-rail-arrow,.ach-rail-wrap:focus-within .ach-rail-arrow{opacity:1}
+}
+@media(hover:none){.ach-rail-arrow{display:none}}
+
+.ach-film{flex:none;width:152px;display:flex;flex-direction:column}
+/* Connecting numbered timeline track */
+.ach-step-track{position:relative;display:flex;align-items:center;justify-content:center;height:28px;margin-bottom:10px}
+.ach-step-line{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:#2e2e2e;pointer-events:none;transition:background-color .25s}
+.ach-step-line.is-left{left:0;right:50%}
+.ach-step-line.is-right{left:50%;right:-16px}
+.ach-step-line.is-done{background:#dedede}
+.ach-step-line.is-leading{background:#787878}
+.achievements-page .ach-node{
+  position:relative;z-index:1;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;
+  display:grid;place-items:center;border-radius:50%;border:0;
+  background:#262626;color:#9a9a9a;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+  transition:transform .16s,background-color .18s,color .18s,box-shadow .18s;
+}
+.achievements-page .ach-node::after{content:'';position:absolute;inset:-9px}
+.achievements-page .ach-node:hover{transform:scale(1.12);background:#3a3a3a;color:#fff}
+.achievements-page .ach-node.is-watched{background:#f2f2f2;color:#111}
+.achievements-page .ach-node.is-watched:hover{background:#fff}
+.achievements-page .ach-node.is-next{background:#181818;color:#fff;box-shadow:0 0 0 2px #f2f2f2}
+
+/* Film poster button */
+.ach-film-card{position:relative;display:flex;flex-direction:column;gap:9px;min-width:0}
+.achievements-page .ach-poster-btn{
+  position:relative;display:block;width:100%;aspect-ratio:2/3;padding:0;overflow:hidden;
+  border:0;border-radius:10px;background:#1c1c1c;color:#fff;text-align:left;
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.ach-film:hover .ach-poster-btn{transform:translateY(-4px);box-shadow:0 14px 30px #000b}
+.ach-film.is-next .ach-poster-btn{box-shadow:0 0 0 2px #e4e4e4,0 12px 26px #0009}
+.ach-poster-art{position:absolute;inset:0;overflow:hidden;transition:filter .25s ease,transform .32s ease}
+.ach-film:hover .ach-poster-art{transform:scale(1.03)}
+.ach-film.is-locked .ach-poster-art{filter:saturate(.24) brightness(.64)}
+.ach-film.is-locked:hover .ach-poster-art{filter:saturate(.6) brightness(.85)}
+.ach-poster-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .2s ease}
+.ach-poster-art img.loaded,.hasimio-tv .ach-poster-art img{opacity:1}
+.ach-poster-art img.loaded+.ach-poster-fallback{opacity:0}
+.ach-poster-fallback{
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px;
+  background:
+    radial-gradient(120% 70% at 10% 0%,hsl(var(--tint) 34% 30% / .9),transparent 65%),
+    linear-gradient(168deg,hsl(var(--tint) 18% 18%),hsl(var(--tint) 12% 8%));
+  transition:opacity .2s ease;
+}
+.ach-poster-fallback>svg{color:#ffffff52;align-self:flex-end}
+.ach-poster-fallback>strong{
+  font-family:'Manrope Variable',Manrope,sans-serif;font-size:15px;font-weight:750;line-height:1.18;
+  color:#f2f2f2;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;
+}
+.ach-poster-shade{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(0deg,#000000d9 0%,#00000033 34%,#00000000 62%,#0000004d 100%);
+}
+.ach-order-tag{
+  position:absolute;top:8px;left:8px;z-index:2;
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:28px;height:22px;padding:0 7px;border-radius:7px;
+  background:#0e0e0ec9;color:#dcdcdc;border:1px solid #ffffff24;
+  font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.ach-film.is-watched .ach-order-tag,.ach-film.is-next .ach-order-tag{background:#f2f2f2;color:#111;border-color:transparent}
+.ach-next-badge{
+  position:absolute;top:8px;right:8px;z-index:2;
+  display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;
+  background:#f2f2f2;color:#111;font-size:12px;font-weight:700;box-shadow:0 2px 8px #0008;
+}
+.achievements-page .ach-poster-check{
+  position:absolute;top:7px;right:7px;z-index:3;
+  width:28px;min-width:28px;height:28px;min-height:28px;padding:0;
+  display:grid;place-items:center;border-radius:50%;
+  background:#141414d9;color:#ededed;border:1px solid #ffffff38;
+  opacity:0;transition:opacity .15s,background-color .15s,color .15s;
+}
+.achievements-page .ach-poster-check.is-watched{background:#f2f2f2;color:#111;border-color:#f2f2f2;opacity:1}
+.ach-film:hover .ach-poster-check,.ach-film:focus-within .ach-poster-check{opacity:1}
+.achievements-page .ach-poster-check:hover{background:#fff;color:#111;border-color:#fff}
+.ach-film.is-next:not(:hover):not(:focus-within) .ach-poster-check{opacity:0}
+.ach-film.is-next:hover .ach-next-badge,.ach-film.is-next:focus-within .ach-next-badge{opacity:0}
+.ach-poster-progress{position:absolute;right:0;bottom:0;left:0;z-index:2;height:4px;background:#ffffff42}
+.ach-poster-progress>span{display:block;height:100%;background:#f2f2f2}
+
+.ach-film-caption{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 2px}
+.ach-film-caption>strong{font-size:14px;font-weight:600;color:#ededed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-film-caption>small{font-size:12px;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ach-film.is-next .ach-film-caption>small{color:#f2f2f2;font-weight:600}
+.ach-film.is-watched .ach-film-caption>small{color:#c9c9c9}
+
+/* ---------- Compact card specifics ---------- */
+.ach-card.is-compact .ach-card-inner{height:100%;justify-content:space-between;padding:22px;gap:16px}
+.ach-card.is-compact .ach-card-backdrop{height:150px;width:66%}
+.ach-compact-head{display:flex;align-items:flex-start;gap:14px}
+.ach-compact-head h2{font-family:'Manrope Variable',Manrope,sans-serif;font-size:19px;font-weight:700;color:#f4f4f4;line-height:1.25}
+.ach-compact-stepper{display:flex;flex-direction:column;gap:8px}
+.ach-stepper-bars{display:flex;gap:5px}
+.achievements-page .ach-stepper-bar{
+  flex:1;height:8px;min-height:8px;padding:0;border:0;border-radius:999px;
+  background:#ffffff1f;transition:background-color .18s,transform .15s;
+}
+.achievements-page .ach-stepper-bar:hover{background:#ffffff45;transform:scaleY(1.35)}
+.achievements-page .ach-stepper-bar.is-watched{background:#f2f2f2}
+.achievements-page .ach-stepper-bar.is-next{background:#949494;box-shadow:0 0 0 1px #ffffffa6}
+.ach-stepper-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#a8a8a8;font-variant-numeric:tabular-nums}
+.ach-stepper-caption>span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ach-stepper-caption>b{color:#e6e6e6;font-weight:600;flex:none}
+.ach-compact-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:2px}
+.ach-compact-done{font-size:13px;color:#c9c9c9;font-weight:500}
+
+/* ---------- Empty filter state ---------- */
+.ach-empty{padding:44px 20px;border-radius:20px;background:var(--ach-surface);border:1px solid var(--ach-border);text-align:center;color:#a8a8a8}
+.ach-empty h3{margin:10px 0 6px;font-size:18px;color:#f2f2f2}
+.ach-empty p{font-size:14px}
+.ach-empty button{margin-top:16px}
+
+/* ---------- Ordered checklist dialog (matching Hasimio detail-dialog) ---------- */
+.ach-dialog{
+  border:1px solid #484848;border-radius:14px;background:#181818;color:#ededed;
+  padding:0;margin:auto;width:min(820px,calc(100vw - 32px));max-height:88dvh;
+  overflow:auto;overscroll-behavior:contain;box-shadow:0 24px 64px #000000b8;
+}
+.ach-dialog::backdrop{background:#000000cc;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.ach-dialog-bar{
+  position:sticky;top:0;z-index:10;height:58px;padding:0 12px 0 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:#181818f2;border-bottom:1px solid #2b2b2b;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.ach-dialog-bar-title{display:flex;align-items:baseline;gap:10px;min-width:0}
+.ach-dialog-bar-title strong{font-family:'Manrope Variable',Manrope,sans-serif;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-dialog-bar-title span{font-size:13px;color:#a8a8a8;font-variant-numeric:tabular-nums;flex:none}
+
+.ach-dialog-banner{position:relative;isolation:isolate;overflow:hidden;padding:26px 24px 22px;border-bottom:1px solid #282828;background:#141414}
+.ach-dialog-banner-art{position:absolute;inset:0;z-index:-1;opacity:.45}
+.ach-dialog-banner-art img{width:100%;height:100%;object-fit:cover;object-position:center 28%;display:block}
+.ach-dialog-banner-art::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#141414f2 0%,#141414c4 45%,#14141466 100%),linear-gradient(0deg,#141414 0%,transparent 70%)}
+.ach-dialog-banner-row{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.ach-dialog-banner-info{min-width:0;flex:1 1 240px}
+.ach-dialog-kicker{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#bcbcbc}
+.ach-dialog-banner-info h2{font-family:'Manrope Variable',Manrope,sans-serif;font-size:24px;font-weight:700;color:#fff;margin-top:3px}
+.ach-dialog-banner-info p{font-size:14px;color:#c9c9c9;margin-top:4px;line-height:1.45}
+.ach-dialog-score{text-align:right;font-variant-numeric:tabular-nums}
+.ach-dialog-score strong{display:block;font-family:'Manrope Variable',Manrope,sans-serif;font-size:30px;font-weight:800;line-height:1;color:#fff}
+.ach-dialog-score span{display:block;margin-top:4px;font-size:12px;color:#b8b8b8}
+.ach-dialog-order-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;font-size:13px;color:#bdbdbd}
+
+.ach-checklist{padding:18px 20px 24px;display:flex;flex-direction:column;gap:8px}
+.ach-check-row{
+  display:flex;align-items:center;gap:14px;padding:10px 12px;
+  border-radius:12px;background:#1f1f1f;border:1px solid transparent;
+  transition:background-color .15s,border-color .15s;
+}
+.ach-check-row:hover{background:#262626}
+.ach-check-row.is-next{background:#262626;border-color:#4b4b4b}
+.ach-check-num{
+  width:32px;height:32px;border-radius:8px;flex:none;
+  display:grid;place-items:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+  background:#2c2c2c;color:#a8a8a8;
+}
+.ach-check-row.is-watched .ach-check-num{background:#f2f2f2;color:#111}
+.ach-check-row.is-next .ach-check-num{background:#424242;color:#fff}
+.ach-check-thumb{
+  position:relative;width:38px;height:56px;border-radius:6px;flex:none;overflow:hidden;background:#2a2a2a;
+}
+.ach-check-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ach-check-row.is-locked .ach-check-thumb img{filter:saturate(.25) brightness(.65)}
+.ach-check-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.ach-check-title{display:flex;align-items:center;gap:8px;min-width:0}
+.ach-check-title button{
+  padding:0;min-height:0;border:0;background:none;color:#f2f2f2;
+  font-size:15px;font-weight:600;text-align:left;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ach-check-title button:hover{text-decoration:underline;text-underline-offset:3px}
+.ach-check-meta{font-size:12px;color:#9f9f9f;font-variant-numeric:tabular-nums}
+.ach-check-actions{display:flex;align-items:center;gap:6px;flex:none}
+.ach-dialog .ach-catchup-btn{
+  min-height:36px;padding:6px 12px;border:0;border-radius:9px;
+  background:#303030;color:#e4e4e4;font-size:12px;font-weight:600;white-space:nowrap;
+}
+.ach-dialog .ach-catchup-btn:hover{background:#3e3e3e;color:#fff}
+.ach-dialog .ach-open-btn{
+  min-height:36px;padding:6px 11px;border:0;border-radius:9px;
+  background:#2a2a2a;color:#d6d6d6;font-size:12px;font-weight:600;white-space:nowrap;
+}
+.ach-dialog .ach-open-btn:hover{background:#383838;color:#fff}
+.ach-dialog .ach-toggle-btn{
+  width:44px;min-width:44px;height:44px;min-height:44px;padding:0;
+  display:grid;place-items:center;border:0;border-radius:50%;background:transparent;
+}
+.ach-dialog .ach-toggle-btn:hover{background:#ffffff14}
+.ach-toggle-circle{
+  width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+  border:2px solid #6b6b6b;color:transparent;transition:background-color .15s,border-color .15s,color .15s;
+}
+.ach-toggle-btn:hover .ach-toggle-circle{border-color:#d4d4d4}
+.ach-toggle-btn[aria-pressed=true] .ach-toggle-circle{background:#f2f2f2;border-color:#f2f2f2;color:#111}
+
+/* ---------- Responsive container breakpoints ---------- */
+@container(max-width:1100px){
+  .ach-shelf{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ach-hero-lead>strong{font-size:56px}
+}
+@container(max-width:860px){
+  .ach-grid{grid-template-columns:minmax(0,1fr)}
+  .ach-hero-art{inset:0;width:auto;max-width:none}
+  .ach-hero-art::after{background:linear-gradient(0deg,#111 0%,#111111d9 48%,#11111166 78%,#11111126 100%)}
+  .ach-hero-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ach-card-backdrop{width:100%}
+  .ach-card-actions{margin-left:0}
+}
+@container(max-width:560px){
+  .ach-hero{min-height:0;padding:24px 18px 22px;border-radius:20px;gap:20px}
+  .ach-hero-lead>strong{font-size:46px;letter-spacing:-1.8px}
+  .ach-hero-ring{width:100%;justify-content:space-between}
+  .ach-ring-meta{text-align:left}
+  .ach-shelf{grid-template-columns:minmax(0,1fr);gap:10px}
+  .ach-card-inner{padding:18px 16px}
+  .ach-film{width:130px}
+  .ach-segmented{width:100%}
+  .achievements-page .ach-segmented button{flex:1;justify-content:center;padding:8px 10px;font-size:13px}
+  .ach-check-row{flex-wrap:wrap;gap:10px}
+  .ach-check-actions{width:100%;justify-content:flex-end}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .ach-rail{scroll-behavior:auto}
+  .ach-medallion,.ach-card,.ach-poster-art,.ach-poster-btn,.ach-ring-fill,.ach-meter-track>span{transition:none}
+  .ach-medallion.just-unlocked{animation:none}
+}
