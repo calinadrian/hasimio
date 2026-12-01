@@ -18,7 +18,7 @@ import {runtimeSeconds} from './watch-time';
 import { EnginePanel, useEngine } from './EngineStatus';
 import { UpdateBanner, UpdatePanel, useUpdates } from './DesktopUpdates';
 import { exportLibrary, mergeLibrary, mergeTitleList, parseLibrary } from './library-transfer';
-import { achievementMovieMetas, newlyUnlockedAchievements } from './achievement-series';
+import { achievementTitleMetas, newlyUnlockedAchievements } from './achievement-series';
 import './styles.css';
 // Secondary tabs load on first use so startup parses far less JavaScript.
 const Calendar = React.lazy(() => import('./Calendar'));
@@ -241,7 +241,7 @@ export default function App() {
   const allGenres=useMemo(()=>[...new Set([...demo,...catalogs.flatMap(c => c.items),...library].flatMap(m => m.genres ?? []))].sort(),[catalogs,library]);
   const progressMetaMounted=useRef(false);
   useEffect(()=>{if(!progressMetaMounted.current){progressMetaMounted.current=true;return;}storeProgressTitles(progressMetadata);},[progressMetadata]);
-  const knownTitles = useMemo(() => {const known=[...progressMetadata,...library,...catalogs.flatMap(c => c.items),...demo,...openFilms,...achievementMovieMetas];return [...known,...progressTitleSeeds(history,known)];},[progressMetadata,catalogs,library,history]);
+  const knownTitles = useMemo(() => {const known=[...progressMetadata,...library,...catalogs.flatMap(c => c.items),...demo,...openFilms,...achievementTitleMetas];return [...known,...progressTitleSeeds(history,known)];},[progressMetadata,catalogs,library,history]);
   const cardMetadata=useMemo(()=>{const result=new Map<string,Meta>();for(const meta of knownTitles)for(const id of new Set([meta.id,...(meta.seasonIds??[])])){const key=progressKey(meta.type,id),previous=result.get(key);if(!previous||(meta.videos?.length??0)>(previous.videos?.length??0))result.set(key,meta);}return result;},[knownTitles]);
   const cardProgressCache=useMemo(()=>new Map<string,ReturnType<typeof titleProgress>>(),[cardMetadata,history]);
   const cardProgress=useCallback((meta:Meta)=>{const key=progressKey(meta.type,meta.id);if(cardProgressCache.has(key))return cardProgressCache.get(key);const value=titleProgress(cardMetadata.get(key)??meta,history);cardProgressCache.set(key,value);return value;},[cardMetadata,history,cardProgressCache]);
@@ -251,11 +251,12 @@ export default function App() {
     if(meta.type==='movie'){
       const target:WatchTarget={key,titleKey:key,videoId:meta.id};
       const before={[key]:savedProgress(key)};
-      const unlockedNow=!finished?newlyUnlockedAchievements(history,[meta.id]):[];
+      const unlockedNow=!finished?newlyUnlockedAchievements(history,[meta.id],knownTitles):[];
       setWatched([target],!finished);
       if(unlockedNow.length){
         const earned=unlockedNow[0];
-        notify(`Achievement unlocked · ${earned.achievementName} (${earned.title})`,()=>restoreProgress(before));
+        const extra=unlockedNow.length>1?` (+${unlockedNow.length-1} more)`:'';
+        notify(`${earned.isGrand?'Grand Achievement':'Achievement'} unlocked · ${earned.achievementName} (${earned.title})${extra}`,()=>restoreProgress(before));
       }else{
         notify(`${meta.name} marked as ${!finished?'watched':'unwatched'}`,()=>restoreProgress(before));
       }
@@ -301,9 +302,16 @@ export default function App() {
       :[{key,titleKey:key,videoId:meta.id}];
     if(!targets.length)return;
     const before=Object.fromEntries(targets.map(target=>[target.key,savedProgress(target.key)]));
+    const unlockedNow=newlyUnlockedAchievements(history,[meta.id],knownTitles);
     setWatched(targets,true);
-    notify(`${meta.name} marked as watched`,()=>restoreProgress(before));
-  },[cardProgress,cardMetadata,history,addons,updateSavedMetadata,rememberProgressMetadata]);
+    if(unlockedNow.length){
+      const earned=unlockedNow[0];
+      const extra=unlockedNow.length>1?` (+${unlockedNow.length-1} more)`:'';
+      notify(`${earned.isGrand?'Grand Achievement':'Achievement'} unlocked · ${earned.achievementName} (${earned.title})${extra}`,()=>restoreProgress(before));
+    }else{
+      notify(`${meta.name} marked as watched`,()=>restoreProgress(before));
+    }
+  },[cardProgress,cardMetadata,history,addons,knownTitles,updateSavedMetadata,rememberProgressMetadata]);
   const filterLibraryList = useCallback((source:Meta[]) => {
     const matchesStatus = (m:Meta) => {
       if (libraryStatus === 'all') return true;
@@ -519,7 +527,7 @@ export default function App() {
       {page === 'Settings' && <Settings/>}
       {page === 'Sync devices' && <SyncDevices/>}
       {page === 'Progress' && <Progress onImported={(items,message)=>{setProgressMetadata(previous=>[...previous,...items.filter(item=>!previous.some(meta=>meta.id===item.id&&meta.type===item.type))]);notify(message);}} searchQuery={progressQuery} onSearchChange={setProgressQuery} loading={progressLoading} onRefresh={()=>setProgressRefresh(value=>value+1)} history={history} titles={knownTitles} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}
-      {page === 'Achievements' && <Achievements history={history} titles={knownTitles} onOpen={openTitle} searchQuery={achievementsQuery} onSearchChange={setAchievementsQuery}/>}
+      {page === 'Achievements' && <Achievements history={history} titles={knownTitles} onOpen={openTitle} onToggleWatched={toggleCardWatched} searchQuery={achievementsQuery} onSearchChange={setAchievementsQuery}/>}
       {page === 'Calendar' && <Calendar library={library} syncing={calendarLoading} onRefresh={refreshCalendar} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}
       </React.Suspense>
       {page === 'Extensions' && <><div className="section-intro"><h1>Extensions</h1><span className="count-label">{addons.filter(a => a.enabled).length} of {addons.length} active</span></div><UpdatePanel state={update}/>{isWebOS&&<TVStoragePanel/>}<EnginePanel engine={engine}/>{[['Catalogs & metadata',addons.filter(a=>a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const,['Playback sources',addons.filter(a=>!a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const].filter(([,items])=>items.length).map(([groupTitle,items])=><section className="extension-group" key={groupTitle}><h2 className="extension-group-heading">{groupTitle}</h2><div className="extension-list">{items.map(addon => {const logo=safeHttp(addon.manifest.logo);return <article className="extension-item" key={addon.manifest.id}><div className={`extension-logo ${addon.builtin ? 'orange' : ''}`}>{logo?<img src={logo} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>:addon.builtin ? <Film size={25}/> : <Puzzle size={25}/>}</div><div className="extension-info"><h3>{addon.manifest.name}<span>v{addon.manifest.version}</span></h3><p>{addon.manifest.description}</p><div className="resource-tags">{addon.manifest.resources.map(r => typeof r === 'string' ? r : r.name).map(r => <span key={r}>{r==='catalog'?'Catalogs':r==='meta'?'Details':r==='stream'?'Streams':r==='subtitles'?'Subtitles':r}</span>)}</div></div><div className="extension-controls"><button role="switch" aria-checked={addon.enabled} aria-label={`Enable ${addon.manifest.name}`} className={`switch ${addon.enabled ? 'on' : ''}`} onClick={() => setAddons(previous => previous.map(a => a.manifest.id === addon.manifest.id ? {...a,enabled:!a.enabled} : a))}><span/></button>{!addon.builtin && <button className="icon-button" aria-label={`Remove ${addon.manifest.name}`} onClick={() => removeAddon(addon)}><Trash2 size={17}/></button>}</div></article>;})}</div></section>)}<section className="install-panel"><div className="extension-intro-icon"><Puzzle size={28}/></div><div><h3>Add an extension</h3><p>Paste a Stremio-compatible manifest URL. Only install sources you trust: they receive your catalog and playback requests.</p><form className="install-form" onSubmit={e => {e.preventDefault();install();}}><input type="url" required aria-label="Extension manifest URL" placeholder="https://your-extension.com/manifest.json" value={installUrl} onChange={e => setInstallUrl(e.target.value)}/><button className="button primary" disabled={installing}>{installing ? <LoaderCircle className="spin" size={17}/> : <Plus size={17}/>} Install extension</button></form>{installError && <p className="error" role="alert">{installError} The source must allow browser requests (CORS).</p>}</div></section>{!addons.some(a => a.manifest.id === titles.manifest.id) && <section className="recommended-extension"><div><h3>Hasimio Titles</h3><p>Hasimio’s own movie and series catalogs, built locally from IMDb’s public datasets, with Wikipedia movie posters and TVmaze series artwork and air dates.</p><a href="https://developer.imdb.com/non-commercial-datasets/" target="_blank" rel="noreferrer">About the IMDb datasets <ExternalLink size={13}/></a></div><button className="button secondary" onClick={() => setAddons(previous => replaceCinemeta(previous))}><Plus size={17}/> Add Hasimio Titles</button></section>}<p className="extension-footnote">Extensions connect to external services. Availability, content, and stream quality are managed by each provider. The Pirate Bay, YTS, EZTV, TorrentDownloads, TorrentClaw, and Torrentio use Hasimio’s local torrent service. Playback depends on available peers and browser codec support; closing the player stops the torrent and clears temporary data.</p></>}
