@@ -14,7 +14,7 @@
   --primary-action:#d7d7d7;--highlight:#dedede;--text:#dedede;--hairline:#ffffff1f;
 }
 :root[data-appearance] :is(body,.app-shell,.hero.billboard,.page-content:not(.after-billboard)){background-color:var(--bg)}
-:root[data-appearance] .topbar{background-color:var(--header);border-bottom:1px solid var(--hairline)}
+:root[data-appearance] .topbar{background-color:var(--header)}
 :root[data-appearance] .topbar-brand{color:var(--highlight);font-weight:770;letter-spacing:-.04em}
 :root[data-appearance] .topbar-brand .brand-symbol{background:var(--primary-action);border-radius:9px}
 :root[data-appearance] .top-nav .nav-item{position:relative;color:var(--muted);font-weight:550;letter-spacing:-.01em}
@@ -61,7 +61,7 @@
   .hero.billboard .hero-logo{max-height:clamp(70px,8vw,125px)}
   .page-content.after-billboard{margin-top:calc(clamp(48px,5.4vw,108px)*-1)}
   .top-nav-layout.has-billboard .hero.billboard{margin-top:calc(-1 * var(--topbar))}
-  :root[data-appearance] .top-nav-layout .topbar.over-art{box-shadow:none;background:linear-gradient(180deg,#050506ed,#05050688 70%,transparent);border-color:transparent}
+  :root[data-appearance] .top-nav-layout .topbar.over-art{box-shadow:none;background:linear-gradient(180deg,#050506ed,#05050688 70%,transparent);border:0}
   :root[data-appearance] .topbar.over-art .search{background:#101012a8}
 }
 @media(min-width:761px) and (max-width:1100px){

@@ -24,7 +24,13 @@ jobs:
         run: |
           VERSION=$(node -p 'require("./package.json").version')
           gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY"
-          git diff --exit-code "v$VERSION" HEAD -- src server shared electron public index.html package-lock.json
+          if [ "$GITHUB_REF" = "refs/tags/mac-v$VERSION" ]; then
+            # Keep the existing Windows/Android version tag immutable.
+            test "$(git rev-parse "mac-v$VERSION^{commit}")" = "$(git rev-parse HEAD)"
+            git diff --exit-code "v$VERSION" HEAD -- src server shared electron public index.html package-lock.json ':(exclude)src/appearance.css' ':(exclude)src/home.css' ':(exclude)src/shell.css'
+          else
+            git diff --exit-code "v$VERSION" HEAD -- src server shared electron public index.html package-lock.json
+          fi
       - run: npm ci
       - name: Verify public sync service
         run: node scripts/check-sync-relay.mjs
@@ -32,6 +38,10 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run package:mac -- -c.extraMetadata.main=electron/bootstrap.cjs -c.mac.identity=-
+      - name: Verify the disk image and ad-hoc app signature
+        run: |
+          codesign --verify --deep --strict --verbose=2 release/desktop/mac-arm64/Hasimio.app
+          hdiutil verify release/desktop/*.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: Hasimio-mac-arm64

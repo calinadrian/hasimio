@@ -33,7 +33,7 @@ nav{display:flex;flex-direction:column;gap:7px;margin-top:40px}
 
 /* Header: search is the only control, so it gets the space. */
 main{margin-left:var(--rail)}
-.topbar{position:sticky;top:0;z-index:11;height:var(--topbar);display:flex;align-items:center;gap:16px;background:var(--header);border-bottom:1px solid #1c1c1c;padding:0 var(--gutter)}
+.topbar{position:sticky;top:0;z-index:11;height:var(--topbar);display:flex;align-items:center;gap:16px;background:var(--header);padding:0 var(--gutter)}
 .topbar-brand{display:none}
 .search{display:flex;align-items:center;gap:10px;flex:1;max-width:560px;min-height:46px;background:#191919;border:1px solid #434343;border-radius:var(--radius-control);padding:9px 15px;color:#9c9c9c}
 .search:focus-within{border-color:transparent;outline:1px solid var(--accent);outline-offset:0}
