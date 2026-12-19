@@ -1,3 +1,4 @@
+import {englishMeta} from './english-meta';
 import {getJson,resourceUrl,type Addon,type Meta} from './media';
 import {newestFirst,progressKey,type ProgressMap} from './playback-progress';
 
@@ -18,7 +19,7 @@ export async function similarTitles(addons:Addon[],meta:Pick<Meta,'type'|'id'>,s
   if(known)return known;
   const result=await getJson<{metas?:Meta[]}>(resourceUrl(addon.url,'catalog',meta.type,'similar',{similar:meta.id}),signal);
   const items=(Array.isArray(result.metas)?result.metas:[]).filter(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&item.id!==meta.id)
-    .map(item=>({...item,type:item.type||meta.type,sourceUrl:addon.url}));
+    .map(item=>englishMeta({...item,type:item.type||meta.type,sourceUrl:addon.url}));
   if(cache.size>=cacheLimit)cache.delete(cache.keys().next().value!);
   cache.set(key,items);
   return items;

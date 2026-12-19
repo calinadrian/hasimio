@@ -10,9 +10,9 @@ Download installers from [Releases](https://github.com/calinadrian/hasimio/relea
 
 ## Android
 
-Requires Android 9 or newer and an ARM64 device.
+Requires Android 9 or newer on 64-bit ARM or 32-bit ARM.
 
-1. Open the newest **Hasimio Android** release and download the **.apk**.
+1. Open the newest **Hasimio Android** release and download the **arm64** APK for 64-bit ARM or **armeabi-v7a** for 32-bit ARM.
 2. Open the downloaded file. If prompted, allow installation from that source.
 3. Install, then open Hasimio.
 
@@ -40,4 +40,6 @@ Enter the passphrase displayed by Developer Mode when requested. Keep the Develo
 
 ## macOS (Apple Silicon)
 
-Download the **.dmg** from the newest Hasimio release that includes one, open it, and drag Hasimio into **Applications**.
+Download the **.dmg** for Apple Silicon, open it, and drag Hasimio into **Applications**.
+
+Installers labeled **ad-hoc** are manual downloads without Apple notarization. macOS may display a warning. See the [Mac installation guide](docs/MACOS.md) for signing and update details.

@@ -8,6 +8,7 @@ import {formatWatchTime} from './watch-time';
 import {notify,setToastContainer} from './Toast';
 import {
   achievementsSummary,
+  nextAchievement,
   loadAchievementPrefs,
   newlyUnlockedAchievements,
   saveAchievementPrefs,
@@ -20,6 +21,7 @@ import {
   type SubAchievementProgress,
   type UnlockedAchievementNotice,
 } from './achievement-series';
+import ProgressiveList from './ProgressiveList';
 import './achievements.css';
 
 type FilterKind='all'|'in-progress'|'unlocked'|'locked';
@@ -1034,6 +1036,7 @@ export default function Achievements({
   titles,
   onOpen,
   onToggleWatched,
+  initialCount,onExpand,
   searchQuery='',
   onSearchChange,
 }:{
@@ -1041,11 +1044,13 @@ export default function Achievements({
   titles:Meta[];
   onOpen:(meta:Meta)=>void;
   onToggleWatched?:(meta:Meta)=>void|Promise<void>;
+  initialCount?:number;onExpand?:(count:number)=>void;
   searchQuery?:string;
   onSearchChange?:(value:string)=>void;
 }){
   const shelfRef=useRef<HTMLDivElement>(null);
   const [prefs,setPrefs]=useState(loadAchievementPrefs);
+  const [sort,setSort]=useState('progress');
   const [category,setCategory]=useState<CategoryFilter>('all');
   const [filter,setFilter]=useState<FilterKind>('all');
   const [activeUniverseId,setActiveUniverseId]=useState<string>();
@@ -1070,9 +1075,16 @@ export default function Achievements({
   const summary=useMemo(()=>achievementsSummary(history,titles,prefs.orderModes),[history,titles,prefs.orderModes]);
   const query=searchQuery.trim().toLocaleLowerCase();
 
+  const sorted=useMemo(()=>{
+    const items=[...summary.items];
+    if(sort==='title')return items.sort((a,b)=>a.series.title.localeCompare(b.series.title));
+    if(sort==='progress')return items.sort((a,b)=>Number(b.status==='in-progress')-Number(a.status==='in-progress')||b.percent-a.percent);
+    if(sort==='recent')return items.sort((a,b)=>(b.unlockedAt??0)-(a.unlockedAt??0));
+    return items;
+  },[summary,sort]);
   const categoryScoped=useMemo(
-    ()=>category==='all'?summary.items:summary.items.filter(item=>item.series.category===category),
-    [summary.items,category],
+    ()=>category==='all'?sorted:sorted.filter(item=>item.series.category===category),
+    [sorted,category],
   );
 
   const visible=useMemo(()=>categoryScoped.filter(item=>{
@@ -1147,7 +1159,7 @@ export default function Achievements({
         if(list.length){
           for(const video of list){
             const key=progressKey('series',video.id);
-            if(!savedProgress(key)?.completed){
+            if(!history[key]?.completed){
               targets.push({key,titleKey,videoId:video.id,episodeLabel:episodeLabel(row.meta,video)});
             }
           }
@@ -1157,7 +1169,7 @@ export default function Achievements({
       targets.push({key:titleKey,titleKey,videoId:row.entry.id});
     }
     if(!targets.length)return;
-    const before=Object.fromEntries(targets.map(target=>[target.key,savedProgress(target.key)]));
+    const before=Object.fromEntries(targets.map(target=>[target.key,history[target.key]]));
     const unlockedNow=newlyUnlockedAchievements(history,addingIds,titles);
     setWatched(targets,true);
     if(unlockedNow.length){
@@ -1168,7 +1180,9 @@ export default function Achievements({
     }
   };
 
-  const heroBackdrop=summary.lastWatched?.entry.meta??summary.items[0]?.backdropMeta;
+  const goal=useMemo(()=>nextAchievement(visible),[visible]);
+  const heroBackdrop=goal?.next.meta??summary.lastWatched?.entry.meta;
+  const goalName=goal?.sub?.achievementName??goal?.item.series.achievementName;
   const ringRadius=22;
   const ringCircumference=2*Math.PI*ringRadius;
   const ringOffset=ringCircumference*(1-summary.overallPercent/100);
@@ -1182,12 +1196,12 @@ export default function Achievements({
   const categoryButtons:{id:CategoryFilter;label:string;count:number}[]=[
     {id:'all',label:'All',count:summary.totalSeries},
     {id:'universe',label:'Universes',count:universeCount},
-    {id:'saga',label:'Film sagas',count:sagaCount},
+    {id:'saga',label:'Sagas',count:sagaCount},
   ];
   const filterButtons:{id:FilterKind;label:string;count:number}[]=[
     {id:'all',label:'Any status',count:categoryScoped.length},
     {id:'in-progress',label:'In progress',count:scopedInProgress},
-    {id:'unlocked',label:'Grand unlocked',count:scopedUnlocked},
+    {id:'unlocked',label:'Unlocked',count:scopedUnlocked},
     {id:'locked',label:'Not started',count:scopedLocked},
   ];
 
@@ -1197,41 +1211,43 @@ export default function Achievements({
     <div className="achievements-header">
       <div className="section-intro">
         <h1>Achievements</h1>
-        <span className="count-label">{summary.totalUnlockedCrests} of {summary.totalCrests} crests unlocked</span>
       </div>
+      <select aria-label="Sort achievements" value={sort} onChange={event=>setSort(event.target.value)}>
+        <option value="progress">In progress first</option>
+        <option value="recent">Recently unlocked</option>
+        <option value="title">Title A–Z</option>
+        <option value="original">Collection order</option>
+      </select>
     </div>
 
     <section className="ach-hero" aria-label="Achievements overview">
       {heroBackdrop&&<div className="ach-hero-art" aria-hidden="true">
         <ArtImage sources={[...backdropSources(heroBackdrop,'medium'),...posterSources(heroBackdrop)]} loading="eager"/>
       </div>}
-
-      <div className="ach-hero-top">
-        <div className="ach-hero-lead">
-          <span><Sparkles size={15} aria-hidden="true"/>Trophy Hall · {summary.totalSeries} Universes &amp; Sagas</span>
-          <strong>{summary.totalUnlockedCrests}<small>of {summary.totalCrests} crests unlocked</small></strong>
-          <p>Forge golden milestone crests as you finish each character arc, trilogy, and series — then complete the entire timeline to claim its diamond-platinum Grand Achievement.</p>
+      <div className="ach-hero-lead">
+        <span><Sparkles size={15} aria-hidden="true"/>{goal?(goal.active?'Next milestone':'Start a collection'):'Trophy collection'}</span>
+        {goal?<><h2>{goalName}</h2>
+          <p>{goal.sub?.title??goal.item.series.title} · {goal.remaining} {goal.remaining===1?'title':'titles'} left</p>
+          <div className="ach-goal-actions">
+            <button type="button" className="button primary" onClick={()=>onOpen(goal.next.meta)}>
+              <Play size={16} fill="currentColor"/><span>{goal.next.entry.title}</span>
+            </button>
+            <button type="button" className="button secondary" onClick={()=>setChecklistTarget({universeId:goal.item.series.id,subId:goal.sub?.id})}>
+              <ListVideo size={17}/>Checklist
+            </button>
+          </div></>:<h2>{summary.totalUnlockedCrests===summary.totalCrests?'All achievements unlocked':summary.totalUnlockedCrests+' of '+summary.totalCrests+' crests unlocked'}</h2>}
+      </div>
+      <div className="ach-hero-ring">
+        <div className="ach-ring-wrap">
+          <svg viewBox="0 0 56 56" aria-hidden="true">
+            <circle className="ach-ring-track" cx="28" cy="28" r={ringRadius}/>
+            <circle className="ach-ring-fill" cx="28" cy="28" r={ringRadius} stroke="currentColor" strokeDasharray={ringCircumference} strokeDashoffset={ringOffset}/>
+          </svg>
+          <span>{summary.overallPercent}%</span>
         </div>
-
-        <div className="ach-hero-ring">
-          <div className="ach-ring-meta">
-            <strong>{summary.watchedEntries} of {summary.totalEntries} titles</strong>
-            <span>{summary.watchedSeconds?formatWatchTime(summary.watchedSeconds):'0m'} watched</span>
-          </div>
-          <div className="ach-ring-wrap">
-            <svg viewBox="0 0 56 56" aria-hidden="true">
-              <defs>
-                <linearGradient id="ach-gold-ring" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#c59230"/>
-                  <stop offset="52%" stopColor="#f5d680"/>
-                  <stop offset="100%" stopColor="#fff8dc"/>
-                </linearGradient>
-              </defs>
-              <circle className="ach-ring-track" cx="28" cy="28" r={ringRadius}/>
-              <circle className="ach-ring-fill" cx="28" cy="28" r={ringRadius} stroke="url(#ach-gold-ring)" strokeDasharray={ringCircumference} strokeDashoffset={ringOffset}/>
-            </svg>
-            <span>{summary.overallPercent}%</span>
-          </div>
+        <div className="ach-ring-meta">
+          <strong>{summary.totalUnlockedCrests} of {summary.totalCrests} crests</strong>
+          <span>{summary.watchedEntries} of {summary.totalEntries} titles watched</span>
         </div>
       </div>
 
@@ -1245,11 +1261,11 @@ export default function Achievements({
           <strong>{summary.unlockedMilestones}<small>/ {summary.totalMilestones}</small></strong>
         </article>
         <article className="ach-stat">
-          <span>Unique titles watched</span>
-          <strong>{summary.watchedEntries}<small>/ {summary.totalEntries}</small></strong>
+          <span>In progress</span>
+          <strong>{summary.inProgressCount}</strong>
         </article>
         <article className="ach-stat">
-          <span>Saga watch time</span>
+          <span>Watch time</span>
           <strong>{summary.watchedSeconds?formatWatchTime(summary.watchedSeconds):'0m'}</strong>
         </article>
       </div>
@@ -1263,7 +1279,7 @@ export default function Achievements({
         <ChevronRight size={18}/>
       </button>
       <div className="ach-shelf" ref={shelfRef} role="group" aria-label="Quick select a universe or saga">
-        {summary.items.map(item=>{
+        {sorted.map(item=>{
           const selected=activeUniverseId===item.series.id;
           return <button
             key={item.series.id}
@@ -1271,6 +1287,7 @@ export default function Achievements({
             aria-pressed={selected}
             className={`ach-trophy-chip${item.unlocked?' is-unlocked':''}${selected?' is-active':''}`}
             onClick={()=>{
+              onSearchChange?.('');
               setCategory('all');
               setFilter('all');
               setActiveUniverseId(current=>current===item.series.id?undefined:item.series.id);
@@ -1337,16 +1354,16 @@ export default function Achievements({
     {visible.length
       ?prefs.layout==='compact'
         ?<div className="ach-grid">
-          {visible.map(item=><CompactUniverseCard
+          <ProgressiveList key={category+filter+query+sort} items={visible} step={8} initial={initialCount} onExpand={onExpand} label="Show more collections">{item=><CompactUniverseCard
             key={item.series.id}
             item={item}
             justUnlockedIds={justUnlockedIds}
             onOpenTitle={onOpen}
             onInspect={subId=>setChecklistTarget({universeId:item.series.id,subId})}
-          />)}
+          />}</ProgressiveList>
         </div>
         :<div className="ach-list">
-          {visible.map(item=><TimelineUniverseCard
+          <ProgressiveList key={category+filter+query+sort} items={visible} step={3} initial={initialCount} onExpand={onExpand} label="Show more timelines">{item=><TimelineUniverseCard
             key={item.series.id}
             item={item}
             orderMode={prefs.orderModes[item.series.id]??'story'}
@@ -1355,7 +1372,7 @@ export default function Achievements({
             onOpenTitle={onOpen}
             onToggleWatched={toggleEntryWatched}
             onInspect={subId=>setChecklistTarget({universeId:item.series.id,subId})}
-          />)}
+          />}</ProgressiveList>
         </div>
       :<div className="ach-empty">
         {query?<Search size={26}/>:<Trophy size={26}/>}

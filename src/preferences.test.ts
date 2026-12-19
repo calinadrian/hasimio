@@ -2,6 +2,11 @@ import {describe,expect,it} from 'vitest';
 import {defaultSettings,preferredQualityFor,qualityKind,validSetting} from './preferences';
 import {bestSource} from './stream-options';
 
+it('restores the two available appearances and validates incoming preferences',()=>{
+  expect(defaultSettings.appearance).toBe('cinema');
+  for(const name of ['cinema','oled'])expect(validSetting('appearance',name)).toBe(true);
+  for(const invalid of ['unknown',true,1])expect(validSetting('appearance',invalid)).toBe(false);
+});
 describe('quality per kind of title',()=>{
   it('groups titles like the Movie / Series / Anime card label',()=>{
     expect(qualityKind({type:'movie'})).toBe('movie');

@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {lastPlayedEpisode,progressKey,resumePosition,savedProgress,saveProgress,titleProgress,isFinishedProgress,playbackHistory,subscribeProgress,continueWatching,continueHidden,hideFromContinue,setWatched,restoreProgress,episodesBefore,nextEpisodeToWatch,upgradeCreditsBookmarks} from './playback-progress';
+import {indexHistory,lastPlayedEpisode,progressKey,resumePosition,savedProgress,saveProgress,titleProgress,isFinishedProgress,playbackHistory,subscribeProgress,continueWatching,continueHidden,hideFromContinue,setWatched,restoreProgress,episodesBefore,nextEpisodeToWatch,upgradeCreditsBookmarks} from './playback-progress';
 
 let data:Map<string,string>;
 beforeEach(()=>{
@@ -9,6 +9,18 @@ beforeEach(()=>{
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 
 describe('persistent playback progress',()=>{
+  it('matches the original card lookup for grouped episodes, direct entries and missing titles',()=>{
+    const history={
+      'series:abc:1':{titleKey:'series:abc',position:70,duration:100,completed:false,updatedAt:2,videoId:'abc:1'},
+      'series:abc:2':{titleKey:'series:abc',position:1,duration:1,completed:true,manual:true,updatedAt:3,videoId:'abc:2'},
+      'movie:def':{titleKey:'movie:def',position:40,duration:120,completed:false,updatedAt:4}
+    };
+    const index=indexHistory(history);
+    expect(index.get('movie:def')).toHaveLength(1);
+    for(const meta of [{id:'abc',type:'series',name:'A'},{id:'def',type:'movie',name:'B'},{id:'ghi',type:'movie',name:'C'}]){
+      expect(titleProgress(meta,history,index)).toEqual(titleProgress(meta,history));
+    }
+  });
   it('upgrades bookmarks left in the end credits to watched, once',()=>{
     saveProgress('movie:tt1',6800,7200);saveProgress('movie:tt2',6000,7200);
     saveProgress('series:tt3:1:1',1350,1440,{titleKey:'series:tt3',videoId:'tt3:1:1'});saveProgress('movie:tt4',55,60);

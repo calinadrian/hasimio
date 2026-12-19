@@ -1,3 +1,4 @@
+import {englishMeta} from './english-meta';
 import {isWebOS} from './webos/platform';
 import {stremioSources,stremioManifests} from '../shared/stremio-sources.mjs';
 import {kitsuCatalog,kitsuSeries} from '../shared/kitsu.mjs';
@@ -105,7 +106,7 @@ export async function loadCatalog(addon:Addon, catalog:Manifest['catalogs'][numb
     : await getJson<{metas:Meta[];hasMore?:boolean;nextSkip?:number}>(resourceUrl(addon.url,'catalog',catalog.type,catalog.id,extras),signal);
   if (!Array.isArray(result.metas)) throw new Error(`${addon.manifest.name} returned an invalid catalog.`);
   const anime = catalog.type === 'anime' || addon.manifest.id === kitsu.manifest.id;
-  let items:Meta[] = result.metas.filter(m => m && typeof m.id === 'string' && typeof m.name === 'string').map(m => ({...m,type:m.type || catalog.type,category:anime ? 'anime' as const : m.category,sourceUrl:addon.url}));
+  let items:Meta[] = result.metas.filter(m => m && typeof m.id === 'string' && typeof m.name === 'string').map(m => englishMeta({...m,type:m.type || catalog.type,category:anime ? 'anime' as const : m.category,sourceUrl:addon.url}));
   if(query)items=topResults([{items}],query,items.length);
   const label = anime ? 'Anime' : catalog.type === 'series' ? 'Series' : catalog.type === 'movie' ? 'Movies' : catalog.type;
   // Search results are named by what they hold; browsing keeps the catalog's own name.
@@ -147,7 +148,7 @@ export async function loadMetadata(meta:Meta, addons:Addon[], signal?:AbortSigna
       if(loaded.metadataPartial===true&&known?.title)merged.title=known.title;
       return merged;}):meta.videos;
     // A merged anime is always the same title, whichever season's card opened it.
-    return {...meta,...loaded,id:loaded.seasonIds?.includes(meta.id)?loaded.id:meta.id,type:meta.type,category:meta.category ?? (source.manifest.id === kitsu.manifest.id ? 'anime' : undefined),sourceUrl:source.url,videos,metadataFetchedAt:Date.now(),metadataError:undefined,metadataPartial:loaded.metadataPartial===true};
+    return englishMeta({...meta,...loaded,id:loaded.seasonIds?.includes(meta.id)?loaded.id:meta.id,type:meta.type,category:meta.category ?? (source.manifest.id === kitsu.manifest.id ? 'anime' : undefined),sourceUrl:source.url,videos,metadataFetchedAt:Date.now(),metadataError:undefined,metadataPartial:loaded.metadataPartial===true});
   };
   let settled=false;
   try {
@@ -190,6 +191,26 @@ export async function completeMetadata(meta:Meta,addons:Addon[],signal?:AbortSig
   }
   return current;
 }
+// Group background answers before replacing a whole library or compressing
+// its cached episode metadata. Keep foreground title lookups immediate.
+export async function refreshInBatches(metas:Meta[],addons:Addon[],signal:AbortSignal,commit:(results:[Meta,Meta][])=>void){
+  let pending:[Meta,Meta][]=[];
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const flush=()=>{
+    clearTimeout(timer);
+    timer=undefined;
+    const batch=pending;
+    pending=[];
+    if(!signal.aborted&&batch.length)commit(batch);
+  };
+  try{
+    await loadMetadataQueue(metas,addons,signal,(updated,original)=>{
+      pending.push([updated,original]);
+      timer??=setTimeout(flush,300);
+    });
+  }finally{flush();}
+}
+
 /**
  * Loads titles a few at a time, handing each answer to onLoaded at once. A partial answer goes to the back of the
  * queue and is asked for again (after a short pause) up to `retries` times, so slow TVmaze dates never hold up the rest.

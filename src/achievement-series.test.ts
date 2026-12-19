@@ -3,6 +3,7 @@ import {
   MOVIE_SERIES_ACHIEVEMENTS,
   achievementTitleMetas,
   achievementsSummary,
+  nextAchievement,
   newlyUnlockedAchievements,
   orderedSeriesEntries,
 } from './achievement-series';
@@ -106,6 +107,30 @@ describe('universe, saga, milestone, and grand achievements',()=>{
     const spiderMulti=summary.items.find(i=>i.series.id==='spider-verse')!;
     expect(mcu.subAchievements.find(s=>s.definition.id==='mcu-spiderman')!.unlocked).toBe(true);
     expect(spiderMulti.subAchievements.find(s=>s.definition.id==='sm-mcu')!.unlocked).toBe(true);
+  });
+
+  it('offers the closest active goal, then retires it when the last film is watched',()=>{
+    const history=Object.fromEntries([watchedMovie('tt0068646'),watchedMovie('tt0071562')]);
+    const goal=nextAchievement(achievementsSummary(history).items);
+    expect(goal).toMatchObject({active:true,remaining:1,next:{entry:{id:'tt0099674'}}});
+    const all=achievementsSummary({...history,...Object.fromEntries([watchedMovie('tt0099674')])});
+    expect(nextAchievement(all.items.filter(item=>item.series.id==='godfather'))).toBeUndefined();
+  });
+
+  it('counts an unfinished title as started, without granting its crest',()=>{
+    const history={'movie:tt0068646':{position:125,duration:400,updatedAt:15,completed:false}};
+    const item=achievementsSummary(history).items.find(item=>item.series.id==='godfather');
+    expect(item).toMatchObject({status:'in-progress',unlocked:false,watchedCount:0});
+  });
+
+  it('keeps legacy episodes and never unlocks a series from a partial episode list',()=>{
+    const [key,record]=watchedEpisode('tt7631058',1,1);
+    delete record.titleKey;
+    const history={[key]:record};
+    const titles=[{id:'tt7631058',type:'series',name:'The Rings of Power',metadataPartial:true,
+      videos:[{id:record.videoId!,episode:1,season:1,released:'2024-01-01'}]}];
+    const summary=achievementsSummary(history,titles);
+    expect(summary.items.find(i=>i.series.id==='lotr')?.entries.find(e=>e.entry.id==='tt7631058')).toMatchObject({watched:false,episodesWatched:1});
   });
 
   it('prioritizes Grand Achievement alongside Milestone unlock when completing a universe',()=>{

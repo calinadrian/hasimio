@@ -1,5 +1,5 @@
 import {releasedEpisodes,type Meta} from './media';
-import {episodeOrder,isFinishedProgress,progressKey,titleProgress,type PlaybackProgress,type ProgressMap} from './playback-progress';
+import {episodeOrder,progressKey,type PlaybackProgress,type ProgressMap} from './playback-progress';
 import {profileStorage} from './profile-storage';
 import {runtimeSeconds} from './watch-time';
 
@@ -2156,12 +2156,22 @@ export function orderedSeriesEntries(series:MovieSeriesAchievement,orderMode:Ach
   return series.items;
 }
 
-function entryHistoryRecords(history:ProgressMap,entry:SeriesEntry):[string,PlaybackProgress][]{
-  const key=progressKey(entry.type,entry.id);
-  const prefix=key+':';
-  return Object.entries(history).filter(([entryKey,item])=>
-    entryKey===key||item.titleKey===key||entryKey.startsWith(prefix)||item.videoId===entry.id
-  );
+// A legacy episode can have no titleKey, or only an IMDb videoId. Index those
+// forms together so crossovers share the same records without counting twice.
+type EntryRecords=[string,PlaybackProgress][];
+const achievementKeys=new Map(achievementTitleMetas.map(meta=>[meta.id,progressKey(meta.type,meta.id)]));
+function achievementHistory(history:ProgressMap){
+  const groups=new Map<string,EntryRecords>();
+  for(const record of Object.entries(history)){
+    const [key,p]=record;
+    const prefix=/^((?:series|movie):tt\d+):/.exec(key)?.[1];
+    for(const id of new Set([key,p.titleKey,prefix,p.videoId&&achievementKeys.get(p.videoId)])){
+      if(!id||achievementKeys.get(id.slice(id.indexOf(':')+1))!==id)continue;
+      const group=groups.get(id);
+      if(group)group.push(record);else groups.set(id,[record]);
+    }
+  }
+  return groups;
 }
 
 function mergeEntryMeta(entry:SeriesEntry,known:Map<string,Meta>):Meta{
@@ -2183,6 +2193,7 @@ function evaluateEntryProgress(
   entry:SeriesEntry,
   meta:Meta,
   history:ProgressMap,
+  records:EntryRecords,
 ):{
   watched:boolean;
   watchedAt?:number;
@@ -2192,7 +2203,7 @@ function evaluateEntryProgress(
   watchedSeconds:number;
   totalSeconds:number;
 }{
-  const records=entryHistoryRecords(history,entry);
+  const playing=records.filter(([,p])=>!p.completed&&p.position>0).sort((a,b)=>b[1].updatedAt-a[1].updatedAt)[0]?.[1];
   const perUnitSec=runtimeSeconds(meta.runtime)||entry.runtimeMinutes*60;
 
   if(entry.type==='movie'){
@@ -2227,13 +2238,12 @@ function evaluateEntryProgress(
   const titleLevelCompleted=completedRecords.some(([entryKey,item])=>entryKey===key&&(!item.videoId||item.videoId===entry.id));
 
   if(released.length){
-    const card=titleProgress(meta,history);
     const watchedByVideo=released.filter(video=>!!history[progressKey('series',video.id)]?.completed);
-    const watched=titleLevelCompleted||isFinishedProgress(card)||(watchedByVideo.length>=released.length);
+    const watched=titleLevelCompleted||(!meta.metadataPartial&&watchedByVideo.length===released.length);
     const episodesWatched=watched?released.length:watchedByVideo.length;
     const inProgressPercent=!watched&&episodesWatched>0
       ?Math.min(99,Math.max(1,Math.round(episodesWatched/released.length*100)))
-      :(!watched&&card&&!card.completed&&card.position>0?Math.min(99,Math.max(1,card.percent)):undefined);
+      :(!watched&&playing?Math.min(99,Math.max(1,Math.round(playing.position/playing.duration*100))):undefined);
     const watchedSeconds=episodesWatched*perUnitSec;
     return {
       watched,
@@ -2257,7 +2267,7 @@ function evaluateEntryProgress(
   return {
     watched,
     watchedAt:watched&&latestCompletedAt>0?latestCompletedAt:undefined,
-    inProgressPercent,
+    inProgressPercent:inProgressPercent??(!watched&&playing?Math.max(1,Math.min(99,Math.round(playing.position/playing.duration*100))):undefined),
     episodesWatched:episodesWatched||undefined,
     episodesTotal:fallbackTotal||undefined,
     watchedSeconds,
@@ -2282,6 +2292,7 @@ export function achievementsSummary(
   const uniqueTitles=new Map<string,{watched:boolean;watchedSeconds:number;totalSeconds:number}>();
   let lastWatched:{entry:AchievementEntryProgress;series:MovieSeriesAchievement}|undefined;
 
+  const byTitle=achievementHistory(history);
   const items:SeriesAchievementProgress[]=MOVIE_SERIES_ACHIEVEMENTS.map(series=>{
     const mode=orderModes[series.id]??'story';
     const ordered=orderedSeriesEntries(series,mode);
@@ -2295,7 +2306,7 @@ export function achievementsSummary(
 
     const entries:AchievementEntryProgress[]=ordered.map((entry,index)=>{
       const meta=mergeEntryMeta(entry,known);
-      const result=evaluateEntryProgress(entry,meta,history);
+      const result=evaluateEntryProgress(entry,meta,history,byTitle.get(progressKey(entry.type,entry.id))??[]);
       seriesWatchedSec+=result.watchedSeconds;
       seriesTotalSec+=result.totalSeconds;
       const uniqueKey=progressKey(entry.type,entry.id);
@@ -2349,7 +2360,7 @@ export function achievementsSummary(
       const subTotal=subEntries.length;
       const subPercent=subTotal?Math.round(subWatched/subTotal*100):0;
       const subUnlocked=subTotal>0&&subWatched===subTotal;
-      const subStatus:AchievementStatus=subUnlocked?'unlocked':subWatched>0?'in-progress':'locked';
+      const subStatus:AchievementStatus=subUnlocked?'unlocked':subWatched>0||subEntries.some(e=>e.inProgressPercent)?'in-progress':'locked';
       return {
         definition,
         entries:subEntries,
@@ -2374,10 +2385,10 @@ export function achievementsSummary(
     const totalCount=entries.length;
     const percent=totalCount?Math.round(watchedCount/totalCount*100):0;
     const unlocked=totalCount>0&&watchedCount===totalCount;
-    const status:AchievementStatus=unlocked?'unlocked':watchedCount>0?'in-progress':'locked';
+    const status:AchievementStatus=unlocked?'unlocked':watchedCount>0||entries.some(e=>e.inProgressPercent)?'in-progress':'locked';
 
     if(unlocked)unlockedCount++;
-    else if(watchedCount>0)inProgressCount++;
+    else if(status==='in-progress')inProgressCount++;
     else lockedCount++;
 
     const backdropMeta=nextEntry?.meta??entries[entries.length-1].meta;
@@ -2470,6 +2481,20 @@ export function newlyUnlockedAchievements(
   }
 
   return notices.sort((a,b)=>Number(b.isGrand)-Number(a.isGrand));
+}
+
+/** Prefer a finishable milestone in an active series. With no history, offer
+ * a short first collection. Completed collections never suggest a replay. */
+export function nextAchievement(items:SeriesAchievementProgress[]){
+  const goals=items.flatMap(item=>[item,...item.subAchievements].flatMap(goal=>{
+    if(!goal.nextEntry)return [];
+    const sub='definition' in goal?goal.definition:undefined;
+    return [{
+      item,sub,next:goal.nextEntry,remaining:goal.totalCount-goal.watchedCount,
+      active:goal.status==='in-progress',percent:goal.percent,
+    }];
+  }));
+  return goals.sort((a,b)=>Number(b.active)-Number(a.active)||a.remaining-b.remaining||b.percent-a.percent)[0];
 }
 
 const PREFS_KEY='hasimio:achievements-prefs:v1';

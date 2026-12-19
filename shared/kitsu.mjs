@@ -1,4 +1,5 @@
 // Hasimio's own adapter. Only data from Kitsu's API is consumed; no add-on code.
+import {englishTitle,knownEnglishName} from './english-titles.mjs';
 export const kitsuApi = 'https://kitsu.io/api/edge';
 const text = value => typeof value === 'string' ? value : undefined;
 const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -95,9 +96,11 @@ export function animeMeta(record) {
   const a = record?.attributes;
   if (record?.type !== 'anime' || !/^\d+$/.test(record?.id ?? '') || !a || typeof a.canonicalTitle !== 'string') throw new Error('Kitsu returned invalid anime data.');
   // Kitsu's canonical title is English for some records and romaji for others. Prefer English so a series reads the same everywhere.
-  const name = textValue(a.titles?.en) ?? textValue(a.titles?.en_us) ?? a.canonicalTitle;
+  const canonical=a.canonicalTitle.trim();
+  const base=parseSeasonTitle(canonical).base;
+  const name=englishTitle(a)??knownEnglishName(canonical)??((knownEnglishName(base)??base)+canonical.slice(base.length));
   // Abbreviations stay out of the series identity: "FMA" names two different series.
-  const titles = [a.canonicalTitle,...Object.values(a.titles ?? {})].map(textValue).filter(Boolean);
+  const titles = [a.canonicalTitle,name,...Object.values(a.titles ?? {})].map(textValue).filter(Boolean);
   const parsed = parseSeasonTitle(name);
   return {id:`kitsu:${record.id}`,type:a.subtype === 'movie' ? 'movie' : 'series',category:'anime',name,originalName:a.canonicalTitle,
     animeFormat:text(a.subtype),seriesName:parsed.base,seasonLabel:parsed.label ?? (titles.some(title=>parseSeasonTitle(title).label) ? name : undefined),
@@ -140,7 +143,7 @@ export async function kitsuMetadata(id, signal, fetchImpl=fetch, episodeNumber) 
   return {...meta,videos:await episodes(id,number,signal,fetchImpl,episodeNumber)};
 }
 // Kitsu serves at most 20 episodes a page. Only the fields Hasimio reads are requested: a page is a third the size.
-const episodePage = 20, episodeLimit = 10000, episodeFields = 'number,relativeNumber,seasonNumber,canonicalTitle,airdate,thumbnail';
+const episodePage = 20, episodeLimit = 10000, episodeFields = 'number,relativeNumber,seasonNumber,canonicalTitle,titles,airdate,thumbnail';
 async function episodes(id, number, signal, fetchImpl, episodeNumber, urgent = false) {
   const videos = new Map();
   const load = async (offset, pageSignal = signal) => {
@@ -151,7 +154,7 @@ async function episodes(id, number, signal, fetchImpl, episodeNumber, urgent = f
     for (const record of page.data) {
       const a=record?.attributes;
       if (record?.type !== 'episodes' || !a || !positive(a.number)) throw new Error('Kitsu returned an invalid episode.');
-      const video={id:`${id}:${a.number}`,episode:positive(a.relativeNumber) ? a.relativeNumber : a.number,season:positive(a.seasonNumber) ? a.seasonNumber : 1,title:text(a.canonicalTitle),released:date(a.airdate),thumbnail:image(a.thumbnail?.original)};
+      const video={id:`${id}:${a.number}`,episode:positive(a.relativeNumber) ? a.relativeNumber : a.number,season:positive(a.seasonNumber) ? a.seasonNumber : 1,title:englishTitle(a)??text(a.canonicalTitle),released:date(a.airdate),thumbnail:image(a.thumbnail?.original)};
       videos.set(video.id,video);
     }
     return page;

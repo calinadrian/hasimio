@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Check,Info,Play,Plus} from 'lucide-react';
+import {Check,ChevronLeft,ChevronRight,Info,Play,Plus} from 'lucide-react';
 import {type Meta} from './media';
 import {type CardProgress} from './playback-progress';
 import {backdropSources,firstImage,logoBrightness,logoSource,posterSources,probeImage,useImage} from './poster-artwork';
@@ -10,7 +10,7 @@ import {isWebOS} from './webos/platform';
 import {isAndroidTV} from './android/platform';
 import {synopsis} from './synopsis';
 
-type Props={featured:Meta;progressOf:(meta:Meta)=>CardProgress|undefined;label:(meta:Meta)=>string;saved:(meta:Meta)=>boolean;onPlay:(meta:Meta)=>void;onInfo:(meta:Meta)=>void;onToggleSave:(meta:Meta)=>void};
+type Props={slides:{index:number;count:number;move:(step:number)=>void};featured:Meta;progressOf:(meta:Meta)=>CardProgress|undefined;label:(meta:Meta)=>string;saved:(meta:Meta)=>boolean;onPlay:(meta:Meta)=>void;onInfo:(meta:Meta)=>void;onToggleSave:(meta:Meta)=>void};
 
 // How long focus must rest on a poster before the spotlight follows it, so
 // moving quickly along a row does not decode an image for every poster.
@@ -19,7 +19,7 @@ const SETTLE_MS=280;
 const ARTWORK_WAIT_MS=1200;
 // The title's name stays hidden this long while its logo loads, so the name
 // does not flash before the logo replaces it.
-const LOGO_WAIT_MS=1200;
+const LOGO_WAIT_MS=250;
 // Logos darker than this (average of the brightest channel, 0–1) are replaced by the title's name. A navy logo
 // scores about 0.41 and a black one 0.01; ordinary white, gold or red logos score 0.6 or more.
 const DARK_LOGO=0.45;
@@ -32,7 +32,7 @@ const DARK_LOGO=0.45;
  * beneath it. Its buttons act on the featured title and return when focus
  * moves back up to them.
  */
-export default function Hero({featured,progressOf,label,saved,onPlay,onInfo,onToggleSave}:Props){
+export default function Hero({slides,featured,progressOf,label,saved,onPlay,onInfo,onToggleSave}:Props){
   const section=useRef<HTMLElement>(null);
   const [preview,setPreview]=useState<Meta>();
   const idle=useHomeIdle(isWebOS||isAndroidTV);
@@ -100,6 +100,11 @@ export default function Hero({featured,progressOf,label,saved,onPlay,onInfo,onTo
       {/* Computer and phone: a short bar under the buttons. Along the hero's bottom edge it would cut through the rows below. */}
       {watching&&!isWebOS&&<div className="hero-resume"><span className="hero-resume-track" aria-hidden="true"><span style={{width:`${Math.max(3,progress!.percent)}%`}}/></span>{timeLeft(progress!.duration-progress!.position)}</div>}
     </div>
+    {!isWebOS&&!isAndroidTV&&slides.count>1&&slides.index>=0&&<div className="hero-carousel" role="group" aria-label="Featured titles">
+      <button aria-label="Previous featured title" onClick={()=>slides.move(-1)}><ChevronLeft size={20}/></button>
+      <span aria-live="polite"><b>{String(slides.index+1).padStart(2,'0')}</b> / {String(slides.count).padStart(2,'0')}</span>
+      <button aria-label="Next featured title" onClick={()=>slides.move(1)}><ChevronRight size={20}/></button>
+    </div>}
     {watching&&isWebOS&&<div className="hero-progress" aria-hidden="true"><span style={{width:`${progress!.percent}%`}}/></div>}
     {idle.stage!=='none'&&<div className="home-idle-layer" aria-hidden="true"><span className="home-idle-mark" style={{left:`${6+idle.spot[0]*64}%`,top:`${8+idle.spot[1]*78}%`}}><Play size={14} fill="currentColor"/>hasimio</span></div>}
   </section>;

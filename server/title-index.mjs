@@ -10,6 +10,7 @@ import {mkdir,rename,rm,stat} from 'node:fs/promises';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {removeStaleTemps,CACHE_PRAGMAS,INDEX_BUILD_PRAGMAS,writeCacheBatch} from './paths.mjs';
+import {knownEnglishName} from '../shared/english-titles.mjs';
 import {romanianSeries,romanianSeriesIds,romanianCatalog} from '../shared/romanian-series.mjs';
 import {titleCatalogs,titleCatalogsVersion,titleCategory} from '../shared/title-categories.mjs';
 
@@ -161,7 +162,8 @@ export async function buildIndex(file, {fetchImpl=fetch,signal,onStep=()=>{},rom
       const type=kind === 'movie' ? 'movie' : kind === 'tvSeries' || kind === 'tvMiniSeries' ? 'series' : undefined;
       const rated=ratings.get(id);
       if (!type || !rated || adult === '1' || !field(primary) || (type === 'movie' && rated[1] < MIN_VOTES)) continue;
-      // Romanian shows keep their Romanian name, so Băieți de oraș is not listed as City Boys.
+      // Keep the v4 on-disk order for source matching and existing indexes.
+      // titleMeta promotes the primary title for display without a rebuild.
       const original=field(originalTitle),name=romanian.has(id) && original ? original : primary,alias=[primary,original].find(other=>other && other !== name);
       // A title missing from the previous index had too few votes to be listed, or did not exist yet.
       addTitle.run(id,type,name,searchText(name,alias),count(start) ?? null,count(end) ?? null,count(runtime) ?? null,field(genres) ?? null,rated[0],rated[1],alias ?? null,baseline?.votes.get(id) ?? null);
@@ -202,10 +204,13 @@ export async function buildIndex(file, {fetchImpl=fetch,signal,onStep=()=>{},rom
   } finally { db.close(); }
 }
 
-export function titleMeta(row, art) {
+export function titleMeta(row, art, localFirst=romanianSeriesIds) {
+  const primary=localFirst.has(row.id)&&row.alias?row.alias:row.name;
+  const name=art?.englishName||knownEnglishName(primary)||primary;
+  const aliases=[...new Set([row.name,row.alias].filter(value=>value&&value!==name))];
   const year=row.start ? String(row.start) : undefined;
-  return {id:row.id,type:row.type,name:row.name,
-    aliases:row.alias ? [row.alias] : undefined,
+  return {id:row.id,type:row.type,name,
+    aliases:aliases.length?aliases:undefined,
     releaseInfo:row.type === 'series' && year && row.end !== row.start ? `${year}–${row.end ?? ''}` : year,
     imdbRating:typeof row.rating === 'number' ? row.rating.toFixed(1) : undefined,
     votes:Number.isSafeInteger(row.votes) ? row.votes : undefined,
@@ -222,6 +227,8 @@ export function tvmazeEpisodes(imdb, episodes) {
 const cleanMeta=meta=>Object.fromEntries(Object.entries(meta).filter(([,v])=>v !== undefined));
 
 export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=romanianSeries}={}) {
+  const localFirst=new Set(romanian.map(show=>show.id));
+  const displayMeta=(row,art)=>titleMeta(row,art,localFirst);
   const file=path.join(dir,'titles.db');
   const cleanup=removeStaleTemps(file);
   let db,dbCaps,building,status={state:'idle'},closed=false,retryAfter=0;
@@ -320,7 +327,7 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     if (pending) { if (priority === 'high' && pending.ticket) promote(pending.ticket); return pending.promise; }
     const ticket={};
     const promise=tvmaze(`/lookup/shows?imdb=${imdb}`,priority,ticket).then(show=>{
-      const value=show && Number.isSafeInteger(show.id) ? {tvmaze:show.id,poster:image(show.image?.original ?? show.image?.medium),description:plainText(show.summary)} : undefined;
+      const value=show && Number.isSafeInteger(show.id) ? {tvmaze:show.id,language:show.language,poster:image(show.image?.original ?? show.image?.medium),description:plainText(show.summary)} : undefined;
       saveArt(imdb,value,7);return value;
     }).finally(()=>artPending.delete(imdb));
     artPending.set(imdb,{promise,ticket});
@@ -347,7 +354,7 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
       genres:Array.isArray(show.genres)?show.genres.filter(g=>typeof g==='string').join(','):null,rating:null,votes:0};
     artCache().prepare(`INSERT INTO online_series VALUES(?,?) ON CONFLICT(id) DO UPDATE SET
       value=excluded.value WHERE online_series.value IS NOT excluded.value`).run(id,JSON.stringify(row));
-    saveArt(id,{tvmaze:show.id,poster:image(show.image?.original ?? show.image?.medium),description:plainText(show.summary)},7);
+    saveArt(id,{tvmaze:show.id,language:show.language,poster:image(show.image?.original ?? show.image?.medium),description:plainText(show.summary)},7);
     return row;
   }
   function searchOnlineSeries(rawQuery) {
@@ -521,7 +528,11 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
   }
   async function withArt(metas, budgetMs, priority) {
     // Artwork that misses the time budget keeps loading in the background for the next visit.
-    const lookups=metas.filter(m=>m.type === 'series').map(m=>seriesArt(m.id,priority).then(value=>{m.poster=value?.poster;m.description=value?.description;}).catch(()=>{}));
+    const lookups=metas.filter(m=>m.type === 'series').map(m=>seriesArt(m.id,priority).then(value=>{m.poster=value?.poster;m.description=value?.description;
+      if(value?.englishName&&value.englishName!==m.name){
+        m.aliases=[...new Set([m.name,...(m.aliases??[])])].filter(alias=>alias!==value.englishName);
+        m.name=value.englishName;
+      }}).catch(()=>{}));
     const movies=metas.filter(m=>m.type === 'movie');
     if (movies.length) lookups.push(movieArt(movies.map(m=>m.id)).then(found=>{for (const m of movies) m.poster=found.get(m.id)?.poster;}).catch(()=>{}));
     await Promise.race([Promise.all(lookups),new Promise(resolve=>setTimeout(resolve,budgetMs).unref?.())]);
@@ -596,7 +607,7 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
         for (const row of [...savedOnline,...live]) {
           if (seen.has(row.id)) continue;
           seen.add(row.id);
-          merged.push(cleanMeta(titleMeta(row,cachedArt(row.id)?.value)));
+          merged.push(cleanMeta(displayMeta(row,cachedArt(row.id)?.value)));
         }
         if (merged.length) return {metas:merged,hasMore:false};
       }
@@ -612,12 +623,12 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
       const live=shouldSearchOnline
         ? await boundedSearch(rawSearch,found.length || savedOnline.length ? ONLINE_LOCAL_TIMEOUT_MS : ONLINE_EMPTY_TIMEOUT_MS,signal)
         : [];
-      const metas=found.map(row=>cleanMeta(titleMeta(row,cachedArt(row.id)?.value)));
+      const metas=found.map(row=>cleanMeta(displayMeta(row,cachedArt(row.id)?.value)));
       const seen=new Set(metas.map(meta=>meta.id));
       for (const row of [...savedOnline,...live]) {
         if (seen.has(row.id)) continue;
         seen.add(row.id);
-        metas.push(cleanMeta(titleMeta(row,cachedArt(row.id)?.value)));
+        metas.push(cleanMeta(displayMeta(row,cachedArt(row.id)?.value)));
       }
       return {metas,hasMore:found.length === PAGE,nextSkip:skip+found.length};
     }
@@ -637,7 +648,7 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     else if (id === 'similar') found=similarRows(index,type,String(extras.similar??''),skip);
     else if (titleCategory(type,id)) found=categoryRows(index,titleCategory(type,id),now(),skip);
     else throw Object.assign(new Error('Unknown Hasimio catalog.'),{status:404});
-    const metas=await withArt(found.map(row=>titleMeta(row)),3000,'low');
+    const metas=await withArt(found.map(row=>displayMeta(row)),3000,'low');
     return {metas,hasMore:found.length === PAGE,nextSkip:skip+found.length};
   }
   async function title(id) {
@@ -664,19 +675,29 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     if(!pending){
       pending=(async()=>{
         const info=await seriesArt(id,'high');
+        // Only ask for alternate names on a detail lookup, never for a shelf
+        // full of shows. The request shares the artwork cache and rate limit.
+        const translated=info?.language&&info.language!=='English'&&info.englishName===undefined
+          ?tvmaze('/shows/'+info.tvmaze+'/akas','high').then(akas=>{
+            if(!Array.isArray(akas))return;
+            const name=['US','GB','CA','AU'].map(code=>akas.find(aka=>aka?.country?.code===code&&typeof aka.name==='string'&&aka.name.trim())?.name).find(Boolean);
+            info.englishName=name?.trim()||null;
+            saveArt(id,info,7);
+          }).catch(()=>{}):undefined;
         const episodes=info?tvmazeEpisodes(id,await tvmaze(`/shows/${info.tvmaze}/episodes`,'high')):[];
-        const value={meta:{...titleMeta(row,info),videos:episodes.length?episodes:fallback}};
+        await translated;
+        const value={meta:{...displayMeta(row,info),videos:episodes.length?episodes:fallback}};
         seriesMetadata.delete(id);seriesMetadata.set(id,{value,expires:now()+60*60*1000});
         if(seriesMetadata.size>100)seriesMetadata.delete(seriesMetadata.keys().next().value);
         return value;
-      })().catch(()=>({meta:{...titleMeta(row,cachedArt(id)?.value),videos:fallback,metadataPartial:true}})).finally(()=>seriesPending.delete(id));
+      })().catch(()=>({meta:{...displayMeta(row,cachedArt(id)?.value),videos:fallback,metadataPartial:true}})).finally(()=>seriesPending.delete(id));
       seriesPending.set(id,pending);
     }
     // Episode IDs are already in IMDb. Slow optional enrichment must not block
     // selecting an episode and starting source searches; keep enriching for the next refresh.
     if(!fallback.length)return pending;
     let timer;
-    try{return await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(()=>resolve({meta:{...titleMeta(row,cachedArt(id)?.value),videos:fallback,metadataPartial:true}}),1200);})]);}
+    try{return await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(()=>resolve({meta:{...displayMeta(row,cachedArt(id)?.value),videos:fallback,metadataPartial:true}}),1200);})]);}
     finally{clearTimeout(timer);}
   }
   async function close() { closed=true; controller.abort(); if (pumpTimer) { clearTimeout(pumpTimer); pumpTimer=undefined; pumpAt=Infinity; } await building?.catch(()=>{});

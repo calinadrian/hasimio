@@ -9,11 +9,11 @@ computer needs to stay on. This is a macOS app, not an iPad app.
 
 For a ready-made installer, open the [GitHub releases](https://github.com/calinadrian/hasimio/releases),
 download `Hasimio-<version>-mac-arm64.dmg`, open it and drag Hasimio into
-Applications. The GitHub Mac installer workflow builds on an Apple Silicon
-Mac and attaches installers to an existing release. The first published
-0.1.51 Mac build used ad-hoc signing and was not Apple-notarized. The updated
-workflow requires Developer ID signing and notarization; it cannot replace
-that build until the publisher configures Apple credentials.
+Applications. The signed workflow requires Apple Developer ID credentials and notarization.
+When these are unavailable, a separate build labeled **ad-hoc** may be
+published for manual installation. This build has no Apple notarization
+or automatic update feed. To upgrade it, quit Hasimio and replace the app
+in Applications with the new copy. Leave the app data in Library untouched.
 
 The following steps are only needed to build or run from source.
 
@@ -96,6 +96,6 @@ normal update controls against a loopback feed serving the candidate release ZIP
 and manifest. Publication requires the app to download the update, replace its
 installed bundle, and restart at the candidate version with a valid signature.
 
-The Mac startup diagnostic workflow uploads build artifacts for troubleshooting.
+The Mac startup diagnostic workflow produces ad-hoc artifacts for testing and optional manual distribution.
 The signed workflow publishes the Mac installers. Existing ad-hoc installations
 may require a one-time manual install of the first Developer ID release.

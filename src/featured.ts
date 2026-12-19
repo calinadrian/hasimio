@@ -35,8 +35,9 @@ export function featuredCandidates(rows:Row[],day=Math.floor(Date.now()/DAY_MS))
  * (Metahub has none for some titles). Once chosen it stays while it is still
  * listed, so the billboard does not jump as catalogs finish loading.
  */
-export function useFeatured(candidates:Meta[]):{featured?:Meta;settled:boolean}{
+export function useFeatured(candidates:Meta[]){
   const ids=candidates.slice(0,TRIES).map(titleKey).join('|');
+  const [selected,setSelected]=useState<string>();
   const [state,setState]=useState<{featured?:Meta;settled:boolean}>({settled:false});
   useEffect(()=>{
     const kept=state.featured&&candidates.find(meta=>titleKey(meta)===titleKey(state.featured!));
@@ -57,5 +58,13 @@ export function useFeatured(candidates:Meta[]):{featured?:Meta;settled:boolean}{
   },[ids]);
   // The listed copy carries the newest details (ratings, artwork) for the same title.
   const current=state.featured&&(candidates.find(meta=>titleKey(meta)===titleKey(state.featured!))??state.featured);
-  return {featured:current,settled:state.settled};
+  const slides=candidates.slice(0,6);
+  if(current&&!slides.some(m=>titleKey(m)===titleKey(current)))slides.unshift(current);
+  // Text and actions are usable even on a slow artwork connection.
+  const featured=slides.find(meta=>titleKey(meta)===selected)??current??slides[0];
+  const index=featured?slides.findIndex(meta=>titleKey(meta)===titleKey(featured)):-1;
+  const move=(step:number)=>{
+    if(slides.length>1)setSelected(titleKey(slides[(index+step+slides.length)%slides.length]));
+  };
+  return {featured,settled:state.settled,index,count:slides.length,move};
 }

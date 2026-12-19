@@ -56,6 +56,7 @@ export function groupAnimeSeries(items:Meta[]):Meta[] {
     seen.add(identity);
     const keys=isSeason(item)?item.seriesKeys??[]:[];
     const single:Group={members:[item],keys:new Set(keys)};
+    if(!keys.length){groups.push(single);continue;}
     // A merged card keeps the earliest position in the shelf.
     let home:Group|undefined;
     const kept:Group[]=[];

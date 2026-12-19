@@ -185,9 +185,25 @@ export type CardProgress=PlaybackProgress&{percent:number;episode?:string;status
 export function isFinishedProgress(progress:CardProgress|undefined):boolean {
   return progress?.status==='Watched'||progress?.status==='Caught up';
 }
-export function titleProgress(meta:Meta,history:ProgressMap):CardProgress|undefined {
+type HistoryRecord=[string,PlaybackProgress];
+// Build once per snapshot. Only the matching records need sorting for a card.
+export function indexHistory(history:ProgressMap){
+  const index=new Map<string,HistoryRecord[]>();
+  const add=(key:string,record:HistoryRecord)=>{
+    const records=index.get(key);
+    if(records)records.push(record);else index.set(key,[record]);
+  };
+  for(const record of Object.entries(history)){
+    const [key,p]=record;
+    add(key,record);
+    if(p.titleKey&&p.titleKey!==key)add(p.titleKey,record);
+  }
+  return index;
+}
+export function titleProgress(meta:Meta,history:ProgressMap,index?:ReturnType<typeof indexHistory>):CardProgress|undefined {
   const key=progressKey(meta.type,meta.id);
-  const entries=Object.entries(history).filter(([id,p])=>id===key||p.titleKey===key).sort((a,b)=>b[1].updatedAt-a[1].updatedAt);
+  const entries=index?(index.get(key)??[]).slice():Object.entries(history).filter(([id,p])=>id===key||p.titleKey===key);
+  entries.sort((a,b)=>b[1].updatedAt-a[1].updatedAt);
   // A manually checked earlier episode should not hide what is actually in progress.
   let latest=entries.find(([,p])=>p.completed||p.position>0)?.[1];
   if(latest?.completed&&latest.manual)latest=entries.find(([,p])=>!p.completed&&p.position>0)?.[1]??latest;

@@ -146,8 +146,8 @@ describe('Hasimio title index',()=>{
     expect((await titles.catalog('series','new')).metas.map(m=>m.id)).toEqual(['tt65','tt64']);
     const romanian=(await titles.catalog('series','romanian')).metas;
     expect(romanian.map(m=>m.id)).toEqual(['tt61','tt63','tt67']);
-    // Romanian shows are listed under their Romanian name and stay findable under the English one.
-    expect(romanian[0]).toMatchObject({name:'Baieti de Oras',aliases:['City Boys']});
+    // Both names remain searchable while the primary title is shown.
+    expect(romanian[0]).toMatchObject({name:'City Boys',aliases:['Baieti de Oras']});
     expect(romanian[2].imdbRating).toBeUndefined();
     expect((await titles.meta('series','tt67')).meta.videos.map(v=>v.id)).toEqual(['tt67:1:1']);
     for(const search of ['baieti de oras','city boys','Băieți','oras baieti'])expect((await titles.catalog('series','popular',{search})).metas.map(m=>m.id),search).toEqual(['tt61']);

@@ -1,3 +1,4 @@
+import {englishMeta} from './english-meta';
 import {profileStorage} from './profile-storage';
 import {catalogSelection,type CatalogRow} from './catalogs';
 import type {Addon,Meta} from './media';
@@ -28,7 +29,7 @@ export function cachedHomeRows(addons:Addon[],storage:Pick<Storage,'getItem'>=pr
     const byKey=new Map(saved.rows.filter(row=>row&&typeof row.key==='string'&&Array.isArray(row.items)).map(row=>[row.key,row]));
     return catalogSelection(addons,'','All').flatMap(({addon,catalog})=>{
       const row=byKey.get(rowKey(addon,catalog));
-      const items=row?.items.filter(meta=>meta&&typeof meta.id==='string'&&typeof meta.type==='string'&&typeof meta.name==='string')??[];
+      const items=row?.items.filter(meta=>meta&&typeof meta.id==='string'&&typeof meta.type==='string'&&typeof meta.name==='string').map(englishMeta)??[];
       return row&&items.length?[{...row,items,addon,catalog,hasMore:false,cached:true}]:[];
     });
   }catch{return [];}

@@ -6,7 +6,7 @@ import {deviceSync} from './device-sync';
 import {EnginePanel,useEngine} from './EngineStatus';
 import {version as appVersion} from '../package.json';
 import {useState} from 'react';
-import {Users} from 'lucide-react';
+import {Check,Users} from 'lucide-react';
 import {debridProviders,saveDebrid,savedDebrid,validDebridKey} from './debrid';
 import {isWebOS} from './webos/platform';
 
@@ -43,6 +43,19 @@ export default function Settings(){
   const update=(next:Partial<PlayerSettings>)=>savePlayerSettings({...playerSettings(),...next});
   return <section className="app-settings">
     <div className="section-intro"><h1>Settings</h1></div>
+    {!isWebOS&&<section className="settings-card appearance-settings" aria-label="Appearance">
+      <h2>Appearance</h2>
+      <div className="theme-choices" role="group" aria-label="Choose a theme">
+        {(['cinema','oled'] as const).map(appearance=><button type="button" className={'theme-choice '+appearance} key={appearance}
+          aria-pressed={settings.appearance===appearance} onClick={()=>update({appearance})}>
+          <span className="theme-sample" aria-hidden="true"><i/><i/><i/></span>
+          <span><strong>{appearance==='cinema'?'Cinema':'OLED black'}</strong>
+            <small>{appearance==='cinema'?'Charcoal with soft contrast':'True black with dimmer controls'}</small>
+          </span>
+          {settings.appearance===appearance&&<Check size={18}/>}
+        </button>)}
+      </div>
+    </section>}
     <div className="settings-card">
       <h2>Profile</h2>
       <div className="settings-profile-row">

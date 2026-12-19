@@ -62,7 +62,7 @@ describe('episode paging',()=>{
     expect(meta.videos.map(v=>v.episode)).toEqual(Array.from({length:1410},(_,index)=>index+1));
     const pages=show.fetch.mock.calls.map(([url])=>url).filter(url=>url.pathname.endsWith('/episodes'));
     expect(pages).toHaveLength(71);
-    expect(pages.every(url=>url.searchParams.get('fields[episodes]')==='number,relativeNumber,seasonNumber,canonicalTitle,airdate,thumbnail')).toBe(true);
+    expect(pages.every(url=>url.searchParams.get('fields[episodes]')==='number,relativeNumber,seasonNumber,canonicalTitle,titles,airdate,thumbnail')).toBe(true);
     expect(show.peak()).toBeGreaterThan(1);expect(show.peak()).toBeLessThanOrEqual(8);
   });
   it('retries a page Kitsu drops once, so the season stays complete',async()=>{

@@ -7,7 +7,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {createServer as createViteServer} from 'vite';
+import {build,preview} from 'vite';
 import react from '@vitejs/plugin-react';
 import ffmpeg from 'ffmpeg-static';
 import {strToU8,zipSync} from 'fflate';
@@ -53,6 +53,7 @@ const media=createServer(async(req,res)=>{
     // Keep it an unfinished EVENT playlist, even though the fixture is ready on disk.
     const lines=playlist.split('\n'),first=lines.findIndex(line=>line.startsWith('#EXTINF'));
     res.setHeader('Content-Type','application/vnd.apple.mpegurl');
+    if(req.url.endsWith('?complete'))return res.end(playlist);
     return res.end(lines.slice(0,first+segmentCount*2).join('\n')+'\n');
   }
   if(/^captions-(eng|spa)\.vtt$/.test(name)){
@@ -75,19 +76,24 @@ try{
   // Like TorrentPlayer, the fixture passes a subtitle selection, so the attached track shows in any language.
   await writeFile(path.join(folder,'fixture.tsx'),`
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
-    import Player from '/src/Player';import {useSubtitleSelection} from '/src/subtitle-selection';import '/src/styles.css';
-    function Fixture(){const selection=useSubtitleSelection(),[sub,setSub]=useState(true),[language,setLanguage]=useState('eng'),[changing,setChanging]=useState(false);return <dialog className="detail-dialog playback-dialog" ref={node=>{if(node&&!node.open)node.showModal();}}><button id="changing-sub" onClick={()=>setChanging(true)}>Changing subtitles</button><button id="switch-sub" onClick={()=>setLanguage(v=>v==='eng'?'spa':'eng')}>Switch language</button><button id="toggle-sub" onClick={()=>setSub(v=>!v)}>Toggle test subtitle</button><Player title="Generated movie" preparedStream durationHint={40} onClose={()=>{}} subtitleSelection={selection} stream={{url:'${source}/movie.m3u8',subtitleTrack:sub?{url:'${source}/captions-'+language+'.vtt'+(changing?'?changing=1':''),label:'Test',language}:undefined}}/></dialog>;}createRoot(document.getElementById('root')).render(<Fixture/>);
+    import Player from '/src/Player';import {useSubtitleSelection} from '/src/subtitle-selection';import '/src/styles.css';import '/src/controls.css';
+    const complete=location.search==='?complete';
+    window.advanced=0;
+    function Fixture(){const selection=useSubtitleSelection(),[sub,setSub]=useState(true),[language,setLanguage]=useState('eng'),[changing,setChanging]=useState(false);return <dialog className="detail-dialog playback-dialog" ref={node=>{if(node&&!node.open)node.showModal();}}><button id="changing-sub" onClick={()=>setChanging(true)}>Changing subtitles</button><button id="switch-sub" onClick={()=>setLanguage(v=>v==='eng'?'spa':'eng')}>Switch language</button><button id="toggle-sub" onClick={()=>setSub(v=>!v)}>Toggle test subtitle</button><Player title="Generated movie" progressKey={complete?'series:fixture:1':undefined} next={complete?{label:'Episode 2',onPlay:()=>window.advanced++}:undefined} preparedStream durationHint={40} onClose={()=>{}} subtitleSelection={selection} stream={{url:'${source}/movie.m3u8'+location.search,subtitleTrack:sub?{url:'${source}/captions-'+language+'.vtt'+(changing?'?changing=1':''),label:'Test',language}:undefined}}/></dialog>;}createRoot(document.getElementById('root')).render(<Fixture/>);
   `);
   // A movie with no subtitles of its own while Romanian is wanted: the player looks online by itself.
   await writeFile(path.join(folder,'online.html'),'<html><body style="margin:0"><div id="root"></div><script type="module" src="./online.tsx"></script></body></html>');
   await writeFile(path.join(folder,'online.tsx'),`
     import React from 'react';import {createRoot} from 'react-dom/client';
-    import Player from '/src/Player';import '/src/styles.css';
+    import Player from '/src/Player';import '/src/styles.css';import '/src/controls.css';
     createRoot(document.getElementById('root')).render(<dialog className="detail-dialog playback-dialog" ref={node=>{if(node&&!node.open)node.showModal();}}><Player title="Online subtitles movie" videoId="tt0111161" preparedStream durationHint={40} onClose={()=>{}} stream={{url:'${source}/movie.m3u8',filename:${JSON.stringify(onlineFile)}}}/></dialog>);
   `);
-  const engineRoutes={name:'hasimio-engine-subtitles',configureServer(server){server.middlewares.use((req,res,next)=>req.url?.startsWith('/api/subtitles/')?engine.handle(req,res,next):next());}};
-  vite=await createViteServer({configFile:false,plugins:[react(),engineRoutes],server:{host:'127.0.0.1',port:0,strictPort:false,watch:{ignored:['**/.cache/player-smoke/profile/**','**/.cache/player-smoke/engine-cache/**']}}});
-  await vite.listen();
+  // Test production chunks. The dev server would scan unrelated packaging
+  // folders and occasionally re-optimize HLS while the fixture was playing.
+  const engineRoutes={name:'hasimio-engine-subtitles',configurePreviewServer(server){server.middlewares.use((req,res,next)=>req.url?.startsWith('/api/subtitles/')?engine.handle(req,res,next):next());}};
+  const outDir=path.join(folder,'dist');
+  await build({configFile:false,plugins:[react()],logLevel:'error',build:{outDir,rollupOptions:{input:[path.join(folder,'index.html'),path.join(folder,'online.html')]}}});
+  vite=await preview({configFile:false,plugins:[engineRoutes],build:{outDir},preview:{host:'127.0.0.1',port:0,strictPort:false}});
   const url=`http://127.0.0.1:${vite.httpServer.address().port}/.cache/player-smoke/index.html`;
   const onlineUrl=`http://127.0.0.1:${vite.httpServer.address().port}/.cache/player-smoke/online.html`;
   const runner=path.join(folder,'electron.cjs');
@@ -221,6 +227,18 @@ try{
         require('node:fs').writeFileSync(${JSON.stringify(path.join(folder,'player.png'))},(await win.webContents.capturePage()).toPNG());
         console.log('PASS: Fullscreen controls wake across repeated cycles through the desktop bridge.'+(nativePointer?'':' They stay hidden with a still cursor.'));
         console.log('PASS: Electron playback starts at zero, keeps a stable full timeline, preserves pause as the playlist grows, commits one seek per drag, supports keyboard seeking, displays/toggles the newest subtitle, and replaces all old cues across repeated English/Spanish switches.');
+        // Native ended and the HLS event can both arrive for one episode.
+        await win.loadURL(${JSON.stringify(url+'?complete')});
+        await until('document.querySelector("video")?.currentTime>0.2');
+        await js('document.querySelector("video").currentTime=38');
+        await until('window.advanced===1');
+        await sleep(350);
+        assert.equal(await js('window.advanced'),1);
+        assert.equal(await js('JSON.parse(localStorage.getItem("hasimio:playback-progress:v1"))["series:fixture:1"].completed'),true);
+        assert.equal(await js('document.querySelector(".cinema-big-play")?.ariaLabel'),'Replay video');
+        await js('document.querySelector(".cinema-big-play").click()');
+        await until('!document.querySelector("video").paused&&document.querySelector("video").currentTime<4');
+        console.log('PASS: The final segment completes the bookmark and advances once. Replay starts at zero.');
         // Online subtitles: Romanian is wanted and the movie has none, so the player searches by itself and
         // moves past the rate-limited closest version to the next site.
         await js('localStorage.setItem("hasimio:settings",JSON.stringify({...JSON.parse(localStorage.getItem("hasimio:settings")||"{}"),subtitleLanguage:"rum",autoSubtitles:true}))');

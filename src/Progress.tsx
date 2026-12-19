@@ -6,6 +6,7 @@ import PosterImage,{ArtImage} from './PosterImage';
 import {backdropSources,posterSources} from './poster-artwork';
 import {type ProgressMap} from './playback-progress';
 import {activityCalendar,activityFacts,progressSummary,type ActivityCell,type MediaProgress,type ProgressSummary,type UpNext} from './progress-summary';
+import {matchesTitle} from './english-meta';
 import {formatWatchTime} from './watch-time';
 import './progress.css';
 
@@ -187,7 +188,7 @@ export default function Progress({history,titles,onOpen,onDiscover,loading=false
   const query=searchQuery??localQuery;
   useEffect(()=>{setSeriesPage(0);setMoviePage(0);},[searchQuery]);
   const search=query.trim().toLocaleLowerCase();
-  const matches=(item:MediaProgress)=>item.meta.name.toLocaleLowerCase().includes(search);
+  const matches=(item:MediaProgress)=>matchesTitle(item.meta,search);
   const changeQuery=(value:string)=>{if(onSearchChange)onSearchChange(value);else setQuery(value);setSeriesPage(0);setMoviePage(0);};
   const empty=!summary.seriesStarted&&!summary.moviesWatched&&!summary.recent.length;
   const unknown=summary.series.filter(item=>!item.total).length;

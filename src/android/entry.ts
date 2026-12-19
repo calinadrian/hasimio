@@ -35,7 +35,9 @@ Object.assign(window,{hasimioAndroidBack:()=>{
   if(fullscreen){fullscreen.click();return true;}
   const editor=document.activeElement;
   if(document.documentElement.classList.contains('hasimio-android-tv')&&editor instanceof HTMLInputElement&&editor.matches('.search input')){editor.blur();document.querySelector<HTMLButtonElement>('nav button.active')?.focus();return true;}
-  const close=document.querySelector<HTMLButtonElement>('.cinema-menu .cinema-menu-header button,.cinema-back');
+  // querySelector on a selector list returns the first element in document
+  // order. The player Back button precedes its open menu in the DOM.
+  const close=document.querySelector<HTMLButtonElement>('.cinema-menu .cinema-menu-header button')??document.querySelector<HTMLButtonElement>('.cinema-back');
   if(close){close.click();return true;}
   const dialog=document.querySelector('dialog[open]');
   if(dialog){dialog.dispatchEvent(new Event('cancel',{cancelable:true}));return true;}

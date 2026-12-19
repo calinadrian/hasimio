@@ -1,17 +1,19 @@
 import {Children,useEffect,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,LoaderCircle,RefreshCw} from 'lucide-react';
 import './media-shelf.css';
+import ProgressiveList from './ProgressiveList';
 import {isWebOS} from './webos/platform';
 import {isAndroidArm32,isAndroidTV} from './android/platform';
 
 const pagedCatalog=isWebOS||isAndroidArm32;
 
-export default function MediaShelf({title,source,children,wrap=false,hasMore=false,onMore,onBrowse,onBack,backLabel='Back to Discover',expanded=false,variant}:{title:string;source?:string;children:ReactNode;wrap?:boolean;hasMore?:boolean;onMore?:()=>Promise<boolean>;onBrowse?:()=>void;onBack?:()=>void;backLabel?:string;expanded?:boolean;variant?:'wide'|'ranked'}){
+export default function MediaShelf({initialCount,onExpand,title,source,children,wrap=false,hasMore=false,onMore,onBrowse,onBack,backLabel='Back to Discover',expanded=false,variant}:{initialCount?:number;onExpand?:(count:number)=>void;title:string;source?:string;children:ReactNode;wrap?:boolean;hasMore?:boolean;onMore?:()=>Promise<boolean>;onBrowse?:()=>void;onBack?:()=>void;backLabel?:string;expanded?:boolean;variant?:'wide'|'ranked'}){
   const row=useRef<HTMLDivElement>(null),busy=useRef(false),loader=useRef(onMore);
   const scrollTarget=useRef<{left:number;until:number}|null>(null);
   const scheduleMeasure=useRef<()=>void>(()=>{});
   loader.current=onMore;
   const childCount=Children.count(children);
+  const [shownCount,setShownCount]=useState(40);
   const [loading,setLoading]=useState(false),[failed,setFailed]=useState(false),[edges,setEdges]=useState({left:false,right:false});
   async function load(){
     if(busy.current||!loader.current)return;
@@ -52,11 +54,11 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
   useEffect(()=>{if(!wrap)scheduleMeasure.current();},[childCount,wrap]);
   useEffect(()=>{
     const element=row.current,last=element?.lastElementChild;
-    if(pagedCatalog||!element||!last||!hasMore||failed||loading)return;
+    if(pagedCatalog||!element||!last||!hasMore||failed||loading||(wrap&&childCount>shownCount&&!isAndroidTV))return;
     // Observe the last actual card, so adding pages doesn't create empty tiles.
     const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))void load();},{root:wrap?null:element,rootMargin:wrap?'0px 0px 400px 0px':'0px 600px 0px 0px'});
     observer.observe(last);return()=>observer.disconnect();
-  },[childCount,hasMore,failed,loading,wrap]);
+  },[childCount,hasMore,failed,loading,wrap,shownCount]);
   // TV: a page swaps in the next titles. Pressing Right on the last poster
   // (bootstrap.ts reports it as an edge) loads that page and focuses its first
   // poster, instead of an extra "Next page" stop below every shelf.
@@ -109,7 +111,7 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
     scrollTarget.current=instant?null:{left:next,until:Date.now()+900};
     element.scrollTo({left:next,behavior:instant?'instant':'smooth'});
   };
-  return <section className="media-section media-shelf" aria-label={title}>
+  return <section className={'media-section media-shelf'+(wrap?' shelf-grid':'')} aria-label={title}>
     {onBack&&<button className="shelf-back" onClick={onBack}><ChevronLeft size={17}/>{backLabel}</button>}
     <div className="row-heading"><>{expanded?<h1>{title}</h1>:<h3>{onBrowse?<button className="shelf-heading-button" onClick={onBrowse} aria-label={`Browse all ${title}`}>{title}<ChevronRight size={18}/></button>:title}</h3>}</>{source&&<span>{source}</span>}<span className="shelf-status" role="status">{loading&&<><LoaderCircle className="spin" size={15}/>Loading titles…</>}</span>{failed&&<button className="shelf-retry" onClick={()=>void load()}><RefreshCw size={14}/>Retry loading titles</button>}{!wrap&&(edges.left||edges.right)&&<div className="shelf-controls"><button className="shelf-arrow" disabled={!edges.left} aria-label={`Scroll ${title} left`} onClick={()=>scroll(-1)}><ChevronLeft size={20}/></button><button className="shelf-arrow" disabled={!edges.right} aria-label={`Scroll ${title} right`} onClick={()=>scroll(1)}><ChevronRight size={20}/></button></div>}</div>
     <div className="shelf-stage">
@@ -121,7 +123,9 @@ export default function MediaShelf({title,source,children,wrap=false,hasMore=fal
         event.preventDefault();cards[index+(event.key==='ArrowRight'?1:-1)]?.focus({preventScroll:true});
       }} onFocusCapture={event=>{
         if(!wrap)(event.target as HTMLElement).scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
-      }}>{children}</div>
+      }}>{wrap&&!pagedCatalog&&!isAndroidTV
+        ?<ProgressiveList items={Children.toArray(children)} step={40} initial={initialCount} label="Show more titles" onExpand={count=>{setShownCount(count);onExpand?.(count)}}>{item=>item}</ProgressiveList>
+        :children}</div>
 
     </div>
     {pagedCatalog&&!isWebOS&&hasMore&&<button className="button secondary" disabled={loading} onClick={()=>void load()}>Next page</button>}
