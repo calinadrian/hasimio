@@ -26,6 +26,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: android-actions/setup-android@v3
+        with:
+          # The default also asks sdkmanager for the obsolete "tools" package.
+          packages: 'platform-tools'
       - name: Install Android build tools
         run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0' 'ndk;27.3.13750724'
       - run: npm ci
