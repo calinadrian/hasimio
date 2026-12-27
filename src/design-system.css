@@ -1,0 +1,68 @@
+@import './semantic-palette.css';
+
+/* Hasimio design vocabulary. Geometry is semantic and stable across themes;
+   appearance aliases continue to come from the user's existing theme. */
+:root{
+  --h-radius-micro:4px;
+  --h-radius-control:8px;
+  --h-radius-card:12px;
+  --h-radius-dialog:16px;
+  --h-radius-round:50%;
+  --h-radius-pill:999px;
+  --h-height-compact:32px;
+  --h-height-control:42px;
+  --h-height-touch:44px;
+  --h-height-tv:48px;
+  --h-height-interactive:var(--h-height-control);
+  --h-space-1:4px;--h-space-2:8px;--h-space-3:12px;--h-space-4:16px;--h-space-6:24px;--h-space-8:32px;
+  --h-surface-canvas:var(--bg,#101114);
+  --h-surface-container:var(--panel,#1b1c20);
+  --h-surface-elevated:var(--surface,#24252a);
+  --h-text:var(--text,#ededed);
+  --h-text-muted:var(--muted,#b7b8bf);
+  --h-divider:var(--line,#34353b);
+  --h-control-border:var(--field-border,#414248);
+  --h-action-primary:var(--user-select,#50545a);
+  --h-action-primary-ink:var(--user-select-ink,#f5f5f6);
+  --h-action-primary-hover:var(--user-hover,#62666b);
+  --h-action-primary-hover-ink:var(--user-hover-ink,#f5f5f6);
+  --h-action-primary-border:#85898f;
+  --h-action-secondary:var(--control-fill,#292b30);
+  --h-action-hover:var(--control-hover,#393b41);
+  --h-focus:var(--highlight,#dedede);
+  --h-selected:var(--user-select,#42464b);
+  --h-selected-ink:var(--user-select-ink,#f5f5f6);
+  --h-hover:var(--user-hover,#2d3034);
+  --h-hover-ink:var(--user-hover-ink,#eceef0);
+  --h-disabled-fill:var(--field,#292929);
+  --h-scroll-width:8px;
+  --h-scroll-thumb:#777b7b;
+}
+/* Existing playback profiles remain independent and custom inline media vars
+   resolve before these aliases, so no user color is replaced by this system. */
+[data-source-palette]{
+  --h-surface-canvas:var(--media-canvas);
+  --h-surface-container:var(--media-sheet);
+  --h-surface-elevated:var(--media-popup);
+  --h-text:var(--media-text);
+  --h-text-muted:var(--media-muted);
+  --h-divider:var(--media-stroke);
+  --h-control-border:var(--media-action-border);
+  --h-action-primary:var(--media-main);
+  --h-action-primary-ink:var(--media-main-ink);
+  --h-action-primary-hover:var(--media-main-hover);
+  --h-action-primary-hover-ink:var(--media-main-hover-ink);
+  --h-action-primary-border:var(--media-action-border);
+  --h-action-secondary:var(--media-control);
+  --h-action-hover:var(--media-hover);
+  --h-focus:var(--media-source-ring,var(--media-focus));
+  --h-selected:var(--media-quality-current);
+  --h-selected-ink:var(--media-quality-ink);
+  --h-hover:var(--media-row-hover);
+  --h-hover-ink:var(--media-row-ink);
+  --h-disabled-fill:var(--media-control);
+  --h-scroll-thumb:var(--media-thumb,#777b7b);
+}
+@media (max-width:760px),(pointer:coarse){:root{--h-height-interactive:var(--h-height-touch)}}
+:root.hasimio-tv{--h-height-interactive:var(--h-height-tv)}
+

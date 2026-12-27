@@ -75,7 +75,7 @@ main{margin-left:var(--rail)}
 @media(min-width:1600px){.hero{min-height:440px}.hero-content{padding-top:50px}.hero h1{font-size:86px}}
 
 /* Title details */
-.detail-dialog{border:1px solid var(--line-strong);border-radius:var(--radius-dialog);background:var(--panel);color:#eeeeee;padding:0;width:min(1040px,calc(100vw - 32px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 24px 64px #000000a6}
+.detail-dialog{border:1px solid var(--h-control-border);border-radius:var(--h-radius-dialog);background:var(--h-surface-container);color:var(--h-text);padding:0;width:min(1040px,calc(100vw - 32px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 24px 64px #000000a6}
 .detail-dialog:not(.playback-dialog){height:min(860px,90dvh);scrollbar-gutter:stable}
 .detail-dialog::backdrop{background:#000000c8}
 .close-dialog{background:#1a1a1ae8;color:#e7e7e7}

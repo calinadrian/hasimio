@@ -1,8 +1,9 @@
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
-import {Check} from 'lucide-react';
+import {AlertCircle,AlertTriangle,Check,Info} from 'lucide-react';
+import type {StatusTone} from './custom-colors';
 
-export type Notice={id:number;text:string;undo?:()=>void};
+export type Notice={id:number;text:string;undo?:()=>void;tone?:StatusTone};
 
 let nextId=0;
 let currentNotice:Notice|undefined;
@@ -14,8 +15,8 @@ function subscribe(listener:()=>void){listeners.add(listener);return()=>listener
 function snapshot(){return version;}
 
 /** Show a status toast (with optional Undo) without re-rendering the whole app shell. */
-export function notify(text:string,undo?:()=>void){
-  currentNotice={id:++nextId,text,undo};
+export function notify(text:string,undo?:()=>void,tone?:StatusTone){
+  currentNotice={id:++nextId,text,undo,tone};
   emit();
 }
 export function clearNotice(){
@@ -42,8 +43,8 @@ export default function ToastHost(){
   },[notice?.id,held]);
   if(!notice)return null;
   const element=<div className="toast" role="status" onMouseEnter={()=>setHeld(true)} onMouseLeave={()=>setHeld(false)} onFocus={()=>setHeld(true)} onBlur={()=>setHeld(false)}>
-    <Check size={17}/>
-    {notice.text}
+    {notice.tone==='error'?<AlertCircle size={17} data-status-tone="error"/>:notice.tone==='warning'?<AlertTriangle size={17} data-status-tone="warning"/>:notice.tone==='info'?<Info size={17} data-status-tone="info"/>:<Check size={17} data-status-tone={notice.tone}/>}
+    <span data-status-tone={notice.tone}>{notice.text}</span>
     {notice.undo&&<button className="toast-action" onClick={()=>{notice.undo?.();clearNotice();setHeld(false);}}>Undo</button>}
   </div>;
   return toastContainer&&toastContainer.open?createPortal(element,toastContainer):element;

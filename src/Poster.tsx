@@ -208,7 +208,7 @@ export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,
       {saved&&!hideSavedMark&&<span className="saved-mark" title="In Watch later" aria-hidden="true"><Check size={14} strokeWidth={3}/></span>}
       <span className="poster-open" aria-hidden="true"><Play size={28} fill="currentColor" aria-hidden="true"/></span>
       {peek&&<Peek meta={meta}/>}
-      {progress?.completed&&<span className="poster-tag" title={status}><Check size={12} strokeWidth={3}/>{finishedTag(status)}</span>}
+      {progress?.completed&&<span className="poster-tag" title={status}><Check size={12} strokeWidth={3} aria-hidden="true"/><span className="poster-tag-label">{finishedTag(status)}</span></span>}
       {watching&&<ProgressTrack meta={meta} progress={progress}/>}
     </div>
     <strong title={meta.name}>{meta.name}</strong>

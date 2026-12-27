@@ -1,4 +1,5 @@
 // Hasimio's own adapter. Only data from Kitsu's API is consumed; no add-on code.
+import {fillSeasonAirDates} from './season-airdates.mjs';
 import {englishTitle,knownEnglishName} from './english-titles.mjs';
 export const kitsuApi = 'https://kitsu.io/api/edge';
 const text = value => typeof value === 'string' ? value : undefined;
@@ -8,6 +9,19 @@ function image(value) {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined; } catch { return undefined; }
 }
 function date(value) { return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined; }
+// Kitsu sometimes lists a newer season's episodes without air dates, while the season record itself
+// already shows the broadcast ended. Episodes of a finished season have aired, so they count as
+// released without a date. A season still airing (or announced for later) is left alone: its undated
+// episodes may not have aired yet.
+const todayDate = () => { const now = new Date(); return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`; };
+function seasonAired(attributes) {
+  // A known non-finished status vetoes a stale past end date. With no status, a past end date still
+  // proves the broadcast ended; only a finished status can fall back to a past start date.
+  if (attributes?.status && attributes.status !== 'finished') return false;
+  const end = date(attributes?.endDate), start = date(attributes?.startDate);
+  return end ? end <= todayDate() : attributes?.status === 'finished' && !!start && start <= todayDate();
+}
+const airedEpisode = video => video.released ? video : {...video, aired: true};
 // The TV service runs this on Node 8: no DOMException, and its AbortSignal polyfill has no reason.
 const abortError = signal => signal?.reason ?? Object.assign(new Error('The request was cancelled.'),{name:'AbortError'});
 const pause = (ms, signal) => new Promise((resolve,reject) => {
@@ -140,7 +154,8 @@ export async function kitsuMetadata(id, signal, fetchImpl=fetch, episodeNumber) 
   const meta = animeMeta(result.data);
   if (meta.id !== id) throw new Error('Kitsu returned a different anime.');
   if (meta.type === 'movie') return meta;
-  return {...meta,videos:await episodes(id,number,signal,fetchImpl,episodeNumber)};
+  const videos = await episodes(id,number,signal,fetchImpl,episodeNumber);
+  return {...meta,videos:seasonAired(result.data.attributes) ? videos.map(airedEpisode) : videos};
 }
 // Kitsu serves at most 20 episodes a page. Only the fields Hasimio reads are requested: a page is a third the size.
 const episodePage = 20, episodeLimit = 10000, episodeFields = 'number,relativeNumber,seasonNumber,canonicalTitle,titles,airdate,thumbnail';
@@ -154,7 +169,7 @@ async function episodes(id, number, signal, fetchImpl, episodeNumber, urgent = f
     for (const record of page.data) {
       const a=record?.attributes;
       if (record?.type !== 'episodes' || !a || !positive(a.number)) throw new Error('Kitsu returned an invalid episode.');
-      const video={id:`${id}:${a.number}`,episode:positive(a.relativeNumber) ? a.relativeNumber : a.number,season:positive(a.seasonNumber) ? a.seasonNumber : 1,title:englishTitle(a)??text(a.canonicalTitle),released:date(a.airdate),thumbnail:image(a.thumbnail?.original)};
+      const video={id:`${id}:${a.number}`,episode:positive(a.relativeNumber) ? a.relativeNumber : a.number,season:positive(a.seasonNumber) ? a.seasonNumber : 1,title:englishTitle(a)??text(a.canonicalTitle),released:date(a.airdate),thumbnail:image(a.thumbnail?.original)??image(a.thumbnail?.medium)};
       videos.set(video.id,video);
     }
     return page;
@@ -213,7 +228,7 @@ export async function kitsuSeries(id, signal, fetchImpl=fetch, onPartial) {
     const entry = animeMeta(result.data);
     if (entry.id !== id) throw new Error('Kitsu returned a different anime.');
     if (entry.type === 'movie') return entry;
-    opened.then(videos => { if (!finished && !signal?.aborted && videos.length) try { onPartial?.({...entry,videos,metadataPartial:true}); } catch {} },() => {});
+    opened.then(videos => { if (!finished && !signal?.aborted && videos.length) try { onPartial?.({...entry,videos:seasonAired(result.data.attributes) ? videos.map(airedEpisode) : videos,metadataPartial:true}); } catch {} },() => {});
     return await mergeSeries(result,entry,opened,signal,fetchImpl,urgent);
   } finally { finished = true; early.abort(); }
 }
@@ -254,9 +269,16 @@ async function mergeSeries(result, entry, opened, signal, fetchImpl, urgent) {
   }));
   const failure = parts.map(record=>loaded.get(record.id)).find(value=>value instanceof Error);
   if (failure && parts.every(record=>loaded.get(record.id) instanceof Error)) throw failure;
+  // A season whose broadcast ended keeps its episodes as released even when Kitsu lists no air dates.
+  for (const record of parts) {
+    const value = loaded.get(record.id);
+    if (!(value instanceof Error) && seasonAired(record.attributes)) loaded.set(record.id,value.map(airedEpisode));
+  }
+  // Compare separate season records before display numbering merges split cours and specials.
+  await fillSeasonAirDates(first.seriesName,numbered[0]?.attributes?.startDate,parts,loaded,fetchImpl,signal);
   const videosOf = record => { const value = loaded.get(record.id); return value instanceof Error ? [] : value; };
   // A standalone special keeps its full name; the series name alone would say nothing about it.
-  const identity = {...first,name:numberedSubtypes.has(first.animeFormat) ? first.seriesName : first.name,seasonLabel:undefined,seriesKeys:[...keys],seasonIds:parts.map(record=>`kitsu:${record.id}`),...(partial ? {metadataPartial:true} : {})};
+  const identity = {...first,episodeDatesVersion:2,name:numberedSubtypes.has(first.animeFormat) ? first.seriesName : first.name,seasonLabel:undefined,seriesKeys:[...keys],seasonIds:parts.map(record=>`kitsu:${record.id}`),...(partial ? {metadataPartial:true} : {})};
   if (parts.length === 1) return {...identity,videos:videosOf(parts[0])};
   const seasons = numbered.filter(record=>videosOf(record).length);
   const seasonName = (record,season) => {

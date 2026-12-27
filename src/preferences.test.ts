@@ -3,9 +3,14 @@ import {defaultSettings,preferredQualityFor,qualityKind,validSetting} from './pr
 import {bestSource} from './stream-options';
 
 it('restores the two available appearances and validates incoming preferences',()=>{
-  expect(defaultSettings.appearance).toBe('cinema');
+  expect(defaultSettings.appearance).toBe('oled');
   for(const name of ['cinema','oled'])expect(validSetting('appearance',name)).toBe(true);
   for(const invalid of ['unknown',true,1])expect(validSetting('appearance',invalid)).toBe(false);
+});
+it('defaults to original rounded panels and accepts only known corner styles',()=>{
+  expect(defaultSettings.panelCorners).toBe('rounded');
+  for(const style of ['square','rounded'])expect(validSetting('panelCorners',style)).toBe(true);
+  for(const invalid of ['other',null,true,5])expect(validSetting('panelCorners',invalid)).toBe(false);
 });
 describe('quality per kind of title',()=>{
   it('groups titles like the Movie / Series / Anime card label',()=>{

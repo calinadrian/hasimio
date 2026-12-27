@@ -148,6 +148,70 @@ describe('anime season titles',()=>{
   });
 });
 
+describe('seasons whose broadcast ended',()=>{
+  // Dates relative to today, so the fixtures stay valid whenever the tests run.
+  const day=offset=>{const d=new Date(Date.now()+offset*864e5);return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;};
+  const base={canonicalTitle:'A title',subtype:'TV'};
+  const fetchFor=attributes=>vi.fn(async url=>{
+    if(!url.pathname.endsWith('/episodes'))return response({data:{id:'12',type:'anime',attributes:{...base,...attributes}}});
+    return response({data:[{type:'episodes',attributes:{number:1,seasonNumber:1}},{type:'episodes',attributes:{number:2,seasonNumber:1}}]});
+  });
+  it('counts undated episodes of a finished season as aired',async()=>{
+    const meta=await kitsuMetadata('kitsu:12',undefined,fetchFor({status:'finished',startDate:day(-90),endDate:day(-10)}));
+    expect(meta.videos.every(v=>v.aired===true)).toBe(true);
+  });
+  it('falls back to a finished status when no end date is listed',async()=>{
+    const meta=await kitsuMetadata('kitsu:12',undefined,fetchFor({status:'finished',startDate:day(-30)}));
+    expect(meta.videos.every(v=>v.aired===true)).toBe(true);
+  });
+  it('stays conservative when no start or end date proves the broadcast ended',async()=>{
+    const noDates=await kitsuMetadata('kitsu:12',undefined,fetchFor({status:'finished'}));
+    expect(noDates.videos.every(v=>v.aired===undefined)).toBe(true);
+    const noStatus=await kitsuMetadata('kitsu:12',undefined,fetchFor({startDate:day(-30)}));
+    expect(noStatus.videos.every(v=>v.aired===undefined)).toBe(true);
+  });
+  it('leaves a season still airing and an announced season without dates alone',async()=>{
+    const airing=await kitsuMetadata('kitsu:12',undefined,fetchFor({status:'current',startDate:day(-5)}));
+    expect(airing.videos.every(v=>v.aired===undefined)).toBe(true);
+    const announced=await kitsuMetadata('kitsu:12',undefined,fetchFor({status:'unreleased',startDate:day(90)}));
+    expect(announced.videos.every(v=>v.aired===undefined)).toBe(true);
+  });
+  it('ignores a stale past end date on a season still marked current, and a future end date on a finished one',async()=>{
+    const stale=await kitsuMetadata('kitsu:12',undefined,fetchFor({status:'current',startDate:day(-90),endDate:day(-10)}));
+    expect(stale.videos.every(v=>v.aired===undefined)).toBe(true);
+    const future=await kitsuMetadata('kitsu:12',undefined,fetchFor({status:'finished',startDate:day(-90),endDate:day(10)}));
+    expect(future.videos.every(v=>v.aired===undefined)).toBe(true);
+  });
+  it('keeps the aired flag on a merged series, whichever season it came from',async()=>{
+    // Two finished seasons Kitsu lists without air dates, reached through a sequel link.
+    const done={id:'20',type:'anime',attributes:{canonicalTitle:'A title Season 2',subtype:'TV',startDate:day(-90),endDate:day(-10),titles:{}}};
+    const first={id:'12',type:'anime',attributes:{...base,startDate:day(-365),endDate:day(-300),titles:{}}};
+    const fetch=vi.fn(async url=>{
+      const path=url.pathname.replace('/api/edge/anime/','');
+      if(path==='12/media-relationships')return response({data:[{attributes:{role:'sequel'},relationships:{destination:{data:{type:'anime',id:'20'}}}}],included:[done]});
+      if(path==='20/media-relationships')return response({data:[]});
+      if(path==='20/episodes')return response({data:[{type:'episodes',attributes:{number:1,seasonNumber:1}}]});
+      if(path.endsWith('/episodes'))return response({data:[{type:'episodes',attributes:{number:1,seasonNumber:1}}]});
+      return response({data:url.pathname.endsWith('/anime/20')?done:first});
+    });
+    const meta=await kitsuSeries('kitsu:12',undefined,fetch);
+    expect(meta.videos.find(v=>v.id==='kitsu:12:1')).toMatchObject({season:1,aired:true});
+    expect(meta.videos.find(v=>v.id==='kitsu:20:1')).toMatchObject({season:2,aired:true});
+  });
+  it('marks undated episodes as aired in the partial render too',async()=>{
+    const fetch=vi.fn(async url=>{
+      if(url.pathname.endsWith('/media-relationships'))return response({data:[]});
+      if(url.pathname.endsWith('/episodes'))return response({data:[{type:'episodes',attributes:{number:1,seasonNumber:1}},{type:'episodes',attributes:{number:2,seasonNumber:1}}]});
+      return response({data:{id:'12',type:'anime',attributes:{...base,status:'finished',startDate:day(-90),endDate:day(-10)}}});
+    });
+    const early=[];
+    const meta=await kitsuSeries('kitsu:12',undefined,fetch,partial=>early.push(partial));
+    expect(early).toHaveLength(1);
+    expect(early[0].videos.every(v=>v.aired===true)).toBe(true);
+    expect(meta.videos.every(v=>v.aired===true)).toBe(true);
+  });
+});
+
 describe('merged anime series',()=>{
   const record=(id,canonicalTitle,subtype,startDate,en)=>({id,type:'anime',attributes:{canonicalTitle,subtype,startDate,titles:en?{en}:{}}});
   const library={

@@ -26,7 +26,7 @@ export function useEngine() { return useSyncExternalStore(subscribe, () => curre
 export function EnginePanel({ engine }: { engine: EngineState }) {
   const download = engineDownloadUrl();
   if (engine.state === 'ready') return <div className="engine-panel ready" role="status"><span className="engine-icon"><Check size={18}/></span><p><strong>Hasimio Engine connected</strong> · v{engine.version}. {isWebOS?'Torrents download and play on this TV.':'Torrents download and play on this PC.'}</p></div>;
-  if (engine.state === 'checking') return <div className="engine-panel" role="status"><span className="engine-icon"><LoaderCircle size={18} className="spin"/></span><p><strong>Looking for Hasimio Engine…</strong></p></div>;
+  if (engine.state === 'checking') return <div className="engine-panel" role="status"><span className="engine-icon" data-status-tone="info"><LoaderCircle size={18} className="spin"/></span><p><strong data-status-tone="info">Looking for Hasimio Engine…</strong></p></div>;
   const outdated = engine.state === 'outdated';
   return <section className="engine-panel needed" aria-label="Hasimio Engine">
     <span className="engine-icon"><Server size={20}/></span>

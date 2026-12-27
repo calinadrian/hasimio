@@ -1,3 +1,4 @@
+import CustomAppearance from './CustomAppearance';
 import {playerSettings,savePlayerSettings,preferredQualities,preferredQualityFor,qualityKeys,type PreferredQuality,type PlayerSettings} from './preferences';
 import {languageName,subtitleLanguages} from './playback-tracks';
 import {usePlayerSettings} from './use-player-settings';
@@ -16,22 +17,22 @@ function DebridSettings(){
   const [saved,setSaved]=useState(savedDebrid);
   const [provider,setProvider]=useState(saved?.provider??debridProviders[0].id);
   const [key,setKey]=useState('');
-  const [message,setMessage]=useState('');
+  const [message,setMessage]=useState<{text:string;tone:'warning'|'success'}>();
   const chosen=debridProviders.find(item=>item.id===provider)??debridProviders[0];
   const current=debridProviders.find(item=>item.id===saved?.provider);
   function save(){
-    if(!validDebridKey(key)){setMessage('Paste the API key from '+chosen.keyPage+'.');return;}
+    if(!validDebridKey(key)){setMessage({text:'Paste the API key from '+chosen.keyPage+'.',tone:'warning'});return;}
     const next={provider,key:key.trim()};saveDebrid(next);setSaved(next);setKey('');
-    setMessage('Saved. Torrentio sources now come through '+chosen.name+'.');
+    setMessage({text:'Saved. Torrentio sources now come through '+chosen.name+'.',tone:'success'});
   }
-  function remove(){saveDebrid(undefined);setSaved(undefined);setMessage('Removed. Torrentio sources play as torrents again.');}
+  function remove(){saveDebrid(undefined);setSaved(undefined);setMessage({text:'Removed. Torrentio sources play as torrents again.',tone:'success'});}
   return <div className="settings-card">
     <h2>Debrid</h2>
     <p>{current?<>Connected to <strong>{current.name}</strong> (key ending {saved!.key.slice(-4)}). Sources marked with a plus, such as [RD+], play at once without peers.</>:'Optional. With a debrid account, Torrentio sources come from the service instead of peers, and files it already holds start straight away.'}</p>
     <label className="settings-field">Service<select value={provider} onChange={event=>setProvider(event.target.value)}>{debridProviders.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-    <label className="settings-field">API key<input type="password" autoComplete="off" spellCheck={false} placeholder={'From '+chosen.keyPage} value={key} onChange={event=>{setKey(event.target.value);setMessage('');}}/></label>
+    <label className="settings-field">API key<input type="password" autoComplete="off" spellCheck={false} placeholder={'From '+chosen.keyPage} value={key} onChange={event=>{setKey(event.target.value);setMessage(undefined);}}/></label>
     <div className="settings-actions"><button className="button primary" onClick={save}>Save</button>{saved&&<button className="button secondary" onClick={remove}>Remove</button>}</div>
-    {message&&<p className="settings-saved" role="status">{message}</p>}
+    {message&&<p className="settings-saved" role="status" data-status-tone={message.tone}>{message.text}</p>}
   </div>;
 }
 
@@ -43,9 +44,9 @@ export default function Settings(){
   const update=(next:Partial<PlayerSettings>)=>savePlayerSettings({...playerSettings(),...next});
   return <section className="app-settings">
     <div className="section-intro"><h1>Settings</h1></div>
-    {!isWebOS&&<section className="settings-card appearance-settings" aria-label="Appearance">
+    <section className="settings-card appearance-settings" aria-label="Appearance">
       <h2>Appearance</h2>
-      <div className="theme-choices" role="group" aria-label="Choose a theme">
+      {!isWebOS&&<div className="theme-choices" role="group" aria-label="Choose a theme">
         {(['cinema','oled'] as const).map(appearance=><button type="button" className={'theme-choice '+appearance} key={appearance}
           aria-pressed={settings.appearance===appearance} onClick={()=>update({appearance})}>
           <span className="theme-sample" aria-hidden="true"><i/><i/><i/></span>
@@ -54,8 +55,23 @@ export default function Settings(){
           </span>
           {settings.appearance===appearance&&<Check size={18}/>}
         </button>)}
+      </div>}
+      <label className="settings-field panel-corner-field">Panel corners<select value={settings.panelCorners} onChange={event=>update({panelCorners:event.target.value==='rounded'?'rounded':'square'})}>
+        <option value="square">Square</option><option value="rounded">Rounded</option>
+      </select></label>
+    </section>
+    <section className="settings-card source-palette-settings" aria-label="Playback palette">
+      <h2>Playback palette</h2>
+      <p>Changes the Sources view and Cinema episode list without changing your browsing theme.</p>
+      <div className="theme-choices" role="group" aria-label="Choose a playback palette">
+        {(['graphite','mineral'] as const).map(sourcePalette=><button type="button" className="theme-choice source-palette-choice" key={sourcePalette} aria-pressed={settings.sourcePalette===sourcePalette} onClick={()=>update({sourcePalette})}>
+          <span className="source-palette-sample" data-source-palette={sourcePalette} aria-hidden="true"><span><i/><i/><i/></span></span>
+          <span><strong>{sourcePalette==='graphite'?'Graphite':'Mineral'}</strong><small>{sourcePalette==='graphite'?'Near-black and silver':'Cool charcoal and silver'}</small></span>
+          {settings.sourcePalette===sourcePalette&&<Check size={18}/>}
+        </button>)}
       </div>
-    </section>}
+    </section>
+    <CustomAppearance value={settings.customColors} palette={settings.sourcePalette} onSave={customColors=>update({customColors:Object.keys(customColors).length?customColors:undefined})}/>
     <div className="settings-card">
       <h2>Profile</h2>
       <div className="settings-profile-row">

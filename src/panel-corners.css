@@ -1,0 +1,19 @@
+/* Independent of theme and palette. Only surface outlines change; button
+   and field radii, hit boxes, spacing, focus rings and artwork are untouched.
+   Rounded opts out of these overrides, restoring each original surface. */
+html:root[data-panel-corners="square"] {
+  --h-panel-corner: 2px;
+}
+html:root[data-panel-corners="square"] :is(
+  .app-settings .settings-card,
+  .progress-panel,.progress-activity,.progress-filter-empty,.progress-hero,.progress-upnext-card,
+  .progress-stats > .progress-stat,.progress-facts > div,
+  .ach-hero,.ach-empty,.ach-card,.ach-rail-banner,.ach-dialog,
+  .cal-agenda,.cal-grid,.live-tv-browser,.tvtime-preview,
+  .detail-dialog:not(.playback-dialog),.stream-picker.source-redesign .source-sheet,
+  .cinema-player[data-source-palette] .cinema-menu
+) { border-radius: var(--h-panel-corner); }
+/* An edge-to-edge mobile sheet already has square outer corners. */
+@media(max-width:760px),(pointer:coarse){
+  html:root[data-panel-corners="square"] .detail-dialog:not(.playback-dialog)[data-source-palette]{border-radius:0}
+}

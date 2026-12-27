@@ -1,6 +1,6 @@
 import { engineBase } from './engine';
-export type Video = { id: string; title?: string; name?: string; season?: number; seasonName?: string; episode?: number; released?: string; thumbnail?: string; overview?: string; description?: string; runtime?:string|number };
-export type Meta = { id: string; type: string; name: string; originalName?: string; animeFormat?: string; seriesName?: string; seasonLabel?: string; seriesKeys?: string[]; seasonIds?: string[]; imdbIds?: string[]; aliases?: string[]; poster?: string; background?: string; description?: string; releaseInfo?: string; released?: string; imdbRating?: string; votes?: number; genres?: string[]; runtime?: string; videos?: Video[]; category?: 'anime'; sourceUrl?: string; metadataFetchedAt?: number; metadataError?: string; metadataPartial?: boolean };
+export type Video = { id: string; title?: string; name?: string; season?: number; seasonName?: string; episode?: number; released?: string; aired?: boolean; releaseSource?: 'tvmaze'; episodeDetailsSource?: 'tvmaze'; thumbnail?: string; overview?: string; description?: string; runtime?:string|number };
+export type Meta = { id: string; type: string; name: string; originalName?: string; animeFormat?: string; seriesName?: string; seasonLabel?: string; seriesKeys?: string[]; seasonIds?: string[]; episodeDatesVersion?: number; imdbIds?: string[]; aliases?: string[]; poster?: string; background?: string; description?: string; releaseInfo?: string; released?: string; imdbRating?: string; votes?: number; genres?: string[]; runtime?: string; videos?: Video[]; category?: 'anime'; sourceUrl?: string; metadataFetchedAt?: number; metadataError?: string; metadataPartial?: boolean };
 export type Resource = string | { name: string; types?: string[]; idPrefixes?: string[] };
 export type Manifest = { id: string; name: string; version: string; description: string; logo?: string; resources: Resource[]; types: string[]; idPrefixes?: string[]; catalogs: { id: string; type: string; name?: string; extra?: { name: string; isRequired?: boolean }[] }[] };
 export type Addon = { url: string; manifest: Manifest; enabled: boolean; builtin?: boolean };
@@ -80,9 +80,11 @@ export function releaseTime(value?: string): number | undefined {
 }
 /**
  * The episodes already out, from a series' episodes in watching order. An undated episode after a dated one
- * is announced but not scheduled, unless a later regular episode is already out (a gap in the data). Undated
- * episodes before any dated one come from sources that leave dates out, so they count as out. While a list is
- * partial (`datesPending`, dates still loading), an undated episode says nothing and counts as out too.
+ * is announced but not scheduled, unless a later regular episode is already out (a gap in the data) or the
+ * provider says the episode aired (`aired`, e.g. a Kitsu season whose broadcast ended but whose episodes
+ * carry no dates). Undated episodes before any dated one come from sources that leave dates out, so they
+ * count as out. While a list is partial (`datesPending`, dates still loading), an undated episode says
+ * nothing and counts as out too.
  */
 export function releasedEpisodes(ordered: Video[], now = Date.now(), datesPending = false): Video[] {
   if (datesPending) return ordered.filter(video => { const time = releaseTime(video.released); return time === undefined || time <= now; });
@@ -92,8 +94,8 @@ export function releasedEpisodes(ordered: Video[], now = Date.now(), datesPendin
     if (times[i] !== undefined && times[i]! <= now && ordered[i].season !== 0) seen = true;
   }
   let datedBefore = false;
-  return ordered.filter((_, i) => {
-    const time = times[i], out = time !== undefined ? time <= now : !datedBefore || laterOut[i];
+  return ordered.filter((video, i) => {
+    const time = times[i], out = time !== undefined ? time <= now : video.aired === true || !datedBefore || laterOut[i];
     if (time !== undefined) datedBefore = true;
     return out;
   });

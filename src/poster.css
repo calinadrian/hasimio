@@ -13,8 +13,10 @@
 .poster-card.is-watching .poster-image::before{content:'';position:absolute;right:0;bottom:0;left:0;z-index:1;height:28%;background:linear-gradient(0deg,#000000a6,#00000000);pointer-events:none}
 
 /* Tags on the artwork: a small pill top-left (finished), a check top-right (in your library). */
-.poster-card .poster-tag{position:absolute;top:8px;left:8px;z-index:2;display:flex;align-items:center;max-width:calc(100% - 44px);height:22px;padding:0 8px;border-radius:11px;background:#141414d9;color:#f2f2f2;font-size:11px;font-weight:700;line-height:22px;white-space:nowrap;overflow:hidden}
+.poster-card .poster-tag{position:absolute;top:8px;left:8px;z-index:2;display:flex;align-items:center;width:max-content;max-width:calc(100% - 16px);min-height:22px;padding:0 8px;border-radius:11px;background:#141414d9;color:#f2f2f2;font-size:11px;font-weight:700;line-height:1.2;text-align:start}
 .poster-card .poster-tag>svg{flex:none;margin-right:4px}
+.poster-tag-label{min-width:0;overflow-wrap:anywhere}
+.poster-slot .poster-tag,.poster-card .saved-mark~.poster-tag{max-width:calc(100% - 52px)}
 .poster-card .saved-mark{top:8px;right:8px;z-index:2;width:24px;height:24px;box-shadow:0 1px 4px #0008}
 
 /* Card sizes (card-size.ts): how many posters fit across a shelf or grid.
@@ -35,7 +37,7 @@
 /* Smaller cards get a slightly smaller title and info line so they still fit one line each. */
 :root[data-card-size=small] .poster-card>strong{margin-top:8px;font-size:14px}
 :root[data-card-size=small] .poster-card>.poster-meta{font-size:12px}
-:root[data-card-size=small] .poster-card .poster-tag{top:6px;left:6px;height:20px;padding:0 7px;font-size:10px;line-height:20px}
+:root[data-card-size=small] .poster-card .poster-tag{top:6px;left:6px;min-height:20px;padding:0 7px;font-size:10px;line-height:1.2}
 :root[data-card-size=small] .poster-card .saved-mark{top:6px;right:6px;width:20px;height:20px}
 :root[data-card-size=large] .poster-card>strong{font-size:17px}
 
@@ -69,6 +71,17 @@
 /* Card quick actions: remove/details on Continue watching (top-left), quick save on posters (top-right). */
 .poster-slot{position:relative;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column}
 .poster-slot>.poster-card{flex:1}
+/* A narrow poster needs separate lanes for status and actions. The badge
+   stays in its original top-left corner, including on hover/keyboard focus. */
+.poster-slot:has(.poster-tag){container:watched-poster / inline-size}
+@container(max-width:155px){
+  .poster-card .poster-tag,.poster-slot .poster-tag,.poster-card .saved-mark~.poster-tag{max-width:calc(100% - 16px)}
+  :is(:root[data-card-size],:root) .poster-card:has(.poster-tag) .saved-mark{top:48px}
+}
+@container watched-poster (max-width:155px){
+  .poster-card:has(.poster-tag)~:is(.poster-save,.poster-actions-left){top:48px}
+}
+@container(max-width:90px){.poster-card .poster-tag>svg{display:none}}
 .poster-actions-left{position:absolute;top:8px;left:8px;z-index:2;display:flex;gap:6px}
 .poster-action{width:32px;height:32px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
 .poster-save{position:absolute;top:8px;right:8px;z-index:2}

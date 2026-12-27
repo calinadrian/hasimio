@@ -17,6 +17,10 @@ import {creditsStart,fetchSkipSegments,introSegmentAt,upNextStart,watchedFrom,ty
 const NEXT_COUNTDOWN=10;
 import type {EpisodeAction} from './next-episode';
 import './player.css';
+import {useIdleScrollbar} from './use-idle-scrollbar';
+import {mediaAppearance} from './custom-colors';
+import {usePlayerSettings} from './use-player-settings';
+import MediaChoiceMenu from './MediaChoiceMenu';
 import PlaybackLoading from './PlaybackLoading';
 import {isWebOS,tvVideoBufferBytes} from './webos/platform';
 import {androidHlsLimits,isAndroidArm32} from './android/platform';
@@ -25,9 +29,9 @@ import {usePictureInPicture} from './use-picture-in-picture';
 import {DRIFT_EVERY,driftSpot,nextPauseStageIn,pauseStage,type PauseStage} from './pause-stages';
 
 type Panel='audio'|'subtitles'|'timing'|'download'|'cast'|'settings'|'episodes';
-export type PlayerEpisode={id:string;season:number;seasonLabel:string;number:number;label:string;title?:string;watched?:boolean};
+export type PlayerEpisode={id:string;season:number;seasonLabel:string;number:number;label:string;title?:string;watched?:boolean;durationLabel?:string;upcoming?:boolean};
 type Props={headerTracks?:HeaderTracks;startup?:PlaybackStartup;episodeLabel?:string;episodeTitle?:string;episodes?:PlayerEpisode[];onSelectEpisode?:(id:string)=>void;progressKey?:string;titleKey?:string;videoId?:string;durationHint?:number;preparedStream?:boolean;timeOffset?:number;preparedStart?:number;onSeek?:(time:number)=>void;stream:Stream;title?:string;onClose:()=>void;onRecoverAudio?:()=>void;panels?:{audio?:ReactNode;subtitles?:ReactNode};subtitleSelection?:SubtitleSelection;embeddedSubtitleLanguages?:string[];download?:{url:string;filename:string};status?:ReactNode;loading?:ReactNode;backdrop?:string;description?:string;onSources?:()=>void;onNearEnd?:()=>void;previous?:EpisodeAction;next?:EpisodeAction};
-const captionSettings=():CaptionSettings=>{const {appearance:_appearance,showWatchedInDiscover:_showWatched,volume:_v,muted:_m,rate:_r,autoPlayNext:_a,directPlay:_dp,preferredQuality:_q,movieQuality:_mq,seriesQuality:_sq,animeQuality:_aq,audioLanguage:_audio,...captions}=playerSettings();return captions;};
+const captionSettings=():CaptionSettings=>{const {appearance:_appearance,sourcePalette:_sourcePalette,customColors:_customColors,panelCorners:_panelCorners,showWatchedInDiscover:_showWatched,volume:_v,muted:_m,rate:_r,autoPlayNext:_a,directPlay:_dp,preferredQuality:_q,movieQuality:_mq,seriesQuality:_sq,animeQuality:_aq,audioLanguage:_audio,...captions}=playerSettings();return captions;};
 type DesktopPointer={onPlayerPointer?:(listener:(point?:{x:number;y:number})=>void)=>()=>void};
 const desktopPointer=(globalThis as {hasimioDesktop?:DesktopPointer}).hasimioDesktop;
 const panelNames:Record<Panel,string>={audio:'Audio & dubs',subtitles:'Subtitles',timing:'Subtitle timing',download:'Download',cast:'Cast to TV',settings:'Playback settings',episodes:'Episodes'};
@@ -69,6 +73,8 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const [skipSegments,setSkipSegments]=useState<SkipSegments>();
   const latestSkipSegments=useRef(skipSegments);latestSkipSegments.current=skipSegments;
   const [panel,setPanel]=useState<Panel>(),[visible,setVisible]=useState(true),[activity,setActivity]=useState(0),[focused,setFocused]=useState(false);
+  useIdleScrollbar(menuRef,Boolean(panel));
+  const {sourcePalette,customColors}=usePlayerSettings();
   const [pauseOnLoad,setPauseOnLoad]=useState(false);
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[subtitleError,setSubtitleError]=useState(''),[retry,setRetry]=useState(0);
   const [automaticSubtitle,setAutomaticSubtitle]=useState<SubtitleFile&{selectionKey:string}>(),[captions,setCaptions]=useState<CaptionSettings>(()=>captionSettings());
@@ -492,12 +498,12 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const [pickerSeason,setPickerSeason]=useState<number>(currentSeason);
   useEffect(()=>{setPickerSeason(currentSeason);},[currentSeason]);
   const seasonEpisodes=useMemo(()=>(episodes??[]).filter(item=>item.season===pickerSeason),[episodes,pickerSeason]);
-  const chooseEpisode=(id:string)=>{if(!onSelectEpisode||id===videoId)return;persist(true);setPanel(undefined);onSelectEpisode(id);};
+  const chooseEpisode=(id:string)=>{if(!onSelectEpisode||id===videoId||episodes?.find(item=>item.id===id)?.upcoming)return;persist(true);setPanel(undefined);onSelectEpisode(id);};
   const displayPosition=scrubPosition??position;
   const progress=duration?Math.min(100,displayPosition/duration*100):0,buffer=duration?Math.min(100,bufferEnd/duration*100):0;
   const episodeInfo=episodeHeading(episodeLabel,episodeTitle);
   const sourceInfo=useMemo(()=>playerSourceInfo(stream,{title:name,filename:download?.filename,videoWidth:videoSize?.width,videoHeight:videoSize?.height}),[stream,name,download?.filename,videoSize?.width,videoSize?.height]);
-  return <div ref={root} className={`cinema-player ${visible?'controls-visible':''}${rest!=='none'?' resting rest-'+rest:''}`} role="region" aria-label={`${name} video player`} tabIndex={0} onKeyDown={keyDown} onPointerDown={event=>{setFocused(false);reveal();if(panel&&!menuRef.current?.contains(event.target as Node)&&!(event.target as HTMLElement).closest('[data-player-menu]'))setPanel(undefined);}} onFocusCapture={event=>{const target=event.target as HTMLElement;setFocused(target!==event.currentTarget&&(isWebOS||target.matches(':focus-visible')));reveal();}} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setFocused(false);}}>
+  return <div ref={root} data-source-palette={sourcePalette} data-custom-row={customColors?.hover||customColors?.surface?'true':undefined} data-custom-selection={customColors?.selection?'true':undefined} style={mediaAppearance(customColors,sourcePalette)} className={`cinema-player ${visible?'controls-visible':''}${rest!=='none'?' resting rest-'+rest:''}`} role="region" aria-label={`${name} video player`} tabIndex={0} onKeyDown={keyDown} onPointerDown={event=>{setFocused(false);reveal();if(panel&&!menuRef.current?.contains(event.target as Node)&&!(event.target as HTMLElement).closest('[data-player-menu]'))setPanel(undefined);}} onFocusCapture={event=>{const target=event.target as HTMLElement;setFocused(target!==event.currentTarget&&(isWebOS||target.matches(':focus-visible')));reveal();}} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setFocused(false);}}>
     {pip.active&&<div className="cinema-pip-drag" aria-hidden="true"/>}
     <video ref={videoRef} className="cinema-video" autoPlay={!pauseOnLoad} playsInline aria-label={name} onPointerDown={event=>{touch.current=event.pointerType==='touch';hiddenAtTap.current=!visible;}} onClick={event=>videoClick(event.clientX,event.detail)} onTimeUpdate={sync} onDurationChange={sync} onProgress={sync} onLoadedMetadata={()=>{restore();measure();}} onResize={measure} onSeeked={()=>{restoring.current=false;setBuffering(false);sync();persist(true);}} onLoadedData={()=>{sync();setBuffering(false);}} onCanPlay={()=>{setBuffering(false);window.clearTimeout(readyTimer.current);if(!isWebOS)readyTimer.current=window.setTimeout(()=>{if(videoRef.current?.paused&&!videoRef.current.seeking)setStarted(true);},1200);}} onWaiting={()=>{if(!finished.current)setBuffering(true);}} onPlaying={()=>{if(finished.current)return;window.clearTimeout(readyTimer.current);window.clearTimeout(quietRetry.current.timer);hasPlayed.current=true;if(Date.now()-quietRetry.current.at>20000)quietRetry.current.count=0;startup?.started();setStarted(true);setPlaying(true);setBuffering(false);}} onPlay={()=>{if(finished.current)videoRef.current?.pause();else setPlaying(true);}} onPause={()=>{setPlaying(false);sync();persist(true);}} onEnded={finishPlayback} onVolumeChange={()=>{if(videoRef.current){setVolume(videoRef.current.volume);setMuted(videoRef.current.muted);}}} onError={()=>{if(!videoRef.current?.currentSrc||videoRef.current.ended||finished.current)return;if(recoverQuietly())return;setBuffering(false);if(onRecoverAudio)onRecoverAudio();else setError('This browser could not decode the video. Retry playback or choose another source.');}}/>
     {(subtitle||panel==='subtitles')&&<CaptionOverlay cues={subtitle?cues:[]} settings={captions} frame={frame} preview={panel==='subtitles'} lift={frame?{top:visible?Math.max(0,chrome.header-frame.top):0,bottom:Math.max(0,visible?frame.top+frame.height-chrome.controls:0,frame.top+frame.height-chrome.card)}:{top:0,bottom:0}}/>}
@@ -508,7 +514,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
       {rest!=='off'?<div className="cinema-rest-info" style={rest==='dim'?{transform:`translate(${Math.round(driftX*48)}px,${Math.round(driftY*36)}px)`}:undefined}><small>{ended?'Finished':'You’re watching'}</small><h2>{name}</h2>{episodeInfo&&<p className="cinema-rest-episode">{episodeInfo}</p>}{description&&<p className="cinema-rest-description">{description}</p>}<span className="cinema-rest-paused">{ended?'Replay available':'Paused'}</span></div>
         :<div className="cinema-rest-mark" style={{left:`${6+driftX*64}%`,top:`${8+driftY*78}%`}}><Pause size={15}/>{name} · {ended?'Finished':'Paused'}</div>}
     </div>}
-    {(notice||subtitleError)&&<div className="cinema-notice" role="status"><span>{subtitleError||notice}</span><button className="cinema-icon" aria-label="Dismiss player message" onClick={()=>{setNotice('');setSubtitleError('');}}><X size={18}/></button></div>}
+    {(notice||subtitleError)&&<div className="cinema-notice" role="status"><span data-status-tone={subtitleError?'error':undefined}>{subtitleError||notice}</span><button className="cinema-icon" aria-label="Dismiss player message" onClick={()=>{setNotice('');setSubtitleError('');}}><X size={18}/></button></div>}
     {jump&&!error&&!panel&&<div className={'cinema-jump '+(jump.seconds<0?'back':'ahead')} aria-hidden="true">
       {jump.seconds<0?<RotateCcw size={23}/>:<RotateCw size={23}/>}{Math.abs(jump.seconds)}s
     </div>}
@@ -529,13 +535,13 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
       {panel==='download'&&<>{download?<><p>Save the original video, including every embedded audio and subtitle track.</p><a className="cinema-action" href={download.url} download={download.filename}><Download size={18}/> Download original file</a><p className="cinema-help">Keep this player open until the download finishes. Speed depends on available peers.</p><p className="cinema-filename">{download.filename}</p></>:url&&!/\.m3u8(?:\?|$)/i.test(url)?<><p>Open the video file to save it from your browser. Download availability depends on the source.</p><a className="cinema-action" href={url} target="_blank" rel="noreferrer"><ExternalLink size={18}/> Open video file</a></>:<p>This stream has no standalone download. Choose a source that provides an original video file.</p>}</>}
       {panel==='cast'&&<>{cast.active?<><p>Casting <strong>{name}</strong> to <strong>{cast.device||'your TV'}</strong>. Use the TV remote to pause or seek; stop here to free the TV.</p><button className="cinema-action" onClick={()=>{cast.stop();setNotice('Casting stopped.');setPanel(undefined);}}>Stop casting</button></>:<><p>Choose a TV on this Wi-Fi network. The TV plays this video while Hasimio stays open.</p>{cast.scanning?<p className="cinema-help cinema-cast-scan"><LoaderCircle className="spin" size={16}/> Looking for Cast devices…</p>:cast.devices.length?<div className="cinema-cast-list">{cast.devices.map(item=><button key={item.id} className="cinema-cast-device" disabled={cast.busy} onClick={()=>void startCast(item.id)}><Cast size={18}/><span><strong>{item.name}</strong>{item.model&&<small>{item.model}</small>}</span>{cast.busy?<LoaderCircle className="spin" size={16}/>:<Play size={15}/>}</button>)}</div>:<p className="cinema-help">No Cast devices found. Make sure the TV is on, connected to the same Wi-Fi, and has casting enabled.</p>}{cast.scanError&&cast.devices.length===0&&<p className="cinema-help" role="status">{cast.scanError}</p>}<button className="cinema-text-action" disabled={cast.scanning||cast.busy} onClick={()=>void cast.refreshDevices()}>Scan again</button></>}</>}
       {panel==='episodes'&&episodes&&episodes.length>1&&<>
-        {episodeSeasons.length>1&&<label className="cinema-field">Season<select value={pickerSeason} onChange={event=>setPickerSeason(Number(event.target.value))}>{episodeSeasons.map(item=><option key={item.season} value={item.season}>{item.label}</option>)}</select></label>}
+        <div className="cinema-episode-toolbar">{episodeSeasons.length>1?<MediaChoiceMenu className="cinema-episode-season" label="Choose season" value={String(pickerSeason)} options={episodeSeasons.map(item=>({value:String(item.season),label:item.label,detail:`${(episodes??[]).filter(ep=>ep.season===item.season).length} episodes`}))} onChange={value=>setPickerSeason(Number(value))}/>:<span>{episodeSeasons[0]?.label||'Episodes'}</span>}<span>{seasonEpisodes.length} {seasonEpisodes.length===1?'episode':'episodes'}</span></div>
         <div className="cinema-episode-list">{seasonEpisodes.map(item=>{
           const current=item.id===videoId;
-          return <button key={item.id} type="button" className={`cinema-episode-item${current?' is-current':''}`} aria-current={current?'true':undefined} disabled={cast.active} onClick={()=>chooseEpisode(item.id)}>
+          return <button key={item.id} type="button" className={`cinema-episode-item${current?' is-current':''}`} aria-current={current?'true':undefined} disabled={cast.active||item.upcoming} onClick={()=>chooseEpisode(item.id)}>
             <span className="cinema-episode-num">E{item.number}</span>
-            <span className="cinema-episode-meta"><strong>{item.title||`Episode ${item.number}`}</strong>{current&&<small>Now playing</small>}</span>
-            {item.watched&&!current&&<Check size={15} className="cinema-episode-check" aria-label="Watched"/>}
+            <span className="cinema-episode-meta"><strong>{item.title||`Episode ${item.number}`}</strong>{item.durationLabel&&<small>{item.durationLabel}</small>}</span>
+            {current?<span className="cinema-episode-state">Now playing</span>:item.upcoming?<span className="cinema-episode-state">Upcoming</span>:item.watched?<Check size={15} className="cinema-episode-check" aria-label="Watched"/>:<span aria-hidden="true"/>}
           </button>;
         })}</div>
       </>}

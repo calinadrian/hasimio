@@ -28,6 +28,10 @@ describe('episode releases', () => {
     // Dated but still to come, and a special that came out, do not open up the undated season.
     expect(ids(releasedEpisodes([...show, episode('e', 3, 1, at(30)), episode('s', 0, 1, at(-1))], now))).toEqual(['a', 'b', 's']);
   });
+  it('counts a provider-marked aired episode as out even without a date', () => {
+    const show = [episode('a', 1, 1, at(-20)), { ...episode('b', 2, 1), aired: true }, { ...episode('c', 2, 2), aired: true }];
+    expect(ids(releasedEpisodes(show, now))).toEqual(['a', 'b', 'c']);
+  });
   it('keeps undated episodes from sources without dates and gaps before a released episode', () => {
     expect(ids(releasedEpisodes([episode('a', 1, 1), episode('b', 1, 2)], now))).toEqual(['a', 'b']);
     expect(ids(releasedEpisodes([episode('a', 1, 1), episode('b', 2, 1, at(5))], now))).toEqual(['a']);

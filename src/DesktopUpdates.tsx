@@ -33,7 +33,7 @@ export function UpdatePanel({ state }: { state?: UpdateState }) {
     <span className="engine-icon">{busy ? <LoaderCircle size={18} className="spin"/> : <Download size={18}/>}</span>
     <div>
       <h4>Hasimio {state.current}</h4>
-      <p>{status}</p>
+      <p data-status-tone={state.status==='error'?'error':state.status==='latest'?'success':busy||state.status==='ready'?'info':undefined}>{status}</p>
       <Notes state={state}/>
       <div className="engine-actions">
         {state.status === 'ready' && <button className="button primary" onClick={() => void desktop?.installUpdate()}><RotateCw size={16}/> {android?'Install update':'Restart to update'}</button>}

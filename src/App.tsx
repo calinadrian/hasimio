@@ -48,6 +48,10 @@ import ToastHost, {notify} from './Toast';
 import './android/mobile.css';
 import './home.css';
 import './appearance.css';
+import './custom-appearance.css';
+import './ui-page-consistency.css';
+import './panel-corners.css';
+import {ink} from './custom-colors';
 
 function read<T,>(key: string, fallback: T): T { try { const data = JSON.parse(profileStorage.getItem(key) ?? 'null'); return Array.isArray(data) ? data as T : fallback; } catch { return fallback; } }
 function useSaved<T,>(key: string, initial: T) { const [value, set] = useState<T>(() => read(key, initial)); useEffect(() => { try { const text=JSON.stringify(value);if(profileStorage.getItem(key)!==text){profileStorage.setItem(key,text);window.dispatchEvent(new Event('hasimio:local-data'));} } catch { /* UI continues when storage is full or blocked. */ } }, [value,key]); useEffect(()=>{const update=()=>set(previous=>{const next=read(key,initial);return JSON.stringify(next)===JSON.stringify(previous)?previous:next;});window.addEventListener('hasimio:remote-data',update);return()=>window.removeEventListener('hasimio:remote-data',update);},[key]); return [value,set] as const; }
@@ -71,9 +75,23 @@ const SOLID_TOPBAR_AT = 40;
 export default function App() {
   const preferences=usePlayerSettings();
   React.useLayoutEffect(()=>{
+    document.documentElement.dataset.panelCorners=preferences.panelCorners;
+    return ()=>{delete document.documentElement.dataset.panelCorners;};
+  },[preferences.panelCorners]);
+  React.useLayoutEffect(()=>{
     document.documentElement.dataset.appearance=isWebOS?'oled':preferences.appearance;
     return ()=>{delete document.documentElement.dataset.appearance;};
   },[preferences.appearance]);
+  React.useLayoutEffect(()=>{
+    const root=document.documentElement;
+    const set=(role:'selection'|'hover',value?:string)=>{
+      const flag=role==='selection'?'data-custom-selection':'data-custom-hover',token=role==='selection'?'--user-select':'--user-hover';
+      if(value){root.setAttribute(flag,'true');root.style.setProperty(token,value);root.style.setProperty(token+'-ink',ink(value));}
+      else{root.removeAttribute(flag);root.style.removeProperty(token);root.style.removeProperty(token+'-ink');}
+    };
+    set('selection',preferences.customColors?.selection);set('hover',preferences.customColors?.hover);
+    return ()=>{set('selection');set('hover');};
+  },[preferences.customColors?.selection,preferences.customColors?.hover]);
   const progressVersion=useSyncExternalStore(subscribeProgress,progressSnapshot);
   const storedHistory=useMemo(()=>playbackHistory(progressVersion),[progressVersion]);
   useEffect(()=>{upgradeCreditsBookmarks();deviceSync.start();},[]);
@@ -534,7 +552,7 @@ export default function App() {
       <UpdateBanner state={update}/>
       {isWebOS && tvKeyboard && searchPage && <SearchKeyboard value={page==='Progress'?progressQuery:page==='Achievements'?achievementsQuery:query} onChange={changeSearch} onDone={closeKeyboard}/>}
       {isWebOS && showHero && (featured || loading) && heroElement}
-      {(page === 'Discover' || page === 'Library') && <>{(query || page === 'Library') && <div className="section-intro"><h1>{page === 'Library' ? 'Library' : `Results for “${query}”`}</h1>{page === 'Library' && <div className="library-actions"><span className="count-label">{library.length} saved title{library.length === 1 ? '' : 's'}</span><button className="button secondary" onClick={exportFile} disabled={!library.length}><Download size={16}/> Export</button><button className="button secondary" onClick={() => importInput.current?.click()}><Upload size={16}/> Import</button><input ref={importInput} type="file" accept=".json,application/json" hidden aria-label="Import library file" onChange={e => {void importFile(e.target.files?.[0]);e.currentTarget.value='';}}/></div>}</div>}<div className="filter-bar"><div className="segmented">{['All','Movies','Series','Anime'].map(item => <button key={item} className={filter === item ? 'selected' : ''} onClick={() => setFilter(item)}>{item}</button>)}</div><div className="filters"><select aria-label="Filter by genre" value={genre} onChange={e => setGenre(e.target.value)}><option>All genres</option>{allGenres.map(g => <option key={g}>{g}</option>)}</select>{page === 'Library' ? <><select aria-label="Filter by watch status" value={libraryStatus} onChange={e => setLibraryStatus(e.target.value as typeof libraryStatus)}><option value="all">All status</option><option value="watching">Watching</option><option value="unstarted">Not started</option><option value="finished">Finished</option></select><select aria-label="Sort library" value={librarySort} onChange={e => setLibrarySort(e.target.value as typeof librarySort)}><option value="added">Recently added</option><option value="watched">Last watched</option><option value="name">Title A–Z</option><option value="year">Release year</option></select></> : <button className="icon-button" onClick={() => setRefresh(n => n+1)} aria-label="Refresh catalogs"><RefreshCw size={16} className={loading ? 'spin' : ''}/></button>}{topNavigation && <CardSizeControl value={cardSize}/>}</div></div>
+      {(page === 'Discover' || page === 'Library') && <>{(query || page === 'Library') && <div className="section-intro"><h1>{page === 'Library' ? 'Library' : `Results for “${query}”`}</h1>{page === 'Library' && <div className="library-actions"><span className="count-label">{library.length} saved title{library.length === 1 ? '' : 's'}</span><button className="button secondary" onClick={exportFile} disabled={!library.length}><Download size={16}/> Export</button><button className="button secondary" onClick={() => importInput.current?.click()}><Upload size={16}/> Import</button><input ref={importInput} type="file" accept=".json,application/json" hidden aria-label="Import library file" onChange={e => {void importFile(e.target.files?.[0]);e.currentTarget.value='';}}/></div>}</div>}<div className={'filter-bar'+(page==='Library'?' library-filter-bar':'')}><div className="segmented">{['All','Movies','Series','Anime'].map(item => <button key={item} className={filter === item ? 'selected' : ''} onClick={() => setFilter(item)}>{item}</button>)}</div><div className="filters"><select aria-label="Filter by genre" value={genre} onChange={e => setGenre(e.target.value)}><option>All genres</option>{allGenres.map(g => <option key={g}>{g}</option>)}</select>{page === 'Library' ? <><select aria-label="Filter by watch status" value={libraryStatus} onChange={e => setLibraryStatus(e.target.value as typeof libraryStatus)}><option value="all">All status</option><option value="watching">Watching</option><option value="unstarted">Not started</option><option value="finished">Finished</option></select><select aria-label="Sort library" value={librarySort} onChange={e => setLibrarySort(e.target.value as typeof librarySort)}><option value="added">Recently added</option><option value="watched">Last watched</option><option value="name">Title A–Z</option><option value="year">Release year</option></select></> : <button className="icon-button" onClick={() => setRefresh(n => n+1)} aria-label="Refresh catalogs"><RefreshCw size={16} className={loading ? 'spin' : ''}/></button>}{topNavigation && <CardSizeControl value={cardSize}/>}</div></div>
       {!addons.some(a => a.manifest.id === titles.manifest.id) && page === 'Discover' && <div className="source-banner"><span className="small-puzzle"><Puzzle size={18}/></span><p><strong>Make room for more.</strong> Add Hasimio Titles for live movie and series catalogs. Featured picks below are a starter selection.</p><button onClick={() => setAddons(previous => replaceCinemeta(previous))}>Add catalog<ArrowUpRight size={15}/></button></div>}{installError && page === 'Discover' && <p className="error" role="alert">{installError}</p>}{catalogError && page === 'Discover' && <p className="error" role="alert">{catalogError}</p>}
       {loading && page === 'Discover' && !shownRows.length && <div className="shelf-placeholder" role="status" aria-label={query.trim()?'Searching titles':'Loading catalogs'}><i/><i/><i/><i/><i/><i/></div>}
       {/* Actors follow the best title matches; once the search settles with no such row (an actor's name, say), they lead.

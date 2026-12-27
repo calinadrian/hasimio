@@ -6,7 +6,7 @@ import {groupAnimeSeries,imdbAnimeMatch} from './anime-series';
 import {torrentClawManifest} from '../shared/torrentclaw-manifest.mjs';
 import {titleCatalogs,titleCatalogsVersion,titleCategory} from '../shared/title-categories.mjs';
 import {rankSearch} from './search-rank';
-import { type Addon, type Meta, type Manifest, cinemetaUrl, kitsuUrl, titlesUrl, demoAddon, getJson, resourceUrl, supports, validRelease } from './media';
+import { type Addon, type Meta, type Manifest, cinemetaUrl, kitsuUrl, titlesUrl, demoAddon, getJson, resourceUrl, supports, validRelease, releaseTime } from './media';
 
 // Hasimio owns its catalogs: anime through its Kitsu adapter, movies and series through its own title index.
 // Cinemeta stays recognised so existing installations migrate, and it can still be installed manually.
@@ -18,7 +18,7 @@ export function replaceCinemeta(existing:Addon[]) {
   const replaced = existing.map(a => a.url === cinemetaUrl ? {...titles,enabled:a.enabled} : a).filter((a,index,all) => all.findIndex(other => other.manifest.id === a.manifest.id) === index);
   return replaced.some(a => a.manifest.id === titles.manifest.id) ? replaced : [...replaced,titles];
 }
-export const kitsu: Addon = {url:kitsuUrl,enabled:true,manifest:{id:'org.hasimio.kitsu',name:'Hasimio Anime',version:'1.0.0',description:'Hasimio’s own anime integration using Kitsu’s data API directly.',types:['anime','movie','series'],idPrefixes:['kitsu:'],resources:['catalog','meta'],catalogs:[{id:'kitsu-anime-trending',type:'anime',name:'Trending anime'},{id:'kitsu-anime-airing',type:'anime',name:'Airing anime',extra:[{name:'skip'}]},{id:'kitsu-anime-popular',type:'anime',name:'Popular anime',extra:[{name:'skip'}]},{id:'kitsu-anime-rating',type:'anime',name:'Top-rated anime',extra:[{name:'skip'}]},{id:'kitsu-anime-list',type:'anime',name:'Anime search',extra:[{name:'search',isRequired:true},{name:'skip'}]}]}};
+export const kitsu: Addon = {url:kitsuUrl,enabled:true,manifest:{id:'org.hasimio.kitsu',name:'Hasimio Anime',version:'1.0.0',description:'Hasimio’s anime catalog from Kitsu, with missing episode dates matched against TVmaze.',types:['anime','movie','series'],idPrefixes:['kitsu:'],resources:['catalog','meta'],catalogs:[{id:'kitsu-anime-trending',type:'anime',name:'Trending anime'},{id:'kitsu-anime-airing',type:'anime',name:'Airing anime',extra:[{name:'skip'}]},{id:'kitsu-anime-popular',type:'anime',name:'Popular anime',extra:[{name:'skip'}]},{id:'kitsu-anime-rating',type:'anime',name:'Top-rated anime',extra:[{name:'skip'}]},{id:'kitsu-anime-list',type:'anime',name:'Anime search',extra:[{name:'search',isRequired:true},{name:'skip'}]}]}};
 export const pirateBay:Addon={url:'/api/extensions/piratebay/manifest.json',enabled:true,manifest:{id:'org.hasimio.piratebay',name:'The Pirate Bay',version:'1.1.0',description:'Movie, series and anime torrent sources from The Pirate Bay index via APIBay. Streams through Hasimio’s local torrent service.',resources:['stream'],types:['movie','series','anime'],idPrefixes:['tt','kitsu:'],catalogs:[]}};
 export const yts:Addon={url:'/api/extensions/yts/manifest.json',enabled:true,manifest:{id:'org.hasimio.yts',name:'YTS',version:'1.0.0',description:'Alternative movie torrent sources from YTS. Streams through Hasimio’s local torrent service.',resources:['stream'],types:['movie'],idPrefixes:['tt'],catalogs:[]}};
 export function addYtsSource(existing:Addon[]) {
@@ -132,6 +132,9 @@ export async function findImdbAnime(meta:Meta, signal?:AbortSignal, fetchImpl?:t
 export function needsMetadata(meta:Meta, now = Date.now()) {
   // Anime saved before seasons were merged still holds a single season.
   if (meta.id.startsWith('kitsu:') && meta.type !== 'movie' && !meta.seasonIds && !meta.metadataError) return true;
+  // Refresh older Kitsu entries with episode metadata gaps once. Respect retry cooldowns and
+  // don't force-refresh seasons whose missing artwork is for episodes not yet released.
+  if (meta.id.startsWith('kitsu:') && meta.type !== 'movie' && !meta.metadataError && !meta.metadataPartial && (meta.episodeDatesVersion??0)<2 && meta.videos?.some(v=>!validRelease(v.released)||((releaseTime(v.released)??Infinity)<=now&&(!v.thumbnail||!(v.title||v.name)?.trim())))) return true;
   return !meta.metadataFetchedAt || now - meta.metadataFetchedAt >= (meta.metadataPartial ? 60*1000 : meta.metadataError ? 10*60*1000 : 6*60*60*1000);
 }
 // onPartial receives an anime's opened season before its other seasons are known, so its sources can be

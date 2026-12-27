@@ -1,7 +1,9 @@
+import {useIdleScrollbar} from './use-idle-scrollbar';
 import React,{forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {Check,ChevronLeft,ChevronRight,CircleCheck,Clock,ListVideo,LoaderCircle,Play,X} from 'lucide-react';
+import {ArrowLeft,Check,ChevronLeft,ChevronRight,CircleCheck,Clock,ListVideo,LoaderCircle,Play,X} from 'lucide-react';
 import type {PlayerEpisode} from './Player';
 import type {EngineState} from './engine';
+import {mediaAppearance} from './custom-colors';
 import type {PlayerSettings} from './preferences';
 import {episodeHeading} from './player-utils';
 import {type Addon,type Meta,type Stream,defaultEpisode,demoStreams,episodeLabel,supports} from './media';
@@ -27,6 +29,7 @@ import PosterImage from './PosterImage';
 import MediaShelf from './MediaShelf';
 import Description from './Description';
 import EpisodeList from './EpisodeList';
+import {isUpcomingEpisode,watchableEpisodes,hasWatchProgress} from './episode-watch';
 import PlaybackLoading from './PlaybackLoading';
 import StreamPicker,{type EpisodeWait} from './StreamPicker';
 import {TitleCast,type Person} from './People';
@@ -35,6 +38,10 @@ import {notify,setToastContainer} from './Toast';
 const Player=React.lazy(()=>import('./Player'));
 const TorrentPlayer=React.lazy(()=>import('./TorrentPlayer'));
 
+function episodeRuntimeLabel(value:string|number|undefined){
+  const n=typeof value==='number'?value:Number.parseInt(value??'',10);
+  return Number.isFinite(n)&&n>0?`${n} min`:undefined;
+}
 function mediaLabel(meta:Meta){return meta.category==='anime'||meta.type==='anime'?'Anime':meta.type==='series'?'Series':'Movie';}
 
 export type OpenTitleOptions={videoId?:string;play?:boolean;rowKey?:string};
@@ -84,6 +91,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const [quickPlay,setQuickPlay]=useState<string>();
   const [queueTick,setQueueTick]=useState(0);
   const [sourcesOpen,setSourcesOpen]=useState(false);
+  const sourceReturnScroll=useRef(0),sourceWasOpen=useRef(false);
   const [playback,setPlayback]=useState<PlaybackAttempt>();
   const [moreLike,setMoreLike]=useState<Meta[]>([]);
   const [browseRow,setBrowseRow]=useState<string>();
@@ -164,7 +172,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     const cached=detailCache.current.get(cacheKey);
     const initial=cached??(savedMeta&&(!needsMetadata(savedMeta)||(savedMeta.videos?.length??0)>(meta.videos?.length??0))?savedMeta:meta);
     const initialEpisode=(videoId&&initial.videos?.some(v=>v.id===videoId)?videoId:undefined)??nextEpisodeToWatch(initial,currentHistory)??defaultEpisode(initial)?.id;
-    setSelected(initial);setEpisode(initialEpisode);setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(undefined);setSourcesOpen(false);
+    setSelected(initial);setEpisode(initialEpisode);setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(undefined);sourceReturnScroll.current=0;sourceWasOpen.current=false;setSourcesOpen(false);
     playOnly.current=play;
     const known=initial.type==='movie'||!!initialEpisode;
     if(play&&known)setQuickPlay(initialEpisode??initial.id);
@@ -209,7 +217,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
         const complete=await completeMetadata(updated,currentAddons,controller.signal);
         if(request===detailRequest.current&&!complete.metadataPartial&&!complete.metadataError)apply(complete,false);
       }
-    }catch(error){if(!controller.signal.aborted)notify(error instanceof Error?error.message:'Could not load details. Try again.');}
+    }catch(error){if(!controller.signal.aborted)notify(error instanceof Error?error.message:'Could not load details. Try again.',undefined,'error');}
     finally{if(request===detailRequest.current)setDetailLoading(false);}
   },[]);
 
@@ -294,7 +302,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     if(decision.action==='wait')return;
     setQueuedEpisode(undefined);setQuickPlay(undefined);queuedSince.current=undefined;
     if(decision.action==='play'&&quickSource)setPlayback({stream:quickSource,kind:'automatic'});
-    else notify('No playable source was found. Choose another source.');
+    else notify('No playable source was found. Choose another source.',undefined,'warning');
   },[automatic,videoId,streamsFor,quickPlay,quickSource,streamLoading,inspecting,queueTick,liveSwarm.pending]);
 
   // More like this in the details, from the title's genres. Cached per title so reopening is instant.
@@ -323,11 +331,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     });
     return()=>cancelAnimationFrame(frame);
   },[selected?.id,selected?.type,Boolean(playing),Boolean(queuedEpisode),automatic]);
-  useEffect(()=>{
-    if(!isWebOS||!sourcesOpen||playing)return;
-    const frame=requestAnimationFrame(()=>{const list=dialog.current?.querySelector<HTMLDetailsElement>('.stream-picker details');if(list)list.open=true;const first=list?.querySelector<HTMLElement>('summary');if(first){first.focus({preventScroll:true});first.scrollIntoView({block:'start'});}});
-    return()=>cancelAnimationFrame(frame);
-  },[sourcesOpen,Boolean(playing)]);
+
 
   const activeRow=selected&&browseRow?getBrowseRow(browseRow):undefined;
   const browseItems=activeRow?.items??[];
@@ -343,21 +347,45 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
         const next=await activeRow.loadNext(browseItems);
         if(request===detailRequest.current&&dialog.current?.open){
           if(next)void open(next);
-          else notify('Could not load the next titles. Try again.');
+          else notify('Could not load the next titles. Try again.',undefined,'error');
         }
       }finally{setBrowsing(false);}
     }
   }
 
   function leavePlayback(){if(playOnly.current)closeDetail();else setPlayback(undefined);}
-  function chooseOtherSource(){playOnly.current=false;setSourcesOpen(true);setPlayback(undefined);}
+  function openSourceSheet(){if(!sourcesOpen)sourceReturnScroll.current=dialog.current?.scrollTop??0;setSourcesOpen(true);}
+  function chooseOtherSource(){playOnly.current=false;sourceReturnScroll.current=0;setSourcesOpen(true);setPlayback(undefined);}
   function confirmEpisode(){provisionalEpisode.current=undefined;}
   function chooseEpisode(id:string){confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setEpisode(id);}
   function watchTarget(id?:string):WatchTarget|undefined{if(!selected)return;const video=id?selected.videos?.find(v=>v.id===id):undefined;return {key:progressKey(selected.type,id||selected.id),titleKey:progressKey(selected.type,selected.id),videoId:id||selected.id,episodeLabel:video?episodeLabel(selected,video):undefined};}
-  function toggleWatched(id:string|undefined,watched:boolean){const target=watchTarget(id);if(!target||!selected)return;const before={[target.key]:savedProgress(target.key)},label=id?target.episodeLabel:selected.name;setWatched([target],watched);notify(`${label} marked as ${watched?'watched':'unwatched'}`,()=>restoreProgress(before));}
-  function markPreviousWatched(id?:string){if(!selected)return;const targets=(id?episodesBefore(selected,id):(selected.videos??[]).filter(v=>v.episode!=null)).map(v=>({key:progressKey(selected.type,v.id),titleKey:progressKey(selected.type,selected.id),videoId:v.id,episodeLabel:episodeLabel(selected,v)})).filter(target=>!history[target.key]?.completed);if(!targets.length)return;const before=Object.fromEntries(targets.map(target=>[target.key,history[target.key]]));setWatched(targets);notify(`Marked ${targets.length} ${id?'earlier ':''}${targets.length===1?'episode':'episodes'} as watched`,()=>restoreProgress(before));}
-  function markAllUnwatched(){if(!selected)return;const targets=(selected.videos??[]).filter(v=>v.episode!=null).map(v=>({key:progressKey(selected.type,v.id),titleKey:progressKey(selected.type,selected.id),videoId:v.id,episodeLabel:episodeLabel(selected,v)})).filter(target=>history[target.key]?.completed);if(!targets.length)return;const before=Object.fromEntries(targets.map(target=>[target.key,history[target.key]]));setWatched(targets,false);notify(`Marked ${targets.length} ${targets.length===1?'episode':'episodes'} as unwatched`,()=>restoreProgress(before));}
-  function markSeasonWatched(season:number|undefined,watched:boolean){if(!selected)return;const targets=(selected.videos??[]).filter(v=>v.episode!=null&&v.season===season).map(v=>({key:progressKey(selected.type,v.id),titleKey:progressKey(selected.type,selected.id),videoId:v.id,episodeLabel:episodeLabel(selected,v)})).filter(target=>watched?!history[target.key]?.completed:history[target.key]?.completed);if(!targets.length)return;const before=Object.fromEntries(targets.map(target=>[target.key,history[target.key]]));setWatched(targets,watched);const label=season==null?'Episodes':season===0?'Specials':selected.videos?.find(v=>v.season===season)?.seasonName??'Season '+season;notify(label+' marked as '+(watched?'watched':'unwatched'),()=>restoreProgress(before));}
+  function toggleWatched(id:string|undefined,watched:boolean){
+    if(!selected)return;
+    const video=id?selected.videos?.find(v=>v.id===id):undefined;
+    if(id&&(!video||isUpcomingEpisode(video)))return;
+    const target=watchTarget(id);if(!target)return;
+    const before={[target.key]:savedProgress(target.key)},label=id?target.episodeLabel:selected.name;
+    setWatched([target],watched);notify(`${label} marked as ${watched?'watched':'unwatched'}`,()=>restoreProgress(before));
+  }
+  function changeEpisodesWatched(videos:NonNullable<Meta['videos']>,watched:boolean,scope?:string){
+    const meta=selected;if(!meta)return;
+    const targets=watchableEpisodes(videos).map(v=>({key:progressKey(meta.type,v.id),titleKey:progressKey(meta.type,meta.id),videoId:v.id,episodeLabel:episodeLabel(meta,v)}));
+    const entries=targets.map(target=>({target,previous:savedProgress(target.key)})).filter(({previous})=>watched?!previous?.completed:hasWatchProgress(previous));
+    if(!entries.length)return;
+    const before=Object.fromEntries(entries.map(({target,previous})=>[target.key,previous]));
+    setWatched(entries.map(({target})=>target),watched);
+    const count=entries.length,label=scope?scope+': ':'';
+    notify(`${label}${count} ${count===1?'episode':'episodes'} marked as ${watched?'watched':'unwatched'}`,()=>restoreProgress(before));
+  }
+  function markPreviousWatched(id?:string){if(selected)changeEpisodesWatched(id?episodesBefore(selected,id):selected.videos??[],true,id?'Earlier episodes':'Entire series');}
+  function markAllUnwatched(){if(selected)changeEpisodesWatched(selected.videos??[],false,'Entire series');}
+  function markSeasonWatched(season:number|undefined,watched:boolean){
+    if(!selected)return;
+    const episodes=(selected.videos??[]).filter(v=>v.episode!=null&&v.season===season);
+    const label=season==null?'Episodes':season===0?'Specials':episodes[0]?.seasonName??'Season '+season;
+    changeEpisodesWatched(episodes,watched,label);
+  }
+
   function startPlayback(stream:Stream){confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback({stream,kind:'manual'});}
   function playEpisode(id:string){if(!selected||id===episode)return;confirmEpisode();queuedSince.current=undefined;setQuickPlay(undefined);streamRequest.current++;setQueuedEpisode(id);setPlayback(undefined);setStreams([]);setStreamError('');setStreamLoading(true);setEpisode(id);}
 
@@ -395,6 +423,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
         number:v.episode!,
         label:episodeLabel(selected,v),
         title:v.title||v.name,
+        durationLabel:episodeRuntimeLabel(v.runtime),upcoming:isUpcomingEpisode(v),
         watched:!!history[progressKey(selected.type,v.id)]?.completed,
       }));
   },[selected,history]);
@@ -404,21 +433,53 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const reloadDetails=()=>{if(!selected||detailLoading)return;const keep=sourcesOpen;void open(selected);setSourcesOpen(keep);};
   const playLabel=`${currentProgress&&!currentProgress.completed&&currentProgress.position>0?'Resume':'Play'}${selected&&currentVideo?` ${episodeLabel(selected,currentVideo)}`:''}`;
   const inLibrary=selected?saved(selected):false;
+  const sourceSheetActive=Boolean(selected)&&sourcesOpen&&!playing&&!queuedEpisode&&!starting;
+  const detailActive=Boolean(selected);
+  const titleSurface=detailActive&&!playing&&!queuedEpisode&&!starting;
+  // A single native modal owns scrolling in both title and Sources views.
+  // Leaving the title restores the invoking page without a second scrollbar.
+  useLayoutEffect(()=>{
+    if(!detailActive)return;
+    const root=document.documentElement;
+    root.classList.add('hasimio-detail-open');
+    return()=>{root.classList.remove('hasimio-detail-open');};
+  },[detailActive]);
+  // React changes the dialog class when Title Details switches to Sources.
+  // Reattach the native scrollbar state before paint on either surface.
+  useIdleScrollbar(dialog,titleSurface,undefined,sourceSheetActive);
+
+  const sourceArt=currentVideo?.thumbnail&&/^https:\/\//i.test(currentVideo.thumbnail)?currentVideo.thumbnail:detailBackdrop.src;
+  const sourceRemaining=currentProgress&&!currentProgress.completed&&currentProgress.position>0&&currentProgress.duration>currentProgress.position?`${Math.ceil((currentProgress.duration-currentProgress.position)/60)} min left`:undefined;
+  const sourceContext=selected?.type==='movie'?[selected.releaseInfo,selected.runtime,mediaLabel(selected),sourceRemaining]:[currentEpisodeLabel,episodeRuntimeLabel(currentVideo?.runtime),sourceRemaining];
+  useLayoutEffect(()=>{
+    const element=dialog.current;if(!element||!selectedKey||playing||queuedEpisode||starting)return;
+    if(sourceSheetActive){
+      sourceWasOpen.current=true;element.scrollTop=0;element.classList.remove('scrolled');
+      element.querySelector<HTMLElement>('.source-title-back')?.focus({preventScroll:true});
+    }else if(sourceWasOpen.current){
+      sourceWasOpen.current=false;element.scrollTop=sourceReturnScroll.current;
+      element.querySelector<HTMLElement>('.sources-toggle,.detail-actions button[aria-expanded]')?.focus({preventScroll:true});
+    }
+  },[sourceSheetActive,selectedKey,Boolean(playing),Boolean(queuedEpisode),starting]);
+
+
+  const primaryPlay=<button className={sourceSheetActive?"button primary source-compact-play":"button primary"} disabled={(!quickSource&&!playEarly||automatic)&&!isWebOS} aria-disabled={(!quickSource&&!playEarly)||automatic} onClick={()=>{if((quickSource||playEarly)&&!automatic){confirmEpisode();queuedSince.current=undefined;setQuickPlay(videoId);}}}>{episodeWait==='loading'||(automatic||streamLoading&&!quickSource)&&!playEarly?<LoaderCircle className="spin" size={17}/>:<Play size={17} fill="currentColor"/>} {episodeWait==='loading'?'Loading episodes…':episodeWait==='failed'?'Episodes unavailable':episodeWait==='none'?'No episodes yet':(automatic||streamLoading&&!quickSource)&&!playEarly?'Finding sources…':quickSource||playEarly?playLabel:'No playable source'}</button>;
 
   return <dialog
     aria-label={selected?.name||'Media details'}
     ref={dialog}
-    onCancel={event=>{event.preventDefault();closeDetail();}}
+    onCancel={event=>{event.preventDefault();if(sourceSheetActive)setSourcesOpen(false);else closeDetail();}}
     onClick={e=>{if(e.target===e.currentTarget)closeDetail();}}
     onScroll={e=>{
-      if(playing||queuedEpisode||starting)return;
+      if(playing||queuedEpisode||starting||sourceSheetActive)return;
       e.currentTarget.classList.toggle('scrolled',e.currentTarget.scrollTop>160);
     }}
-    className={`detail-dialog${playing||queuedEpisode||starting?' playback-dialog':''}`}>
+    style={sourceSheetActive?mediaAppearance(preferences.customColors,preferences.sourcePalette):titleSurface&&preferences.customColors?mediaAppearance({...preferences.customColors.selection?{selection:preferences.customColors.selection}:{},...preferences.customColors.hover?{hover:preferences.customColors.hover}:{}},preferences.sourcePalette):undefined} data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
     {selected&&<>
       {!playing&&!queuedEpisode&&!starting&&<div className="dialog-bar">
+        {sourceSheetActive&&<button type="button" className="source-title-back" onClick={()=>setSourcesOpen(false)}><ArrowLeft size={14}/> Title details</button>}
         <strong aria-hidden="true">{selected.name}</strong>
-        {browseIndex>=0&&<div className="detail-browse" aria-label="Browse titles">
+        {!sourceSheetActive&&browseIndex>=0&&<div className="detail-browse" aria-label="Browse titles">
           <button className="icon-button" aria-label="Previous title" disabled={browsing||browseIndex===0} onClick={()=>void browseTitle(-1)}><ChevronLeft size={20}/></button>
           <button className="icon-button" aria-label="Next title" disabled={browsing||browseIndex===browseItems.length-1&&!activeRow?.hasMore} onClick={()=>void browseTitle(1)}>{browsing?<LoaderCircle size={18} className="spin"/>:<ChevronRight size={20}/>}</button>
         </div>}
@@ -433,13 +494,21 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
         :starting
           ?<PlaybackLoading progressKey={videoId} title={selected.name} detail={episodeHeading(currentEpisodeLabel,currentEpisodeTitle)} backdrop={startArtwork} cap={30} message="Finding the best source…" onChoose={()=>{playOnly.current=false;setQuickPlay(undefined);setQueuedEpisode(undefined);queuedSince.current=undefined;setSourcesOpen(true);}} onCancel={()=>{if(playOnly.current){closeDetail();return;}setQuickPlay(undefined);setQueuedEpisode(undefined);queuedSince.current=undefined;}}/>
           :queuedEpisode
-            ?<div className="torrent-buffering queued-episode"><div className="player-bar"><strong>{selected.name}</strong><button className="icon-button" onClick={()=>setQueuedEpisode(undefined)} aria-label="Cancel and show sources"><X/></button></div><div className="buffering-body" role="status"><LoaderCircle className="spin" size={40}/><h2>Finding {currentVideo?episodeLabel(selected,currentVideo):'the episode'}</h2><p>Checking your sources. Playback starts as soon as a good one answers.</p><button className="button secondary" onClick={()=>setQueuedEpisode(undefined)}>Choose a source yourself</button></div></div>
+            ?<div className="torrent-buffering queued-episode"><div className="player-bar"><strong>{selected.name}</strong><button className="icon-button" onClick={()=>{setQueuedEpisode(undefined);setSourcesOpen(true);}} aria-label="Cancel and show sources"><X/></button></div><div className="buffering-body" role="status"><LoaderCircle className="spin" size={40}/><h2>Finding {currentVideo?episodeLabel(selected,currentVideo):'the episode'}</h2><p>Checking your sources. Playback starts as soon as a good one answers.</p><button className="button secondary" onClick={()=>{setQueuedEpisode(undefined);setSourcesOpen(true);}}>Choose a source yourself</button></div></div>
             :<>
-              <div className="detail-art">
+              {!sourceSheetActive&&<div className="detail-art">
                 {detailBackdrop.src&&<img key={detailBackdrop.src} className="detail-art-img" src={detailBackdrop.src} alt="" decoding="async" ref={img=>{if(img?.complete&&img.naturalWidth>0)img.classList.add('loaded');}} onLoad={e=>e.currentTarget.classList.add('loaded')}/>}
                 <div className="detail-art-shade" aria-hidden="true"/>
-              </div>
+              </div>}
               <div className="detail-content">
+                {sourceSheetActive?<div className={`source-compact-title${sourceArt?'':' no-art'}`}>
+                  {sourceArt&&<span className="source-compact-art"><img src={sourceArt} alt="" decoding="async" onError={event=>{event.currentTarget.style.display='none';}}/></span>}
+                  <div className="source-compact-copy">
+                    {currentEpisodeTitle&&<span className="source-compact-kicker">{selected.name} · {mediaLabel(selected)}</span>}
+                    <h2>{currentEpisodeTitle||selected.name}</h2><p>{sourceContext.filter(Boolean).join(' · ')}</p>
+                  </div>
+                  {primaryPlay}
+                </div>:<>
                 <div className={`detail-heading ${posterSources(selected).length?'':'no-poster'}`}>
                   {posterSources(selected).length>0&&<div className="detail-poster"><PosterImage meta={selected} loading="eager"/></div>}
                   <div className="detail-title">
@@ -450,8 +519,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                     </p>
                   </div>
                   <div className="detail-actions">
-                    <button className="button primary" disabled={(!quickSource&&!playEarly||automatic)&&!isWebOS} aria-disabled={(!quickSource&&!playEarly)||automatic} onClick={()=>{if((quickSource||playEarly)&&!automatic){confirmEpisode();queuedSince.current=undefined;setQuickPlay(videoId);}}}>{episodeWait==='loading'||(automatic||streamLoading&&!quickSource)&&!playEarly?<LoaderCircle className="spin" size={17}/>:<Play size={17} fill="currentColor"/>} {episodeWait==='loading'?'Loading episodes…':episodeWait==='failed'?'Episodes unavailable':episodeWait==='none'?'No episodes yet':(automatic||streamLoading&&!quickSource)&&!playEarly?'Finding sources…':quickSource||playEarly?playLabel:'No playable source'}</button>
-                    {isWebOS&&<button className="button secondary" aria-expanded={sourcesOpen} onClick={()=>setSourcesOpen(value=>!value)}><ListVideo size={18}/> {sourcesOpen?'Hide sources':'Other sources'}</button>}
+                    {primaryPlay}
+                    {isWebOS&&<button className="button secondary" aria-expanded={sourcesOpen} onClick={openSourceSheet}><ListVideo size={18}/> {sourcesOpen?'Hide sources':'Other sources'}</button>}
                     <button className={`button secondary${inLibrary?' is-saved':''}`} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Clock size={18}/>} Watch later</button>
                     {selected.type==='movie'&&<button className={`button secondary ${currentProgress?.completed?'is-saved':''}`} aria-pressed={!!currentProgress?.completed} onClick={()=>toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed?<Check size={18}/>:<CircleCheck size={18}/>} {currentProgress?.completed?'Watched':'Mark as watched'}</button>}
                   </div>
@@ -460,10 +529,12 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                   ?<div className="description-block description-skeleton" aria-hidden="true"><span/><span/><span/></div>
                   :<Description text={selected.description||'Install a metadata extension to load the full description and episode information.'}/>}
                 <div className="resource-tags">{selected.genres?.map(g=><span key={g}>{g}</span>)}</div>
-                <TitleCast meta={selected} onSelect={person=>{closeDetail();onOpenActor(person);}}/>
+
                 {selected.type!=='movie'&&<EpisodeList meta={selected} episode={episode} history={history} onSelect={chooseEpisode} onToggleWatched={toggleWatched} onMarkPrevious={markPreviousWatched} onMarkAll={()=>markPreviousWatched()} onMarkAllUnwatched={markAllUnwatched} onMarkSeason={markSeasonWatched}/>}
-                {(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode||selected.id} kind={qualityFor} key={`${selected.type}:${episode||selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} onPlay={startPlayback} onRetry={episodeWait?reloadDetails:retryStreams} onManage={()=>{closeDetail();onManageExtensions();}}/>}
-                {moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} onToggleSave={()=>onToggleSave(meta)} onToggleWatched={()=>onToggleWatched(meta)} onClick={()=>void open(meta,{rowKey:undefined})}/>)}</MediaShelf>}
+                <TitleCast meta={selected} onSelect={person=>{closeDetail();onOpenActor(person);}}/>
+                </>}
+                {(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode||selected.id} kind={qualityFor} key={`${selected.type}:${episode||selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} expanded={sourcesOpen} onExpand={openSourceSheet} recommended={quickSource&&usableSource(quickSource)?quickSource:undefined} onPlay={startPlayback} onRetry={episodeWait?reloadDetails:retryStreams} onManage={()=>{closeDetail();onManageExtensions();}}/>}
+                {!sourceSheetActive&&moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} onToggleSave={()=>onToggleSave(meta)} onToggleWatched={()=>onToggleWatched(meta)} onClick={()=>void open(meta,{rowKey:undefined})}/>)}</MediaShelf>}
               </div>
             </>}
     </>}

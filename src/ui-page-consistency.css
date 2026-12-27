@@ -1,0 +1,165 @@
+/* Shared control language for browsing pages. Scoped to their DOM; Title Details,
+   Sources and Cinema have their own palette-aware design-system implementation. */
+:root{--browse-selected:var(--h-selected);--browse-selected-ink:var(--h-selected-ink);--browse-hover:var(--h-hover);--browse-hover-ink:var(--h-hover-ink);}
+:where(.app-settings,.watch-calendar,.progress-page,.achievements-page,.live-tv-page){min-width:0}
+:where(.app-settings,.watch-calendar,.progress-page,.achievements-page,.live-tv-page) :is(button,input,select,summary):focus-visible{outline:2px solid var(--h-focus);outline-offset:2px}
+:root :is(.settings-card,.progress-panel,.progress-activity,.progress-filter-empty,.ach-empty,.live-tv-browser,.cal-agenda,.cal-grid,.tvtime-preview){
+  border-radius:var(--h-radius-card);background-color:var(--h-surface-container);border:1px solid var(--h-divider);box-shadow:none
+}
+:root :is(.progress-hero,.ach-hero,.ach-dialog){border-radius:var(--h-radius-dialog)}
+:root :is(.progress-upnext-card,.progress-stats>.progress-stat,.progress-facts>div,.ach-card,.ach-rail-banner,.ach-trophy-chip){border-radius:var(--h-radius-card)}
+:root :is(.progress-poster,.ach-poster-btn,.wide-card .poster-image){border-radius:var(--h-radius-control)}
+:root :is(.cal-artwork,.cal-event,.cal-event>.cal-artwork,.cal-day-count,.ach-order-tag,.ach-type-tag,.ach-check-kind,.progress-row-state.is-finished,.progress-heatmap-grid>span,.progress-legend>i){border-radius:var(--h-radius-micro)}
+:root :is(.shelf-arrow,.ach-shelf-arrow,.ach-rail-arrow,.progress-upnext-play,.progress-pagination button,.profile-menu-button .profile-avatar,.cal-today .cal-day-number){border-radius:var(--h-radius-round)}
+/* Controls: matching 42px geometry, matte actions and hairline outlines. */
+:root :is(.progress-sort select,.progress-search,.live-tv-search,.live-tv-filters select,.live-tv-server select,.cal-month-controls input,.cal-month-arrows .icon-button,.settings-field select,.settings-field input,.tvtime-show input,.personal-inputs input[type=text],.personal-inputs .personal-well,.personal-inputs button,.personal-swatches button){
+  border-radius:var(--h-radius-control);min-height:var(--h-height-control);border-color:var(--h-control-border);background-color:var(--h-action-secondary);color:var(--h-text)
+}
+:root .personal-inputs .personal-well{background-color:transparent}
+:root .personal-preview{border-radius:var(--h-radius-card)}
+:root .personal-preview>div>span{border-radius:var(--h-radius-control)}
+:root :is(.top-nav-layout .search,.top-nav-layout .profile-menu-button,.top-nav .nav-item){border-radius:var(--h-radius-control)}
+:root .profile-menu-list{border-radius:var(--h-radius-card);background:var(--h-surface-container);padding:var(--h-space-2)}
+:root .profile-menu-list>button{border-radius:var(--h-radius-control);min-height:var(--h-height-control)}
+:root :is(.profile-menu-list>button:hover,.profile-menu-list>button[aria-expanded=true],.top-nav .nav-item:not(.active):hover){background:var(--browse-hover);color:var(--browse-hover-ink)}
+:root :is(.top-nav .nav-item.active,.android-tabs [aria-current=page]){background:var(--browse-selected);color:var(--browse-selected-ink)}
+.top-nav .nav-item.active::after{display:none}
+:root .top-nav .nav-item.active:hover{color:var(--browse-selected-ink)}
+:root .top-nav-layout .search:focus-within,:root .live-tv-search:focus-within,:root .progress-search:focus-within{outline:2px solid var(--h-focus);outline-offset:2px}
+:root :is(.billboard .hero-actions .button:not(.hero-save),.cal-month-controls>.button,.live-tv-actions .button,.settings-actions .button,.personal-actions .button,.ach-goal-actions .button,.ach-dialog .ach-open-btn,.ach-dialog .ach-catchup-btn){min-height:var(--h-height-control);height:auto;border-radius:var(--h-radius-control)}
+:root .billboard .hero-actions .button:not(.hero-save){min-height:var(--h-height-touch)}
+:root :is(.billboard .hero-actions,.ach-goal-actions) .button.primary{background:var(--h-action-primary);color:var(--h-action-primary-ink);box-shadow:none}
+:root :is(.billboard .hero-actions,.ach-goal-actions) .button.primary:hover:not(:disabled){background:var(--h-action-primary-hover);color:var(--h-action-primary-hover-ink)}
+:root .billboard .hero-actions .button.secondary:not(.hero-save){background:var(--h-action-secondary);border:1px solid var(--h-control-border);color:var(--h-text);box-shadow:none}
+:root .billboard .hero-actions .button.secondary:not(.hero-save):hover{background:var(--h-action-hover)}
+:root .billboard .hero-actions .hero-save{height:var(--h-height-touch);width:var(--h-height-touch);border:1px solid var(--h-control-border);box-shadow:none;background:var(--h-action-secondary)}
+:root .billboard .hero-actions .hero-save:hover{background:var(--h-action-hover);box-shadow:none}
+:root :is(.filter-bar .segmented,.progress-categories,.progress-filters,.ach-segmented,.ach-order-toggle,.live-tv-collections){
+  gap:var(--h-space-1);padding:var(--h-space-1);border-radius:var(--h-radius-control);background:var(--h-surface-container);border:1px solid var(--h-divider)
+}
+:root .live-tv-collections{width:fit-content;max-width:100%;margin-bottom:var(--h-space-6)}
+:root .live-tv-collections button[aria-pressed=true]::after{display:none}
+:root :is(.filter-bar .segmented button,.progress-categories button,.progress-filters button,.achievements-page .ach-segmented button,.achievements-page .ach-order-toggle button,.ach-dialog .ach-order-toggle button,.live-tv-collections button){
+  min-height:var(--h-height-control);padding:var(--h-space-2) var(--h-space-3);border:1px solid transparent;border-radius:var(--h-radius-control);color:var(--h-text-muted);background:transparent;box-shadow:none
+}
+:root[data-appearance] :is(.filter-bar .segmented button.selected,.progress-categories button[aria-pressed=true],.progress-filters button[aria-pressed=true],.achievements-page .ach-segmented button[aria-pressed=true],.achievements-page .ach-order-toggle button[aria-pressed=true],.ach-dialog .ach-order-toggle button[aria-pressed=true],.live-tv-collections button[aria-pressed=true]){
+ background:var(--browse-selected);color:var(--browse-selected-ink);border-color:transparent;box-shadow:none
+}
+:root :is(.filter-bar .segmented button:not(.selected),.progress-categories button:not([aria-pressed=true]),.progress-filters button:not([aria-pressed=true]),.achievements-page .ach-segmented button:not([aria-pressed=true]),.achievements-page .ach-order-toggle button:not([aria-pressed=true]),.ach-dialog .ach-order-toggle button:not([aria-pressed=true]),.live-tv-collections button:not([aria-pressed=true])):hover{
+ background:transparent;color:var(--h-text);border-color:var(--browse-hover)
+}
+:root :is(.live-tv-collections button[aria-pressed=true],.live-tv-collections button:hover)>span{color:inherit;background:transparent}
+:root .live-tv-collections button>span{border-radius:var(--h-radius-micro)}
+:root :is(.filter-bar .segmented button.selected,.progress-categories [aria-pressed=true],.progress-filters [aria-pressed=true],.achievements-page .ach-segmented button[aria-pressed=true],.achievements-page .ach-order-toggle button[aria-pressed=true],.ach-dialog .ach-order-toggle button[aria-pressed=true],.live-tv-collections button[aria-pressed=true]):hover{box-shadow:inset 0 0 0 1px currentColor}
+
+/* Settings: one page scroll, consistent flat choice rows with check for selection. */
+:root[data-appearance] .app-settings .settings-card{padding:var(--h-space-4);gap:var(--h-space-4);border-radius:var(--h-radius-card)}
+:root .app-settings .theme-choices{gap:var(--h-space-2)}
+:root .app-settings .theme-choice{border-radius:var(--h-radius-control);padding:var(--h-space-3);min-height:68px;min-width:0;background:transparent;border-color:var(--h-divider)}
+:root .app-settings .theme-choice[aria-pressed=true]{background:var(--h-surface-elevated);border-color:var(--browse-selected);color:var(--h-text)}
+:root .app-settings .theme-choice:not([aria-pressed=true]):hover{background:var(--browse-hover);color:var(--browse-hover-ink)}
+:root .app-settings .theme-choice:not([aria-pressed=true]):hover small{color:inherit}
+:root[data-custom-selection] .app-settings .theme-choice[aria-pressed=true]{background:var(--browse-selected);border-color:var(--browse-selected-ink);color:var(--browse-selected-ink)}
+:root[data-custom-selection] .app-settings .theme-choice[aria-pressed=true] small{color:inherit}
+:root .app-settings :is(.theme-sample,.source-palette-sample){border-radius:var(--h-radius-control)}
+:root .app-settings .personal-inputs .personal-well{min-width:var(--h-height-control);min-height:var(--h-height-control)}
+:root .app-settings .personal-inputs>button{width:var(--h-height-control);height:var(--h-height-control)}
+:root .app-settings .personal-inputs input[type=text]{min-height:var(--h-height-control)}
+:root .app-settings .personal-summary{min-height:var(--h-height-control)}
+:root .app-settings .personal-preview{overflow:hidden}
+:root :is(.settings-saved,.personal-actions [role=status]){overflow-wrap:anywhere}
+
+/* Calendar: date grid remains a grid. The agenda has its own scroll only when
+   genuinely adjacent to the calendar; stacked tablet/mobile sections flow. */
+.watch-calendar{--cal-line:var(--h-divider);--cal-muted:var(--h-text-muted);--cal-surface:var(--h-surface-container);--cal-selected:var(--h-surface-elevated)}
+:root .cal-grid{background:var(--h-divider)}
+:root .cal-weekday{background:var(--h-surface-elevated);color:var(--h-text-muted)}
+:root :is(.cal-day.cal-weekend,.cal-day.cal-blank){background:var(--h-surface-canvas)}
+:root .cal-day:not(.cal-selected):hover{background:var(--h-action-hover)}
+:root .cal-day.cal-selected{background:var(--cal-selected);box-shadow:inset 0 0 0 2px var(--browse-selected)}
+:root .cal-day.cal-selected:hover{box-shadow:inset 0 0 0 2px var(--h-focus)}
+:root[data-custom-selection] .cal-day.cal-selected{box-shadow:inset 0 0 0 2px var(--user-select)}
+:root .cal-day:focus-visible{outline:2px solid var(--h-focus);outline-offset:-4px}
+:root .cal-day-count,:root .cal-event,:root .cal-selected .cal-event{background:var(--h-surface-elevated)}
+:root :is(.cal-upcoming,.cal-agenda-item,.cal-tracked-title){border-radius:0;box-shadow:none;border-color:var(--h-divider)}
+:root :is(.cal-upcoming:hover,.cal-agenda-item:hover,.cal-tracked-title:has(button:hover)){background:var(--h-action-hover)}
+:root .cal-agenda{border-radius:var(--h-radius-card);overflow:hidden}
+.cal-agenda-list{scrollbar-gutter:stable;overscroll-behavior-y:contain;scrollbar-color:var(--h-scroll-thumb) transparent;scrollbar-width:thin}
+:root .cal-tracked-list{max-height:none;overflow:visible}
+:root .cal-agenda-heading{border-color:var(--h-divider)}
+@media(max-width:1150px){:root .cal-agenda-list{height:auto;max-height:none;overflow:visible;overscroll-behavior:auto;scrollbar-gutter:auto}}
+/* Progress: data panels are cards; activity entries are rows, not chips. */
+:root .progress-insights{gap:var(--h-space-4)}
+:root .progress-panel{padding:var(--h-space-6)}
+:root :is(.progress-recent-row,.progress-recent-row:hover){border-radius:0;box-shadow:none}
+:root .progress-recent-row:hover{background:var(--h-action-hover)}
+:root .progress-recent-row:not(:last-child){border-bottom:1px solid var(--h-divider)}
+:root .progress-facts>div{background:var(--h-surface-elevated)}
+:root .progress-pagination button{background:var(--h-surface-elevated)}
+:root .progress-pagination button:hover:not(:disabled){background:var(--h-action-hover)}
+:root :is(.progress-upnext-card,.progress-row,.progress-movie):hover{box-shadow:none}
+:root :is(.progress-upnext-card:hover,.progress-row:hover .progress-poster,.progress-movie:hover .progress-poster){transform:none;box-shadow:none}
+:root .tvtime-show-list{max-height:none;overflow:visible}
+:root .tvtime-show{border-color:var(--h-divider)}
+/* Achievements: retain gold/silver tiers, make controls and tiers matte;
+   keep original artwork scrims for readable media titles. */
+.achievements-page{--ach-box-radius:var(--h-radius-card);--ach-award:#edd09a;--ach-award-ink:#20190e}
+:root .ach-hero,:root .ach-card,:root .ach-card.is-unlocked{background:var(--h-surface-container);box-shadow:none}
+:root .ach-card.is-unlocked::before{display:none}
+:root .ach-card.is-unlocked:hover{box-shadow:none;border-color:var(--ach-award,#edd09a)}
+:root :is(.achievements-page .ach-trophy-chip.is-unlocked,.achievements-page .ach-trophy-chip.is-active){background:var(--h-surface-elevated);box-shadow:none;border-color:var(--ach-award)}
+:root .achievements-page .ach-trophy-chip:hover{transform:none;box-shadow:none}
+:root .achievements-page .ach-trophy-chip.is-unlocked:hover{background:var(--h-action-hover);box-shadow:none}
+:root .ach-medallion.is-locked,:root .ach-medallion.is-progress{background:var(--h-surface-elevated);box-shadow:none;border-color:var(--h-control-border)}
+:root .ach-medallion.is-locked{color:var(--h-text-muted)}
+:root .ach-medallion.is-unlocked,:root .ach-medallion.is-grand.is-unlocked{background:#edd09a;color:#20190e;border-color:#f7dca8;box-shadow:none}
+:root .ach-medallion.is-grand.is-unlocked{background:#e5e9e9;border-color:#edd09a;color:#20190e}
+:root .ach-medallion-shine::after{display:none;animation:none}
+:root .ach-grand-crown{background:var(--h-surface-elevated);box-shadow:none}
+:root .ach-medallion.is-unlocked .ach-grand-crown{background:#edd09a;box-shadow:none}
+:root :is(.ach-trophy-meter>i>b,.ach-step-line.is-leading){background:#b0b0b0}
+:root :is(.ach-trophy-chip.is-unlocked .ach-trophy-meter>i>b,.ach-step-line.is-done,.achievements-page .ach-node.is-watched,.ach-film.is-watched .ach-order-tag,.ach-next-badge,.achievements-page .ach-poster-check.is-watched,.ach-poster-progress>span,.achievements-page .ach-compact-pill.is-unlocked,.ach-check-row.is-watched .ach-check-num,.ach-toggle-btn[aria-pressed=true] .ach-toggle-circle){background:#edd09a;box-shadow:none}
+:root .ach-checklist{gap:0}
+:root .ach-check-row,:root .ach-check-row.is-next{border:0;border-bottom:1px solid var(--h-divider);background:transparent;border-radius:0;box-shadow:none}
+:root .ach-check-row.is-next{box-shadow:inset 0 -2px 0 #edd09a}
+:root .ach-check-row:hover{background:var(--h-action-hover)}
+:root .ach-check-num{border-radius:var(--h-radius-control);background:var(--h-surface-elevated)}
+:root :is(.ach-dialog .ach-open-btn,.ach-dialog .ach-catchup-btn){background:transparent;border:1px solid var(--h-control-border)}
+:root :is(.ach-dialog .ach-open-btn,.ach-dialog .ach-catchup-btn):hover{background:var(--h-action-hover)}
+:root .ach-dialog{background:var(--h-surface-container);overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable}
+:root .ach-dialog-bar{background:var(--h-surface-container)}
+/* Live TV: channel list scrolls in its side pane, row borders define hierarchy;
+   on stacked layouts player is first so natural page scroll can reach all channels. */
+:root .live-tv-channel-list{scrollbar-gutter:stable;scrollbar-color:var(--h-scroll-thumb) transparent;scrollbar-width:thin;padding:0 var(--h-space-2) var(--h-space-2)}
+:root .live-tv-channel-list li:not(.live-tv-more){margin:0;border:0;border-bottom:1px solid var(--h-divider);border-radius:0;box-shadow:none}
+:root .live-tv-channel-list li.is-selected{background:var(--h-surface-elevated);box-shadow:inset 0 0 0 1px var(--browse-selected)}
+:root .live-tv-channel-list li:not(.is-selected):hover{background:var(--browse-hover);color:var(--browse-hover-ink)}
+:root .live-tv-channel-list li:not(.is-selected):hover :is(.live-tv-channel-select,.live-tv-row-copy small,.live-tv-channel-monogram,.live-tv-row-star){color:inherit}
+:root[data-custom-selection] .live-tv-channel-list li.is-selected{background:var(--browse-selected)}
+:root[data-custom-selection] .live-tv-channel-list li.is-selected :is(.live-tv-channel-select,.live-tv-row-copy small,.live-tv-selected-label,.live-tv-row-star){color:var(--browse-selected-ink)}
+:root[data-custom-selection] .live-tv-channel-list li.is-selected .live-tv-channel-monogram{color:var(--h-text)}
+:root :is(.live-tv-channel-select,.live-tv-channel-monogram,.live-tv-row-star,.live-tv-favorite,.live-tv-loading){border-radius:var(--h-radius-control)}
+:root .live-tv-filter-details summary{min-height:var(--h-height-control)}
+:root .live-tv-stage{border-radius:var(--h-radius-card)}
+@media(max-width:850px){
+ :root .live-tv-layout{display:flex;flex-direction:column;align-items:stretch}
+ :root .live-tv-channel{order:-1}
+ :root .live-tv-channel-list{height:auto;max-height:none;overflow:visible;scrollbar-gutter:auto;overscroll-behavior:auto}
+}
+@media(max-width:760px){
+ :root .live-tv-collections{gap:var(--h-space-1);width:100%;flex-wrap:wrap}
+ :root .live-tv-collections button{flex:1 1 auto;padding-inline:var(--h-space-2)}
+ :root :is(.progress-panel,.progress-activity){padding:var(--h-space-4)}
+ :root .app-settings .personal-inputs .personal-well{min-width:36px;width:36px}
+ :root .app-settings .personal-inputs>button{width:36px}
+ :root .app-settings .personal-inputs input[type=text]{width:75px}
+ :root :is(.settings-field select,.settings-field input,.progress-sort select,.live-tv-filters select,.live-tv-server select,.cal-month-controls input,.cal-month-arrows .icon-button,.theme-choice,.app-settings .personal-actions .button,.filter-bar .segmented button,.progress-categories button,.progress-filters button,.achievements-page .ach-segmented button,.ach-dialog .ach-order-toggle button,.live-tv-collections button){min-height:var(--h-height-touch)}
+}
+:root:is(.hasimio-tv,.hasimio-android-tv) :is(.settings-field select,.theme-choice,.personal-summary,.personal-swatches button,.progress-categories button,.progress-filters button,.achievements-page .ach-segmented button,.ach-dialog .ach-order-toggle button,.cal-month-controls .button,.cal-month-controls input,.live-tv-collections button,.live-tv-filter-details summary,.live-tv-channel-select){min-height:var(--h-height-tv)}
+
+
+/* Allow Library's filter groups to wrap intact before reaching the viewport edge. */
+@media(min-width:761px){
+ :root .library-filter-bar{flex-wrap:wrap}
+ :root .library-filter-bar>.filters{flex-wrap:wrap;min-width:0;max-width:100%}
+}

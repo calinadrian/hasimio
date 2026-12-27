@@ -149,8 +149,8 @@
 .description-toggle:hover{color:#fff}
 /* Episode stills and one-line synopses (shown only when the season has artwork / text). */
 .episode-list ol.with-stills li>.episode-select{grid-template-columns:32px 136px minmax(0,1fr) auto}
-.episode-still{width:136px;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:#2a2a2a}
-.episode-still img{width:100%;height:100%;object-fit:cover;display:block}
+.episode-still{position:relative;display:grid;place-items:center;width:136px;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:#2a2a2a;color:#aaa;font-size:.7rem}
+.episode-still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .episode-synopsis{margin-top:4px;font-size:13px;line-height:1.45;color:#a9a9a9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media(max-width:760px){.episode-list ol.with-stills li>.episode-select{grid-template-columns:28px 96px minmax(0,1fr) auto}.episode-still{width:96px}.episode-synopsis{-webkit-line-clamp:1}}
 /* Sources: partial failures, engine loss and paging. */
