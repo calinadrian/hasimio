@@ -33,22 +33,54 @@ export class DeviceSync {
   private publish(update:Partial<Status>){this.status={...this.status,...update};for(const listener of this.listeners)listener();}
   subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
   snapshot=()=>this.status;
-  private persist(pending=this.pending){clearTimeout(this.saveTimer);this.saveTimer=undefined;this.unsaved=false;const packed=storedJson(this.document);profileStorage.setItem(documentKey,JSON.stringify({spaceId:this.status.identity?.spaceId,document:packed.startsWith('gz1:')?packed:this.document,revision:this.revision,pending,lastSynced:this.lastApplied}));}
+  // A second tab can remove this profile or pair it with another account while
+  // a transfer is in flight. Never write the old document into the new session.
+  private stillLinked(identity:Identity){
+    if(this.status.identity!==identity)return false;
+    const text=profileStorage.getItem(identityKey);
+    const current=text&&readStoredJson<Identity>(text);
+    if(current&&current.deviceId===identity.deviceId&&current.spaceId===identity.spaceId&&current.server===identity.server)return true;
+    this.resetConnection();
+    return false;
+  }
+  private persist(pending=this.pending){
+    clearTimeout(this.saveTimer);this.saveTimer=undefined;
+    const packed=storedJson(this.document);
+    profileStorage.setItem(documentKey,JSON.stringify({spaceId:this.status.identity?.spaceId,document:packed.startsWith('gz1:')?packed:this.document,revision:this.revision,pending,lastSynced:this.lastApplied}));
+    this.unsaved=false;
+  }
   // The cache is a whole compressed document. Playback moves a bookmark every few seconds, so bookmark-only changes
   // are saved after the upload, on leaving the page, or after a pause; one lost with the page is captured again on
   // the next start. A deferred save may land while an upload is in flight, so it always records work to upload.
   private persistSoon(){this.unsaved=true;if(this.saveTimer)return;this.saveTimer=setTimeout(this.flush,30000);(this.saveTimer as {unref?:()=>void}).unref?.();}
-  flush=()=>{if(!this.unsaved)return;try{this.persist(true);}catch{/* The device's own data is saved separately and is captured again later. */}};
+  flush=()=>{if(!this.unsaved||!this.status.identity)return;try{if(this.stillLinked(this.status.identity))this.persist(true);}catch{/* The device's own data is saved separately and is captured again later. */}};
   capture=()=>{
-    if(this.applied||!this.status.identity)return;
-    try{const current=localValues(),next=captureChanges(this.document,this.status.identity.deviceId,this.observed,current);const keys=Object.keys(next.records).filter(key=>next.records[key]!==this.document.records[key]),changed=keys.length>0;if(changed){this.pending=true;this.document=next;if(!this.status.pending)this.publish({pending:true});}this.observed=current;if(changed){if(keys.every(key=>key.startsWith('progress:')))this.persistSoon();else this.persist();}}catch(error){this.publish({state:'offline',error:error instanceof Error?error.message:'Could not save pending sync changes.'});}
+    const identity=this.status.identity;
+    if(this.applied||!identity)return false;
+    try{
+      if(!this.stillLinked(identity))return false;
+      const current=localValues(),next=captureChanges(this.document,identity.deviceId,this.observed,current);
+      const keys=Object.keys(next.records).filter(key=>next.records[key]!==this.document.records[key]);
+      this.observed=current;
+      if(keys.length){
+        this.pending=true;this.document=next;
+        if(!this.status.pending)this.publish({pending:true});
+        if(keys.every(key=>key.startsWith('progress:')))this.persistSoon();
+        else this.persist();
+      }
+      return true;
+    }catch(error){
+      this.publish({state:'offline',error:error instanceof Error?error.message:'Could not save pending sync changes.'});
+      return false;
+    }
   };
   changed=()=>{if(this.applied)return;this.capture();if(!this.status.identity||this.status.state==='revoked')return;if(this.scheduled)return;this.scheduled=setTimeout(()=>{this.scheduled=undefined;void this.sync();},Math.max(1000,5000-(Date.now()-this.lastAttempt)));};
   start(){
     if(this.timer)return;const identity=read(identityKey);
     if(validIdentity(identity)){
       const saved=read(documentKey);try{if(saved?.spaceId===identity.spaceId){this.document=validDocument(saved.document);this.observed=saved.observed??documentValues(this.document);this.revision=Number.isSafeInteger(saved.revision)?saved.revision:0;this.pending=saved.pending!==false;this.lastApplied=Number.isSafeInteger(saved.lastSynced)?saved.lastSynced:undefined;}}catch{/* Rebuild from the device's own data. */}
-      this.publish({identity,state:'syncing',pending:this.pending,lastSynced:this.lastApplied});this.capture();try{this.persist();}catch{/* Retain the previous saved document if storage is unavailable. */}void this.sync();
+      this.publish({identity,state:'syncing',pending:this.pending,lastSynced:this.lastApplied});
+      if(this.capture())void this.sync();
     }
     this.timer=setInterval(()=>{if(this.status.identity&&this.status.state!=='revoked'&&document.visibilityState!=='hidden')void this.sync();},15000);
     window.addEventListener('hasimio:local-data',this.changed);window.addEventListener('hasimio:playback-progress',this.changed);window.addEventListener('online',this.reconnect);window.addEventListener('pagehide',this.leaving);
@@ -58,7 +90,8 @@ export class DeviceSync {
   private leaving=()=>{this.capture();this.flush();};
   private visibility=()=>{this.capture();if(document.visibilityState==='visible')void this.sync();else this.flush();};
   private setIdentity(identity:Identity,joining=false){
-    profileStorage.setItem(identityKey,JSON.stringify(identity));this.document=captureChanges(emptyDocument(),identity.deviceId,{},localValues(),joining?0:Date.now());this.observed=localValues();this.revision=0;this.pending=true;this.lastApplied=undefined;this.publish({identity,state:'syncing',pending:true,lastSynced:undefined,error:undefined,devices:[],appUrl:undefined});this.persist();
+    const current=localValues();
+    profileStorage.setItem(identityKey,JSON.stringify(identity));this.document=captureChanges(emptyDocument(),identity.deviceId,{},current,joining?0:Date.now());this.observed=current;this.revision=0;this.pending=true;this.lastApplied=undefined;this.publish({identity,state:'syncing',pending:true,lastSynced:undefined,error:undefined,devices:[],appUrl:undefined});this.persist();
   }
   async create(server:string,name:string){
     server=serviceUrl(server);const info=await syncRequest<{version:number;appUrl:string}>(server,'info');if(info.version!==1)throw Error('Unsupported sync service version.');
@@ -83,7 +116,7 @@ export class DeviceSync {
   private async transfer(identity:Identity){
     if(this.status.identity!==identity)return false;
     this.lastAttempt=Date.now();
-    this.capture();
+    if(!this.capture())return false;
     if(this.pending||this.status.state!=='ready')this.publish({state:'syncing',pending:this.pending,error:undefined});
     try{
       for(let attempt=0;attempt<4;attempt++){
@@ -92,7 +125,7 @@ export class DeviceSync {
         if(this.status.identity!==identity)return false;
         const incoming=remote.unchanged?undefined:validDocument(await unseal(remote.data!,identity.key));
         if(this.status.identity!==identity)return false;
-        this.capture();
+        if(!this.capture())return false;
         if(remote.unchanged&&!this.pending){
           if(this.lastApplied===undefined){this.lastApplied=Date.now();try{this.persist();}catch(error){this.lastApplied=undefined;throw error;}}
           this.publish({state:'ready',pending:false,error:undefined,lastSynced:Date.now(),devices:remote.devices});
@@ -103,7 +136,7 @@ export class DeviceSync {
         let revision=remote.revision;
         if(!incoming||!sameDocument(merged,incoming)){
           const data=await seal(merged,identity.key);
-          if(this.status.identity!==identity)return false;
+          if(!this.stillLinked(identity))return false;
           try{
             revision=(await syncRequest<{revision:number}>(identity.server,route,{method:'PUT',token:identity.deviceToken,body:{baseRevision:remote.revision,data}})).revision;
           }catch(error){
@@ -112,7 +145,7 @@ export class DeviceSync {
           }
         }
         if(this.status.identity!==identity)return false;
-        this.capture();
+        if(!this.capture())return false;
         // Changes during the upload still need to reach the relay. Merge just those changes
         // into the accepted snapshot so an old local record cannot undo its compaction.
         const changed=Object.entries(this.document.records).filter(([key,record])=>record!==sending.records[key]);
@@ -133,9 +166,9 @@ export class DeviceSync {
           this.lastApplied=Date.now();
           this.persist();
         }catch(error){
-          this.observed=localValues();
           this.revision=0;
           this.lastApplied=previousApplied;
+          this.observed=localValues();
           throw error;
         }finally{this.applied=false;}
         this.publish({state:pending?'syncing':'ready',pending,error:undefined,lastSynced:this.lastApplied,devices:remote.devices});
@@ -193,8 +226,14 @@ export class DeviceSync {
     await syncRequest(i.server,'spaces/'+i.spaceId+'/pairings/'+code,{method:'POST',token:i.deviceToken,body:{deviceToken,bundle,publicKey:keys.publicKey}});await this.sync();
     return pairingFingerprint(keys.publicKey);
   }
-  async unlink(deviceId:string){const i=this.status.identity;if(!i)return;await syncRequest(i.server,'spaces/'+i.spaceId+'/devices/'+deviceId,{method:'DELETE',token:i.deviceToken});if(deviceId===i.deviceId)this.forget();else await this.sync();}
-  forget(){clearTimeout(this.saveTimer);this.saveTimer=undefined;this.unsaved=false;profileStorage.removeItem(identityKey);profileStorage.removeItem(documentKey);this.document=emptyDocument();this.observed={};this.revision=0;this.pending=true;this.lastApplied=undefined;this.publish({identity:undefined,state:'off',pending:false,devices:[],error:undefined,lastSynced:undefined});}
+  async unlink(deviceId:string){const i=this.status.identity;if(!i||!this.stillLinked(i))return;await syncRequest(i.server,'spaces/'+i.spaceId+'/devices/'+deviceId,{method:'DELETE',token:i.deviceToken});if(!this.stillLinked(i))return;if(deviceId===i.deviceId)this.forget();else await this.sync();}
+  private resetConnection(){
+    clearTimeout(this.scheduled);this.scheduled=undefined;
+    clearTimeout(this.saveTimer);this.saveTimer=undefined;this.unsaved=false;
+    this.document=emptyDocument();this.observed={};this.revision=0;this.pending=true;this.lastApplied=undefined;
+    this.publish({identity:undefined,state:'off',pending:false,devices:[],error:undefined,lastSynced:undefined,appUrl:undefined});
+  }
+  forget(){profileStorage.removeItem(identityKey);profileStorage.removeItem(documentKey);this.resetConnection();}
 }
 export const deviceSync=new DeviceSync();
 export function useDeviceSync(){return useSyncExternalStore(deviceSync.subscribe,deviceSync.snapshot);}

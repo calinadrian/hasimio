@@ -57,7 +57,7 @@ export function useFeatured(candidates:Meta[]){
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[ids]);
   // The listed copy carries the newest details (ratings, artwork) for the same title.
-  const current=state.featured&&(candidates.find(meta=>titleKey(meta)===titleKey(state.featured!))??state.featured);
+  const current=state.featured&&candidates.find(meta=>titleKey(meta)===titleKey(state.featured!));
   const slides=candidates.slice(0,6);
   if(current&&!slides.some(m=>titleKey(m)===titleKey(current)))slides.unshift(current);
   // Text and actions are usable even on a slow artwork connection.
@@ -66,5 +66,5 @@ export function useFeatured(candidates:Meta[]){
   const move=(step:number)=>{
     if(slides.length>1)setSelected(titleKey(slides[(index+step+slides.length)%slides.length]));
   };
-  return {featured,settled:state.settled,index,count:slides.length,move};
+  return {featured,settled:state.settled,index,count:slides.length,move,items:slides};
 }

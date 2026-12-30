@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactElement} from 'react';
 import {createPortal} from 'react-dom';
-import {Check,CircleCheck,Clock,Info,Play,Plus,X} from 'lucide-react';
+import {Check,CircleCheck,Clock,Ellipsis,Info,Play,Plus,X} from 'lucide-react';
 import {type Meta,safeHttp} from './media';
 import PosterImage,{ArtImage} from './PosterImage';
 import {backdropSources,posterSources} from './poster-artwork';
@@ -87,7 +87,7 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
   const [menuPos,setMenuPos]=useState<{top:number;left:number}>();
   const triggerRef=useRef<HTMLButtonElement>(null);
   const menuRef=useRef<HTMLDivElement>(null);
-  const openedByKeyboard=useRef(false);
+  const keyboardTarget=useRef<'first'|'last'|undefined>(undefined);
 
   useLayoutEffect(()=>{
     if(!menuOpen){setMenuPos(undefined);return;}
@@ -97,12 +97,17 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
     setMenuPos(cardMenuPosition(rect,{width:window.innerWidth,height:window.innerHeight},MENU_WIDTH,menuHeight));
   },[menuOpen]);
 
+  // The portal is hidden until its measured position has been committed.
+  // Focusing before then silently leaves keyboard users on the trigger.
+  useLayoutEffect(()=>{
+    if(!menuOpen||!menuPos)return;
+    const target=keyboardTarget.current;
+    keyboardTarget.current=undefined;
+    if(target)menuRef.current?.querySelector<HTMLButtonElement>(target==='last'?'button:last-child':'button')?.focus({preventScroll:true});
+  },[menuOpen,menuPos]);
+
   useEffect(()=>{
     if(!menuOpen)return;
-    if(openedByKeyboard.current){
-      openedByKeyboard.current=false;
-      requestAnimationFrame(()=>menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus());
-    }
     const close=()=>setMenuOpen(false);
     const onPointerDown=(event:PointerEvent)=>{
       const target=event.target as Node;
@@ -110,7 +115,7 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
     };
     const onKeyDown=(event:KeyboardEvent)=>{
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setMenuOpen(false);triggerRef.current?.focus();}
-      else if(event.key==='Tab'){setMenuOpen(false);}
+      else if(event.key==='Tab'){triggerRef.current?.focus({preventScroll:true});setMenuOpen(false);}
       else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
         const items=Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button')??[]);
         if(!items.length)return;
@@ -151,10 +156,20 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-label={`Actions for ${meta.name}`}
-        title={menuOpen?undefined:'Watch later & watched'}
-        onKeyDown={event=>{if(event.key==='Enter'||event.key===' '||event.key==='ArrowDown')openedByKeyboard.current=true;}}
-        onClick={event=>{event.stopPropagation();setMenuOpen(value=>!value);}}>
-        {triggerIcon}
+        title={menuOpen?undefined:'Title actions'}
+        onKeyDown={event=>{
+          if(!menuOpen&&(event.key==='ArrowDown'||event.key==='ArrowUp')){
+            event.preventDefault();
+            keyboardTarget.current=event.key==='ArrowDown'?'first':'last';
+            setMenuOpen(true);
+          }
+        }}
+        onClick={event=>{
+          event.stopPropagation();
+          keyboardTarget.current=event.detail===0?'first':undefined;
+          setMenuOpen(value=>!value);
+        }}>
+        <Ellipsis size={19} aria-hidden="true"/>
       </button>
       :<button
         type="button"
@@ -166,14 +181,14 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
       </button>)}
     {menuOpen&&portalTarget&&createPortal(
       <div ref={menuRef} className="poster-menu" role="menu" aria-label={`Actions for ${meta.name}`} style={menuPos?{top:menuPos.top,left:menuPos.left}:{visibility:'hidden'}}>
-        {onToggleSave&&<button type="button" className="poster-menu-item" role="menuitemcheckbox" aria-checked={saved} onClick={()=>{setMenuOpen(false);onToggleSave();}}>
+        {onToggleSave&&<button type="button" className="poster-menu-item" role="menuitemcheckbox" aria-checked={saved} onClick={()=>{triggerRef.current?.focus({preventScroll:true});setMenuOpen(false);onToggleSave();}}>
           <Clock size={16} aria-hidden="true"/>
-          <span>{saved?'In watch later':'Add to watch later'}</span>
+          <span>{saved?'Remove from library':'Add to Watch later'}</span>
           {saved&&<Check size={15} strokeWidth={2.5} className="poster-menu-check" aria-hidden="true"/>}
         </button>}
-        {onToggleWatched&&<button type="button" className="poster-menu-item" role="menuitemcheckbox" aria-checked={watched} onClick={()=>{setMenuOpen(false);onToggleWatched();}}>
+        {onToggleWatched&&<button type="button" className="poster-menu-item" role="menuitemcheckbox" aria-checked={watched} onClick={()=>{triggerRef.current?.focus({preventScroll:true});setMenuOpen(false);onToggleWatched();}}>
           <CircleCheck size={16} aria-hidden="true"/>
-          <span>{watched?'Watched':'Mark as watched'}</span>
+          <span>{watched?'Mark as unwatched':'Mark as watched'}</span>
           {watched&&<Check size={15} strokeWidth={2.5} className="poster-menu-check" aria-hidden="true"/>}
         </button>}
       </div>,
@@ -223,7 +238,7 @@ export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,
  * Continue watching: a wide frame from the episode in progress (or the title's
  * backdrop), the progress bar along its edge, then the title and time left.
  */
-export function WideCard({meta,onClick,saved=false,progress,still,...removable}:{meta:Meta;onClick:()=>void;saved?:boolean;progress?:CardProgress;still?:string}&Removable){
+export function WideCard({meta,onClick,saved=false,progress,still,plays=true,...removable}:{meta:Meta;onClick:()=>void;saved?:boolean;progress?:CardProgress;still?:string;plays?:boolean}&Removable){
   const watching=!!progress&&!progress.completed;
   const episode=watching?shortEpisode(progress.episode):undefined;
   const status=progress?.status??(progress?.completed?'Watched':progress?.episode??'Continue');
@@ -232,7 +247,7 @@ export function WideCard({meta,onClick,saved=false,progress,still,...removable}:
     <div className="poster-image">
       <ArtImage sources={sources}/>
       <TitleCard meta={meta}/>
-      <span className="poster-open" aria-hidden="true"><Play size={26} fill="currentColor" aria-hidden="true"/></span>
+      <span className="poster-open" aria-hidden="true">{plays?<Play size={26} fill="currentColor"/>:<Info size={26}/>}</span>
       {watching&&<ProgressTrack meta={meta} progress={progress}/>}
     </div>
     <strong title={meta.name}>{meta.name}</strong>

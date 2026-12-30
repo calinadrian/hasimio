@@ -37,7 +37,16 @@ export function validSetting(key:string,value:unknown){
   return typeof value==='number'&&Number.isFinite(value)&&(key==='volume'?value>=0&&value<=1:key==='rate'?value>=0.25&&value<=3:key==='captionSize'?value>=50&&value<=200:key==='captionDelay'?value>=-120&&value<=120:key==='captionPosition'?value>=0&&value<=40:key==='captionBackground'?value>=0&&value<=100:false);
 }
 export function playerSettings():PlayerSettings{try{const data=JSON.parse(profileStorage.getItem(settingsKey)??'{}');return {...defaultSettings,...Object.fromEntries(Object.entries(data).filter(([key,value])=>validSetting(key,value)))};}catch{return {...defaultSettings};}}
-export function savePlayerSettings(settings:PlayerSettings){try{const text=JSON.stringify(settings);if(profileStorage.getItem(settingsKey)===text)return;profileStorage.setItem(settingsKey,text);window.dispatchEvent(new Event('hasimio:local-data'));window.dispatchEvent(new Event('hasimio:settings'));}catch{/* Playback continues with session settings. */}}
+export function savePlayerSettings(settings:PlayerSettings){
+  try{
+    const text=JSON.stringify(settings);
+    if(profileStorage.getItem(settingsKey)===text)return true;
+    profileStorage.setItem(settingsKey,text);
+    window.dispatchEvent(new Event('hasimio:local-data'));
+    window.dispatchEvent(new Event('hasimio:settings'));
+    return true;
+  }catch{return false;}
+}
 // Quality can differ per kind of title (a 4K movie, 1080p series, 720p anime). A kind without its own choice
 // uses preferredQuality, which is also what older profiles saved.
 export type QualityKind='movie'|'series'|'anime';

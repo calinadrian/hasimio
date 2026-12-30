@@ -63,7 +63,21 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
   }
   async function clearAudio(session){session.audioAbort?.abort();session.audioAbort=undefined;if(session.audioPending){try{await session.audioPending;}catch{/* Failed startup still needs any completed job cleaned. */}}await stopAudioJob(session.audioJob);session.audioJob=undefined;}
   async function clearSubtitles(session){if(session.subtitleQueue)await session.subtitleQueue.catch(()=>{});await stopSubtitleJob(session.subtitleJob);session.subtitleJob=undefined;}
-  async function stop(id) {const session=sessions.get(id);if(!session)return; sessions.delete(id);clearTimeout(session.timer);session.opening?.abort();session.probeController?.abort();if(session.audioQueue)await session.audioQueue.catch(()=>{});await clearAudio(session);await clearSubtitles(session);for(const stream of session.readers)stream.destroy();if(session.torrent&&!session.torrent.destroyed)await new Promise(resolve=>session.torrent.destroy({destroyStore:true},resolve));}
+  async function stop(id) {
+    const session=sessions.get(id);
+    if(!session)return;
+    sessions.delete(id);
+    clearTimeout(session.timer);
+    session.opening?.abort();
+    session.probeController?.abort();
+    // The queue itself awaits the seek probe. Cancel it before joining the queue.
+    session.audioAbort?.abort();
+    if(session.audioQueue)await session.audioQueue.catch(()=>{});
+    await clearAudio(session);
+    await clearSubtitles(session);
+    for(const stream of session.readers)stream.destroy();
+    if(session.torrent&&!session.torrent.destroyed)await new Promise(resolve=>session.torrent.destroy({destroyStore:true},resolve));
+  }
   function snapshot(session) {session.touched=Date.now();return {id:session.id,state:session.error?'error':session.ready?'ready':'buffering',error:session.error,files:session.files,selected:session.selected,duration:session.duration,audio:audioStatus(session.audioJob,session.id),audioTracks:session.audioTracks,subtitleTracks:session.subtitleTracks,subtitle:subtitleStatus(session.subtitleJob,session.id),numPeers:session.torrent?.numPeers ?? 0,downloadSpeed:session.torrent?.downloadSpeed ?? 0,downloaded:session.memory?session.torrent?.received ?? 0:session.torrent?.downloaded ?? 0,progress:session.memory?reached(session):session.torrent?.progress ?? 0,mediaUrl:session.ready&&session.selected!=null?`/api/torrents/${session.id}/files/${session.selected}`:undefined};}
   // Pieces in memory come and go, so progress is how far into the selected video any reader has got.
   function reached(session){const length=session.selected==null?0:session.torrent?.files[session.selected]?.length;return length?Math.min(1,(session.reach??0)/length):0;}
@@ -122,7 +136,9 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
   }
   async function inspect(input,port,controller){
     if(!validHash(input.infoHash))throw new Error('A valid torrent info hash is required.');
-    const key=input.infoHash.toLowerCase()+':'+(input.videoId||'');
+    // One torrent can contain multiple releases of the same episode. Automatic selection
+    // and an explicit file index must stay distinct, as in the player's trackSourceKey.
+    const key=JSON.stringify([input.infoHash.toLowerCase(),input.videoId,input.fileIdx??null]);
     if(controller.signal.aborted)throw new Error('Track check cancelled.');
     if(inspectionCache.has(key))return inspectionCache.get(key);
     const initial=await start(input,true);const session=sessions.get(initial.id);
@@ -267,7 +283,15 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
       }
       // Live seeder counts from the trackers, so Play ranks sources by swarms that can deliver (shared/live-seeders.mjs).
       if(req.method==='POST'&&url.pathname==='/api/torrents/swarm'){if(!req.headers['content-type']?.startsWith('application/json'))return json(res,415,{error:'Send JSON.'});const input=await body(req);return json(res,200,{seeders:await liveSeeders(input?.hashes)});}
-      if(req.method==='POST'&&url.pathname==='/api/torrents'){if(!req.headers['content-type']?.startsWith('application/json'))return json(res,415,{error:'Send JSON.'});return json(res,202,await start(await body(req)));}
+      if(req.method==='POST'&&url.pathname==='/api/torrents'){
+        if(!req.headers['content-type']?.startsWith('application/json'))return json(res,415,{error:'Send JSON.'});
+        const input=await body(req);
+        if(res.destroyed)return;
+        const session=await start(input);
+        // A cancelled POST leaves the player without an ID to DELETE on unmount.
+        if(res.destroyed)return await stop(session.id);
+        return json(res,202,session);
+      }
       const tracksRoute=/^\/api\/torrents\/([a-f\d]{36})\/audio-tracks$/.exec(url.pathname);
       if(tracksRoute&&req.method==='GET'){
         const session=sessions.get(tracksRoute[1]);if(!session)return json(res,404,{error:'This streaming session has ended.'});
@@ -320,6 +344,7 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
             if(!Number.isFinite(start)||start<0||(session.duration && start>=session.duration))throw new Error('Choose a time within the video.');
             if(!Number.isInteger(track)||track<0||(track!==0&&!session.audioTracks?.some(item=>item.index===track)))throw new Error('Choose an available audio track.');
             if(session.audioJob?.track!==track||session.audioJob?.start!==start||session.audioJob?.attempt!==attempt)await clearAudio(session);
+            if(!sessions.has(session.id))throw new Error('This streaming session has ended.');
             if(!session.audioJob){const index=session.selected;const mediaInput='http://127.0.0.1:'+req.socket.localPort+'/api/torrents/'+session.id+'/files/'+index;const abort=new AbortController();session.audioAbort=abort;session.audioPending=createAudioJob(session.id,index,mediaInput,session.torrent.files[index].name,track,start,{signal:abort.signal}).then(job=>{job.attempt=attempt;session.audioJob=job;}).finally(()=>{session.audioPending=undefined;if(session.audioAbort===abort)session.audioAbort=undefined;});await session.audioPending;}
           };
           const operation=(session.audioQueue??Promise.resolve()).catch(()=>{}).then(mutate);session.audioQueue=operation;await operation;

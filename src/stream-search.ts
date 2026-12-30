@@ -1,8 +1,44 @@
-import {getJson,resourceUrl,type Addon,type Stream} from './media';
+import {getJson,resourceUrl,safeHttp,type Addon,type Stream} from './media';
 import {debridHeaders} from './debrid';
 
 export const SOURCE_TIMEOUT_MS=20000;
 export type StreamSearchState={streams:Stream[];pending:number;failed:string[]};
+
+const nonnegativeInteger=(value:unknown):value is number=>
+  typeof value==='number'&&Number.isSafeInteger(value)&&value>=0;
+
+// Installed extensions supply plain JSON. Validate once before the result is
+// published, cached, rendered or used to select a file for automatic playback.
+function readStream(value:unknown):Stream|undefined{
+  if(!value||typeof value!=='object'||Array.isArray(value))return;
+  const row=value as Record<string,unknown>,stream:Stream={};
+  if(typeof row.infoHash==='string'&&/^[a-f\d]{40}$/i.test(row.infoHash)){
+    // Ignoring a bad file index could launch the wrong episode from a pack.
+    if(row.fileIdx!=null&&!nonnegativeInteger(row.fileIdx))return;
+    stream.infoHash=row.infoHash;
+    if(row.fileIdx!=null)stream.fileIdx=row.fileIdx;
+  }
+  for(const key of ['url','externalUrl'] as const){
+    if(typeof row[key]==='string'&&safeHttp(row[key]))stream[key]=row[key];
+  }
+  if(typeof row.ytId==='string'&&/^[\w-]+$/.test(row.ytId))stream.ytId=row.ytId;
+  if(!stream.infoHash&&!stream.url&&!stream.externalUrl&&!stream.ytId)return;
+
+  for(const key of ['name','title','provider','quality','codec','filename'] as const){
+    if(typeof row[key]==='string')stream[key]=row[key];
+  }
+  if(nonnegativeInteger(row.seeders))stream.seeders=row.seeders;
+  if(typeof row.sizeBytes==='number'&&Number.isFinite(row.sizeBytes)&&row.sizeBytes>=0)stream.sizeBytes=row.sizeBytes;
+  if(row.debrid==='cached'||row.debrid==='uncached')stream.debrid=row.debrid;
+  if(Array.isArray(row.alsoFrom))stream.alsoFrom=row.alsoFrom.filter(item=>typeof item==='string');
+  if(row.subtitleTrack&&typeof row.subtitleTrack==='object'){
+    const {url,label,language}=row.subtitleTrack as Record<string,unknown>;
+    if(typeof url==='string'&&safeHttp(url)&&typeof label==='string'&&typeof language==='string'){
+      stream.subtitleTrack={url,label,language};
+    }
+  }
+  return stream;
+}
 
 /** One row per torrent file: the same release found by several sources (Torrentio and The Pirate Bay both list
  *  most popular torrents) is merged. The kept record is the first that names its file, with the highest seeder
@@ -34,9 +70,11 @@ export async function searchStreams(sources:Addon[],type:string,id:string,signal
   publish();
   await Promise.all(sources.map(async(source,index)=>{
     try{
-      const payload=await getJson<{streams:Stream[]}>(resourceUrl(source.url,'stream',type,id),signal,SOURCE_TIMEOUT_MS,debridHeaders(source.url));
-      if(!Array.isArray(payload.streams))throw new Error('Invalid stream response.');
-      results[index]=payload.streams;
+      const payload=await getJson<{streams:unknown}>(resourceUrl(source.url,'stream',type,id),signal,SOURCE_TIMEOUT_MS,debridHeaders(source.url));
+      if(!Array.isArray(payload?.streams))throw new Error('Invalid stream response.');
+      const valid=payload.streams.map(readStream).filter(stream=>stream!==undefined);
+      if(payload.streams.length&&!valid.length)throw new Error('No valid stream entries.');
+      results[index]=valid;
     }catch{failed.push(source.manifest.name);}
     finally{pending--;publish();}
   }));

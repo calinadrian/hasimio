@@ -280,7 +280,9 @@ async function mergeSeries(result, entry, opened, signal, fetchImpl, urgent) {
   // A standalone special keeps its full name; the series name alone would say nothing about it.
   const identity = {...first,episodeDatesVersion:2,name:numberedSubtypes.has(first.animeFormat) ? first.seriesName : first.name,seasonLabel:undefined,seriesKeys:[...keys],seasonIds:parts.map(record=>`kitsu:${record.id}`),...(partial ? {metadataPartial:true} : {})};
   if (parts.length === 1) return {...identity,videos:videosOf(parts[0])};
-  const seasons = numbered.filter(record=>videosOf(record).length);
+  // A failed season still occupies its slot. Renumbering later episodes would
+  // show the wrong season and change which sources a partial refresh requests.
+  const seasons = numbered.filter(record=>loaded.get(record.id) instanceof Error || videosOf(record).length);
   const seasonName = (record,season) => {
     const meta = animeMeta(record);
     // A later entry with no season words, such as a director's cut, keeps its title rather than taking the next number.

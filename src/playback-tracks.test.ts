@@ -1,7 +1,17 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {parseVtt,srtToVtt,sourceTrackInfo,trackLabel,saveTrackSummary,defaultAudioTrack,audioAction,captionLines,preferredTrack,sameLanguage} from './playback-tracks';
+import {parseVtt,srtToVtt,sourceTrackInfo,trackLabel,saveTrackSummary,defaultAudioTrack,audioAction,captionLines,preferredTrack,sameLanguage,languageName,validTracks} from './playback-tracks';
 
 describe('subtitle and source track information',()=>{
+  it('rejects broken track rows and treats unknown language tags as strings',()=>{
+    const track={index:0,codec:'aac',default:true,language:'eng'};
+    expect(validTracks([track])).toBe(true);
+    expect(validTracks([])).toBe(true);
+    for(const broken of [null,{...track,language:3},{...track,title:{}},{...track,index:-1}]){
+      expect(validTracks([track,broken])).toBe(false);
+    }
+    expect(sameLanguage('constructor','eng')).toBe(false);
+    expect(languageName('constructor')).toBe('constructor');
+  });
   it('normalizes language aliases and prioritizes exact or default matches',()=>{
     expect(sameLanguage('RUM','ro')).toBe(true);
     expect(sameLanguage('ron','ro_RO')).toBe(true);

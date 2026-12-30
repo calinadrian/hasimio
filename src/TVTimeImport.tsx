@@ -22,11 +22,11 @@ export default function TVTimeImport({onImported}:{onImported:(titles:Meta[],mes
     }catch(reason){if(!abort.signal.aborted)setError(reason instanceof Error?reason.message:'Could not read this export.');}
     finally{if(!abort.signal.aborted)setBusy(false);}
   }
-  const preview=buildTVTimeImport(matches,playbackHistory()),unmatched=matches.filter(item=>!item.meta||!/^tt\d+$/.test(item.meta.id));
+  const preview=buildTVTimeImport(matches,open&&matches.length?playbackHistory():{}),unmatched=matches.filter(item=>!item.meta||!/^tt\d+$/.test(item.meta.id));
   function apply(){
     try{
       const incoming=buildTVTimeImport(matches,playbackHistory());
-      restoreProgress(incoming.history);
+      if(!restoreProgress(incoming.history))throw new Error('Watch history could not be saved. Check available device storage and retry.');
       const saved=playbackHistory();if(Object.keys(incoming.history).some(key=>!saved[key]?.completed))throw new Error('Watch history could not be saved. Check available device storage and retry.');
       onImported(incoming.titles,`Imported ${Object.keys(incoming.history).length.toLocaleString()} watched episodes from TV Time. ${incoming.preserved.toLocaleString()} existing entries preserved.${unmatched.length?` ${unmatched.length} shows skipped; import again after matching them.`:''}`);
       close();

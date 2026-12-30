@@ -22,11 +22,21 @@ describe('library export and import', () => {
   });
   it('drops malformed titles, built-in flags, invalid manifests and unsafe add-on URLs', () => {
     const text = JSON.stringify({ format: 'hasimio-library', version: 1, library: [dune, { id: 1, type: 'movie', name: 'Bad' }, null], addons: [
-      { ...custom, builtin: true }, { ...custom, url: 'javascript:alert(1)' }, { ...custom, url: 'https://user:pass@addon.example/manifest.json' }, { ...custom, manifest: { id: 'x' } }, custom,
+      { ...custom, builtin: true }, { ...custom, url: 'javascript:alert(1)' }, { ...custom, url: 'https://user:pass@addon.example/manifest.json' }, { ...custom, manifest: { id: 'x' } }, { ...custom, url: '/api/extensions/unknown/manifest.json' }, custom,
     ] });
     const parsed = parseLibrary(text);
     expect(parsed.library).toEqual([dune]);
     expect(parsed.addons.map(a => a.url)).toEqual([custom.url]);
+  });
+  it('keeps recognizable titles from damaged exports without passing broken metadata to Library', () => {
+    const text = JSON.stringify({
+      format: 'hasimio-library', version: 1,
+      library: [{...show, videos: [null, {id:'a', season:'1', episode:'2',runtime:{}}, {id:'b',season:2,episode:3}], genres:['Drama',{}], aliases:{}, metadataFetchedAt:100}, {id:'missing',name:'Unknown'}],
+      watchLater: [{...dune, genres:'Adventure', videos:{}, sourceUrl:[]}, null],
+    });
+    const parsed = parseLibrary(text);
+    expect(parsed.library).toEqual([{...show, videos:[{id:'a',season:1,episode:2},{id:'b',season:2,episode:3}], genres:['Drama'],metadataFetchedAt:100}]);
+    expect(parsed.watchLater).toEqual([dune]);
   });
   it('keeps existing entries and adds only new ones', () => {
     const merged = mergeLibrary({ library: [dune], addons: [cinemeta] }, { library: [{ ...dune, name: 'Changed' }, show, show], addons: [cinemeta, custom] });

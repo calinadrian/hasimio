@@ -30,6 +30,7 @@ export function logoSource(meta:Pick<Meta,'id'>):string|undefined{
 const results=new Map<string,boolean>();
 const pending=new Map<string,Promise<boolean>>();
 const PROBE_TIMEOUT_MS=15000;
+const RESULT_LIMIT=600;
 
 export function probeImage(url:string):Promise<boolean>{
   const known=results.get(url);
@@ -39,9 +40,18 @@ export function probeImage(url:string):Promise<boolean>{
     probe=new Promise<boolean>(resolve=>{
       const image=new Image();
       // A slow answer is not a miss: it is not remembered, so a later look tries again.
-      const timer=setTimeout(()=>{pending.delete(url);resolve(false);},PROBE_TIMEOUT_MS);
-      const settle=(ok:boolean)=>{clearTimeout(timer);results.set(url,ok);pending.delete(url);resolve(ok);};
-      image.onload=()=>settle(true);image.onerror=()=>settle(false);
+      const finish=(ok?:boolean)=>{
+        clearTimeout(timer);
+        image.onload=image.onerror=null;
+        if(ok!==undefined){
+          if(results.size>=RESULT_LIMIT)results.delete(results.keys().next().value!);
+          results.set(url,ok);
+        }
+        pending.delete(url);
+        resolve(ok??false);
+      };
+      const timer=setTimeout(()=>finish(),PROBE_TIMEOUT_MS);
+      image.onload=()=>finish(true);image.onerror=()=>finish(false);
       image.src=url;
     });
     pending.set(url,probe);
@@ -73,6 +83,7 @@ export function logoBrightness(url:string):Promise<number|undefined>{
       };
       image.src=url;
     });
+    if(brightness.size>=RESULT_LIMIT)brightness.delete(brightness.keys().next().value!);
     brightness.set(url,measure);
   }
   return measure;

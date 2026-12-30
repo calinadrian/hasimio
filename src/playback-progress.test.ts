@@ -114,10 +114,18 @@ describe('persistent playback progress',()=>{
   it('ignores corrupt storage and invalid timing without breaking playback',()=>{
     data.set('hasimio:playback-progress:v1','broken JSON');expect(resumePosition('movie:tt123')).toBe(0);
     saveProgress('movie:tt123',10,100);expect(resumePosition('movie:tt123')).toBe(10);
+    expect(setWatched([{key:'movie:tt123'}])).toBe(false);
+    expect(restoreProgress({'movie:tt123':undefined})).toBe(false);
+    expect(data.get('hasimio:playback-progress:v1')).toBe('broken JSON');
     saveProgress('movie:tt123',NaN,100);saveProgress('movie:tt123',20,Infinity);saveProgress('movie:tt123',-1,100);
     expect(resumePosition('movie:tt123')).toBe(10);
     vi.stubGlobal('localStorage',{getItem:()=>{throw Error('blocked');},setItem:()=>{throw Error('full');}});
     expect(()=>saveProgress('movie:tt123',10,100)).not.toThrow();expect(resumePosition('movie:tt123')).toBe(0);
+  });
+  it('reports manual saves and undo failures when the device is full',()=>{
+    vi.stubGlobal('localStorage',{getItem:()=>null,setItem:()=>{throw Error('full');}});
+    expect(setWatched([{key:'movie:tt123'}])).toBe(false);
+    expect(restoreProgress({'movie:tt123':undefined})).toBe(false);
   });
   it('marks episodes and movies watched by hand and clears them again',()=>{
     const key='series:tt123:1:1',target={key,titleKey:'series:tt123',videoId:'tt123:1:1',episodeLabel:'S1 · E1'};
@@ -168,6 +176,26 @@ describe('persistent playback progress',()=>{
     expect(nextEpisodeToWatch(meta,playbackHistory())).toBe('e3');
     setWatched([{key:'series:e3',titleKey:'series:tt1',videoId:'e3',episodeLabel:'S1 · E3'}]);
     expect(nextEpisodeToWatch(meta,playbackHistory())).toBe('e3');
+  });
+  it('continues past a finished episode and resumes the most recent unfinished episode from the supplied history',()=>{
+    const show={id:'show',type:'series',name:'Show',videos:[{id:'e3',season:2,episode:1},{id:'e1',season:1,episode:1},{id:'e2',season:1,episode:2}]};
+    const episode=(videoId:string,updatedAt:number,completed:boolean)=>({position:completed?100:25,duration:100,completed,updatedAt,videoId,titleKey:'series:show'});
+    saveProgress('series:e1',100,100,{videoId:'e1',titleKey:'series:show',completed:true});
+    expect(nextEpisodeToWatch(show,playbackHistory())).toBe('e2');
+    const history={'series:e1':episode('e1',1,true),'series:e2':episode('e2',2,true)};
+    expect(nextEpisodeToWatch(show,history)).toBe('e3');
+    expect(nextEpisodeToWatch(show,{...history,'series:e1':episode('e1',3,false)})).toBe('e1');
+    expect(nextEpisodeToWatch(show,{...history,'series:e3':{...episode('e3',4,false),position:0}})).toBe('e3');
+  });
+  it('does not send Continue into an upcoming season or an optional special',()=>{
+    const show={id:'show',type:'series',name:'Show',videos:[
+      {id:'e1',season:1,episode:1,released:'2020-01-01'},
+      {id:'e2',season:2,episode:1,released:'2999-01-01'},
+      {id:'extra',season:0,episode:1,released:'2022-01-01'},
+    ]};
+    setWatched([{key:'series:e1',titleKey:'series:show',videoId:'e1'}]);
+    expect(nextEpisodeToWatch(show,playbackHistory())).toBe('e1');
+    expect(nextEpisodeToWatch({...show,videos:show.videos.filter(v=>v.id!=='e2')},playbackHistory())).toBe('e1');
   });
   it('lists unfinished titles newest first, once each, and drops finished ones',()=>{
     const film={id:'tt1',type:'movie',name:'Film'},done={id:'tt2',type:'movie',name:'Done'},show={id:'tt3',type:'series',name:'Show',videos:[{id:'tt3:1:1',episode:1},{id:'tt3:1:2',episode:2}]};

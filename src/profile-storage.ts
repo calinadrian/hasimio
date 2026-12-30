@@ -6,9 +6,15 @@ let active:Profile|undefined;
 let storageListenerAttached=false;
 const validId=(value:unknown):value is string=>typeof value==='string'&&(value==='default'||/^[a-f\d]{32}$/.test(value));
 
-export function profiles():Profile[]{
+export function profiles():Profile[]{return readProfiles(false);}
+function readProfiles(editing:boolean):Profile[]{
   let text:string|null=null;
-  try{text=localStorage.getItem(registryKey);}catch{return [{id:'default',name:'My profile',color:0,createdAt:Date.now()}];}
+  try{text=localStorage.getItem(registryKey);}catch{
+    // A temporary profile lets playback work with storage blocked. It must
+    // never replace the actual list when a read fails during a profile edit.
+    if(editing)throw Error('The saved profile list could not be read. Your saved data has been kept.');
+    return [{id:'default',name:'My profile',color:0,createdAt:Date.now()}];
+  }
   if(text===null){
     // The original profile keeps the existing keys in place: no copying large
     // sync documents, quota spikes, deletions or changes to its pairing identity.
@@ -21,21 +27,25 @@ export function profiles():Profile[]{
   if(!Array.isArray(value)||!value.length||value.length>profileLimit||value.some(item=>!item||!validId(item.id)||typeof item.name!=='string'||!item.name.trim()||item.name.length>32||!Number.isInteger(item.color)||item.color<0||item.color>5||!Number.isFinite(item.createdAt))||new Set(value.map(item=>item.id)).size!==value.length)throw Error('The saved profile list could not be read. Your saved data has been kept.');
   return value;
 }
-function save(value:Profile[]){localStorage.setItem(registryKey,JSON.stringify(value));}
+function save(value:Profile[]){write(registryKey,JSON.stringify(value));}
 function nameFor(name:string,list:Profile[],except?:string){const value=name.trim();if(!value||value.length>32)throw Error('Enter a profile name with up to 32 characters.');if(list.some(profile=>profile.id!==except&&profile.name.toLowerCase()===value.toLowerCase()))throw Error('Choose a different profile name.');return value;}
 export function createProfile(name:string,color:number){
-  const list=profiles();if(list.length>=profileLimit)throw Error('You can have up to eight profiles on this device.');
+  const list=readProfiles(true);if(list.length>=profileLimit)throw Error('You can have up to eight profiles on this device.');
   const profile={id:Array.from(crypto.getRandomValues(new Uint8Array(16)),value=>value.toString(16).padStart(2,'0')).join(''),name:nameFor(name,list),color:Math.max(0,Math.min(5,Math.floor(color))),createdAt:Date.now()};
   save([...list,profile]);return profile;
 }
-export function renameProfile(id:string,name:string,color:number){const list=profiles();if(!list.some(profile=>profile.id===id))throw Error('This profile is no longer available.');save(list.map(profile=>profile.id===id?{...profile,name:nameFor(name,list,id),color:Math.max(0,Math.min(5,Math.floor(color)))}:profile));}
+export function renameProfile(id:string,name:string,color:number){const list=readProfiles(true);if(!list.some(profile=>profile.id===id))throw Error('This profile is no longer available.');save(list.map(profile=>profile.id===id?{...profile,name:nameFor(name,list,id),color:Math.max(0,Math.min(5,Math.floor(color)))}:profile));}
 export function removeProfile(id:string){
-  const list=profiles();if(list.length<=1)throw Error('Keep at least one profile.');if(active)throw Error('Open the profile picker before removing a profile.');
+  const list=readProfiles(true);if(list.length<=1)throw Error('Keep at least one profile.');if(active)throw Error('Open the profile picker before removing a profile.');
   if(!list.some(profile=>profile.id===id))throw Error('This profile is no longer available.');
   const prefix='hasimio:profile:'+id+':',keys:string[]=[];
   for(let index=0;index<localStorage.length;index++){const key=localStorage.key(index);if(key&&(id==='default'?key.startsWith('hasimio:')&&key!==registryKey&&!key.startsWith('hasimio:profile:'):key.startsWith(prefix)))keys.push(key);}
-  for(const key of keys)localStorage.removeItem(key);
+  // Commit the profile list before clearing data. Another open tab must stop
+  // syncing before the missing library can look like an intentional deletion.
   save(list.filter(profile=>profile.id!==id));
+  const identity=(id==='default'?'hasimio:':prefix)+'sync:identity';
+  if(keys.includes(identity))localStorage.removeItem(identity);
+  for(const key of keys)if(key!==identity){localStorage.removeItem(key);unpacked.delete(key);}
 }
 export function currentProfile(){return active;}
 // Switching profiles reloads the app. A lone profile opens directly, so the reload has to say
@@ -66,7 +76,7 @@ export function storageKey(key:string){return !active||active.id==='default'?key
 export function logicalStorageKey(key:string){return key.replace(/^hasimio:profile:[a-f\d]{32}:/,'hasimio:');}
 // Large refetchable caches are rewritten as titles and tracks are discovered. Store them
 // compactly. User data keeps its plain format until the browser reaches its storage quota.
-export const disposableProfileKeys=['hasimio:progress-metadata:v1','hasimio:verified-tracks','hasimio:verified-tracks:v2'];
+export const disposableProfileKeys=['hasimio:progress-metadata:v1','hasimio:verified-tracks','hasimio:verified-tracks:v2','hasimio:home-rows:v1'];
 const compressible=['hasimio:library','hasimio:watch-later','hasimio:playback-progress:v1','hasimio:addons',...disposableProfileKeys];
 const isPacked=(text:string|null)=>!!text?.startsWith('gz1:');
 const isFull=(error:unknown)=>['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes((error as {name?:string})?.name??'');

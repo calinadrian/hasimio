@@ -31,8 +31,9 @@ export function releaseSections(raw) {
  * Installed copies download new releases in the background and install when the user restarts from the
  * update panel, or when Hasimio quits. Development runs (status 'dev') never update.
  */
-export function createUpdates({current,updater,publish=()=>undefined,beforeInstall=()=>undefined}) {
-  let state={current,status:updater?'idle':'dev'},downloaded,pending=false;
+export function createUpdates({current,updater,manual=false,publish=()=>undefined,beforeInstall=()=>undefined}) {
+  if(manual)updater=null;
+  let state={current,status:manual?'manual':updater?'idle':'dev'},downloaded,pending=false;
   const set=patch=>{state={...state,...patch};publish(state);};
   // A downloaded update stays ready to install while later checks look for an even newer release.
   const keepReady=()=>{set({status:'ready',percent:100,version:downloaded.version,notes:downloaded.notes,checkedAt:Date.now(),message:undefined});};

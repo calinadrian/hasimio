@@ -1,5 +1,5 @@
 import type {PlaybackStartup} from './quick-play';
-import {useEffect,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from 'react';
+import {useEffect,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type ReactNode,type SyntheticEvent} from 'react';
 import {ListVideo,ArrowLeft,AudioLines,Captions,Cast,Check,Download,ExternalLink,LoaderCircle,Maximize,Minimize,Pause,PictureInPicture2,Play,RotateCcw,RotateCw,Settings2,SkipBack,SkipForward,Timer,Volume2,VolumeX,X} from 'lucide-react';
 import {alignSubtitles,negligible,syncReferences,type TimedCue} from './subtitle-sync';
 import {NO_TIMING,REMOTE_STEP,detectFrameRateDrift,describeDelay,nudgeTiming,saveTiming,savedTiming,subtitleTimingKey,timedCue,type SubtitleTiming} from './subtitle-timing';
@@ -23,7 +23,8 @@ import {usePlayerSettings} from './use-player-settings';
 import MediaChoiceMenu from './MediaChoiceMenu';
 import PlaybackLoading from './PlaybackLoading';
 import {isWebOS,tvVideoBufferBytes} from './webos/platform';
-import {androidHlsLimits,isAndroidArm32} from './android/platform';
+import {AndroidPlaybackHelp} from './android/PlaybackHelp';
+import {androidHlsLimits,isAndroid,isAndroidArm32,isAndroidTV} from './android/platform';
 import {useNativeTracks,type HlsTracks,type HeaderTracks} from './webos/NativeTracks';
 import {usePictureInPicture} from './use-picture-in-picture';
 import {DRIFT_EVERY,driftSpot,nextPauseStageIn,pauseStage,type PauseStage} from './pause-stages';
@@ -130,7 +131,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   useEffect(()=>{autoOnline.current='';setAutomaticSubtitle(undefined);},[autoSubtitleKey]);
   const videoFilename=download?.filename||stream.filename;
   const online=useOnlineSubtitles(videoId,videoFilename,panel==='subtitles'||panel==='timing'||!!localSubtitle?.online||(needsOnline&&autoOnline.current!==autoSubtitleKey),captions.subtitleLanguage);
-  function reveal(){const now=performance.now();hideAt.current=now+(isWebOS?4000:2500);if(now-lastActivity.current>150){lastActivity.current=now;setVisible(true);setActivity(value=>value+1);}}
+  function reveal(){const now=performance.now();hideAt.current=now+(isWebOS||isAndroidTV?4000:2500);if(now-lastActivity.current>150){lastActivity.current=now;setVisible(true);setActivity(value=>value+1);}}
   function openPanel(next:Panel,button:HTMLButtonElement){trigger.current=button;setPanel(previous=>previous===next?undefined:next);reveal();}
   function persist(force=false,leaving=false){if(!progressKey||!latestProgress.current||(!force&&Date.now()-lastSave.current<PROGRESS_SAVE_INTERVAL))return;const p=latestProgress.current;if(leaving&&p.duration>0&&p.position>=watchedFrom(latestSkipSegments.current,p.duration))completionRequested.current=true;saveProgress(progressKey,p.position,p.duration,{completed:p.completed||completionRequested.current,titleKey,videoId,episodeLabel,live:!force});lastSave.current=Date.now();}
   function switchEpisode(target?:EpisodeAction,completed=false){
@@ -156,7 +157,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
     if(next&&autoPlayNext&&!nextDismissed&&!autoAdvanced.current){autoAdvanced.current=true;playNext();}
   }
   const finishPlaybackRef=useRef(finishPlayback);finishPlaybackRef.current=finishPlayback;
-  function sync(){
+  function sync(event?:SyntheticEvent<HTMLVideoElement>){
     const video=videoRef.current;
     if(!video||finished.current)return;
     const position=(video.currentTime||0)+timeOffset;
@@ -164,7 +165,12 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
     setPosition(position);
     setDuration(duration);
     setBufferEnd(bufferedUntil(video.buffered,video.currentTime)+timeOffset);
-    if((!startup||hasPlayed.current)&&!restoring.current&&!loading&&video.readyState>=2&&!video.seeking&&video.currentTime>0){
+    // A deliberate seek to zero must replace the old bookmark. Ignore the initial
+    // zero while a video opens. A fresh prepared segment can start exactly on its
+    // requested keyframe and emit loadeddata without any local seek event.
+    const seekAtStart=hasPlayed.current&&video.currentTime===0&&
+      (event?.type==='seeked'||(event?.type==='loadeddata'&&preparedStream&&preparedStart===timeOffset));
+    if((!startup||hasPlayed.current)&&!restoring.current&&!loading&&video.readyState>=2&&!video.seeking&&(video.currentTime>0||seekAtStart)){
       latestProgress.current={position,duration,completed:video.ended};
       persist();
     }
@@ -254,6 +260,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
     const target=event.target as HTMLElement;
     if(event.defaultPrevented||target.closest('input,select,textarea,[contenteditable]')||event.altKey||event.ctrlKey||event.metaKey)return;
     const key=event.key.toLowerCase();
+    if(key===' '&&target.closest('button,a,summary')&&target.matches(':focus-visible'))return; // Let Space activate the focused control.
     if(key===' '){
       event.preventDefault();
       if(!event.repeat)togglePlay();
@@ -277,7 +284,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   // Controls hide 2.5s after the last reveal. Buffering, focus or an open panel can postpone hiding, but
   // leaving them must not restart the countdown: torrent streams buffer often, and each restart would keep
   // the controls up long after the cursor stopped.
-  useEffect(()=>{if(panel||(focused&&!isWebOS)||!playing){setVisible(true);hideAt.current=Infinity;return;}if(buffering||error||loading||scrubPosition!==undefined)return;const timer=setTimeout(()=>setVisible(false),hideAt.current===Infinity?2500:Math.max(0,hideAt.current-performance.now()));return()=>clearTimeout(timer);},[playing,panel,focused,buffering,error,loading,activity,scrubPosition]);
+  useEffect(()=>{if(panel||(focused&&!isWebOS&&!isAndroidTV)||!playing){setVisible(true);hideAt.current=Infinity;return;}if(buffering||error||loading||scrubPosition!==undefined)return;const timer=setTimeout(()=>setVisible(false),hideAt.current===Infinity?2500:Math.max(0,hideAt.current-performance.now()));return()=>clearTimeout(timer);},[playing,panel,focused,buffering,error,loading,activity,scrubPosition]);
   // OLED care while paused (pause-stages.ts). Counted from the last key, click or pointer movement; never
   // while a menu is open, the video is loading or failed, or it plays elsewhere (cast, picture-in-picture).
   const restable=!playing&&started&&!!url&&!panel&&!loading&&!error&&!buffering&&!cast.active&&!pip.active&&scrubPosition===undefined;
@@ -455,7 +462,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const visibleNow=useRef(visible);visibleNow.current=visible;
   const revealNow=useRef(reveal);revealNow.current=reveal;
   useEffect(()=>{
-    if(!isWebOS)return;
+    if(!isWebOS&&!isAndroidTV)return;
     const wake=(event:globalThis.KeyboardEvent)=>{
       if(!root.current?.isConnected||document.querySelector('.tv-select'))return;
       const floating=document.activeElement?.closest('.cinema-skip-intro,.cinema-up-next');
@@ -505,7 +512,25 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const sourceInfo=useMemo(()=>playerSourceInfo(stream,{title:name,filename:download?.filename,videoWidth:videoSize?.width,videoHeight:videoSize?.height}),[stream,name,download?.filename,videoSize?.width,videoSize?.height]);
   return <div ref={root} data-source-palette={sourcePalette} data-custom-row={customColors?.hover||customColors?.surface?'true':undefined} data-custom-selection={customColors?.selection?'true':undefined} style={mediaAppearance(customColors,sourcePalette)} className={`cinema-player ${visible?'controls-visible':''}${rest!=='none'?' resting rest-'+rest:''}`} role="region" aria-label={`${name} video player`} tabIndex={0} onKeyDown={keyDown} onPointerDown={event=>{setFocused(false);reveal();if(panel&&!menuRef.current?.contains(event.target as Node)&&!(event.target as HTMLElement).closest('[data-player-menu]'))setPanel(undefined);}} onFocusCapture={event=>{const target=event.target as HTMLElement;setFocused(target!==event.currentTarget&&(isWebOS||target.matches(':focus-visible')));reveal();}} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setFocused(false);}}>
     {pip.active&&<div className="cinema-pip-drag" aria-hidden="true"/>}
-    <video ref={videoRef} className="cinema-video" autoPlay={!pauseOnLoad} playsInline aria-label={name} onPointerDown={event=>{touch.current=event.pointerType==='touch';hiddenAtTap.current=!visible;}} onClick={event=>videoClick(event.clientX,event.detail)} onTimeUpdate={sync} onDurationChange={sync} onProgress={sync} onLoadedMetadata={()=>{restore();measure();}} onResize={measure} onSeeked={()=>{restoring.current=false;setBuffering(false);sync();persist(true);}} onLoadedData={()=>{sync();setBuffering(false);}} onCanPlay={()=>{setBuffering(false);window.clearTimeout(readyTimer.current);if(!isWebOS)readyTimer.current=window.setTimeout(()=>{if(videoRef.current?.paused&&!videoRef.current.seeking)setStarted(true);},1200);}} onWaiting={()=>{if(!finished.current)setBuffering(true);}} onPlaying={()=>{if(finished.current)return;window.clearTimeout(readyTimer.current);window.clearTimeout(quietRetry.current.timer);hasPlayed.current=true;if(Date.now()-quietRetry.current.at>20000)quietRetry.current.count=0;startup?.started();setStarted(true);setPlaying(true);setBuffering(false);}} onPlay={()=>{if(finished.current)videoRef.current?.pause();else setPlaying(true);}} onPause={()=>{setPlaying(false);sync();persist(true);}} onEnded={finishPlayback} onVolumeChange={()=>{if(videoRef.current){setVolume(videoRef.current.volume);setMuted(videoRef.current.muted);}}} onError={()=>{if(!videoRef.current?.currentSrc||videoRef.current.ended||finished.current)return;if(recoverQuietly())return;setBuffering(false);if(onRecoverAudio)onRecoverAudio();else setError('This browser could not decode the video. Retry playback or choose another source.');}}/>
+    <video ref={videoRef} className="cinema-video" autoPlay={!pauseOnLoad} playsInline aria-label={name}
+      onPointerDown={event=>{touch.current=event.pointerType==='touch';hiddenAtTap.current=!visible;}}
+      onClick={event=>videoClick(event.clientX,event.detail)}
+      onTimeUpdate={sync}
+      onDurationChange={sync}
+      onProgress={sync}
+      onLoadedMetadata={()=>{restore();measure();}}
+      onResize={measure}
+      onSeeked={event=>{restoring.current=false;setBuffering(false);sync(event);persist(true);}}
+      onLoadedData={event=>{sync(event);setBuffering(false);}}
+      onCanPlay={()=>{setBuffering(false);window.clearTimeout(readyTimer.current);if(!isWebOS)readyTimer.current=window.setTimeout(()=>{if(videoRef.current?.paused&&!videoRef.current.seeking)setStarted(true);},1200);}}
+      onWaiting={()=>{if(!finished.current)setBuffering(true);}}
+      onPlaying={()=>{if(finished.current)return;window.clearTimeout(readyTimer.current);window.clearTimeout(quietRetry.current.timer);hasPlayed.current=true;if(Date.now()-quietRetry.current.at>20000)quietRetry.current.count=0;startup?.started();setStarted(true);setPlaying(true);setBuffering(false);}}
+      onPlay={()=>{if(finished.current)videoRef.current?.pause();else setPlaying(true);}}
+      onPause={()=>{setPlaying(false);sync();persist(true);}}
+      onEnded={finishPlayback}
+      onVolumeChange={()=>{if(videoRef.current){setVolume(videoRef.current.volume);setMuted(videoRef.current.muted);}}}
+      onError={()=>{if(!videoRef.current?.currentSrc||videoRef.current.ended||finished.current)return;if(recoverQuietly())return;setBuffering(false);if(onRecoverAudio)onRecoverAudio();else setError('This browser could not decode the video. Retry playback or choose another source.');}}
+    />
     {(subtitle||panel==='subtitles')&&<CaptionOverlay cues={subtitle?cues:[]} settings={captions} frame={frame} preview={panel==='subtitles'} lift={frame?{top:visible?Math.max(0,chrome.header-frame.top):0,bottom:Math.max(0,visible?frame.top+frame.height-chrome.controls:0,frame.top+frame.height-chrome.card)}:{top:0,bottom:0}}/>}
     <div ref={topRef} className="cinema-top cinema-chrome"><button className="cinema-icon cinema-back" onClick={onClose} title={isWebOS?'Back':'Back to sources'} aria-label={isWebOS?'Back':'Back to sources'}><ArrowLeft size={24}/></button><div className="cinema-title"><h2>{name}</h2>{episodeInfo&&<p className="cinema-episode">{episodeInfo}</p>}{!!sourceInfo?.tags.length&&<div className="cinema-source" aria-label="Source information">{sourceInfo.tags.map(tag=><span key={tag} className="cinema-source-tag">{tag}</span>)}</div>}</div>{status&&<div className="cinema-connection">{status}</div>}{onSources&&<button type="button" className="cinema-text-action cinema-sources" onClick={onSources} aria-label="Change source"><ListVideo size={18}/><span>Sources</span></button>}</div>
     {loading?<div className="cinema-state">{loading}</div>:error?<div className="cinema-state cinema-error"><h3>Playback interrupted</h3><p role="alert">{error}</p><button className="cinema-action" onClick={()=>{if(onSeek){setPauseOnLoad(false);onSeek(position);}else setRetry(value=>value+1);}}><RotateCcw size={18}/> Retry playback</button><button className="cinema-text-action" onClick={onSources??onClose}>Choose another source</button></div>:buffering?<div className="cinema-wait" role="status"><LoaderCircle className="spin" size={36}/><span>Buffering video…</span></div>:!playing&&url&&!panel?<button className="cinema-big-play" onClick={togglePlay} aria-label={ended?'Replay video':'Play video'}>{ended?<RotateCcw size={32}/>:<Play size={34} fill="currentColor"/>}</button>:null}
@@ -545,7 +570,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
           </button>;
         })}</div>
       </>}
-      {panel==='settings'&&<>{sourceInfo?.detail&&<><h4>Playing file</h4><p className="cinema-file">{sourceInfo.detail}</p><div className="cinema-menu-divider"/></>}<label className="cinema-field">Playback speed<select value={rate} onChange={event=>setRate(Number(event.target.value))}>{[0.5,0.75,1,1.25,1.5,2].map(value=><option key={value} value={value}>{value}×{value===1?' · Normal':''}</option>)}</select></label><div className="cinema-menu-divider"/><label className="caption-toggle"><input type="checkbox" checked={autoPlayNext} onChange={event=>setAutoPlayNext(event.target.checked)}/><span>Play the next episode automatically when this one ends.</span></label><div className="cinema-menu-divider"/>{isWebOS?<><h4>Remote controls</h4><dl className="cinema-shortcuts"><div><dt>Subtitles later / earlier</dt><dd>CH ▲ / CH ▼</dd></div><div><dt>Same, with colour keys</dt><dd>Green / Red</dd></div><div><dt>Seek 10 seconds</dt><dd>◀ ▶ on the timeline</dd></div><div><dt>Close menu or player</dt><dd>Back</dd></div></dl></>:<><h4>Keyboard controls</h4><dl className="cinema-shortcuts"><div><dt>Play / pause</dt><dd><kbd>Space</kbd></dd></div><div><dt>Skip 10 seconds</dt><dd><kbd>J</kbd> <kbd>L</kbd> / <kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Jump to 0–90%</dt><dd><kbd>0</kbd> – <kbd>9</kbd></dd></div><div><dt>Mute</dt><dd><kbd>M</kbd></dd></div><div><dt>Fullscreen</dt><dd><kbd>F</kbd></dd></div><div><dt>Subtitle options</dt><dd><kbd>C</kbd></dd></div>{(previous||next)&&<div><dt>Previous / next episode</dt><dd><kbd>P</kbd> <kbd>N</kbd></dd></div>}<div><dt>Subtitles earlier / later</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div></dl></>}</>}
+      {panel==='settings'&&<>{sourceInfo?.detail&&<><h4>Playing file</h4><p className="cinema-file">{sourceInfo.detail}</p><div className="cinema-menu-divider"/></>}<label className="cinema-field">Playback speed<select value={rate} onChange={event=>setRate(Number(event.target.value))}>{[0.5,0.75,1,1.25,1.5,2].map(value=><option key={value} value={value}>{value}×{value===1?' · Normal':''}</option>)}</select></label><div className="cinema-menu-divider"/><label className="caption-toggle"><input type="checkbox" checked={autoPlayNext} onChange={event=>setAutoPlayNext(event.target.checked)}/><span>Play the next episode automatically when this one ends.</span></label><div className="cinema-menu-divider"/>{isWebOS?<><h4>Remote controls</h4><dl className="cinema-shortcuts"><div><dt>Subtitles later / earlier</dt><dd>CH ▲ / CH ▼</dd></div><div><dt>Same, with colour keys</dt><dd>Green / Red</dd></div><div><dt>Seek 10 seconds</dt><dd>◀ ▶ on the timeline</dd></div><div><dt>Close menu or player</dt><dd>Back</dd></div></dl></>:isAndroid?<AndroidPlaybackHelp television={isAndroidTV}/>:<><h4>Keyboard controls</h4><dl className="cinema-shortcuts"><div><dt>Play / pause</dt><dd><kbd>Space</kbd></dd></div><div><dt>Skip 10 seconds</dt><dd><kbd>J</kbd> <kbd>L</kbd> / <kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Jump to 0–90%</dt><dd><kbd>0</kbd> – <kbd>9</kbd></dd></div><div><dt>Mute</dt><dd><kbd>M</kbd></dd></div><div><dt>Fullscreen</dt><dd><kbd>F</kbd></dd></div><div><dt>Subtitle options</dt><dd><kbd>C</kbd></dd></div>{(previous||next)&&<div><dt>Previous / next episode</dt><dd><kbd>P</kbd> <kbd>N</kbd></dd></div>}<div><dt>Subtitles earlier / later</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div></dl></>}</>}
     </div></div>}
     <div className="cinema-bottom cinema-chrome"><div ref={seekRef} className="cinema-seek" style={{'--played':`${progress}%`,'--buffered':`${buffer}%`} as CSSProperties} onPointerMove={event=>{if(event.pointerType!=='mouse'||!duration)return;const box=event.currentTarget.getBoundingClientRect();const fraction=Math.min(1,Math.max(0,(event.clientX-box.left)/Math.max(1,box.width)));setSeekHover(fraction);}} onPointerLeave={()=>setSeekHover(undefined)}>{seekMarks.map(mark=><span key={mark.kind+mark.left} className={'cinema-seek-mark '+mark.kind} style={{left:`${mark.left}%`,width:`${mark.width}%`}} aria-hidden="true"/>)}{(scrubPosition!==undefined||seekHover!==undefined)&&duration>0&&<span className="cinema-seek-tip" style={{left:`clamp(34px,${scrubPosition===undefined?(seekHover??0)*100:progress}%,calc(100% - 34px))`}} aria-hidden="true">{playbackTime(scrubPosition??(seekHover??0)*duration)}{seekMarkAt(scrubPosition??(seekHover??0)*duration)&&<small>{seekMarkAt(scrubPosition??(seekHover??0)*duration)}</small>}</span>}<input aria-label="Seek video" aria-valuetext={`${playbackTime(displayPosition)} of ${playbackTime(duration)}`} type="range" min={0} max={duration||1} step={isWebOS?10:0.1} value={Math.min(displayPosition,duration||1)} disabled={!duration||(!url&&!onSeek)} onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);scrubbing.current=true;scrubTarget.current=Number(event.currentTarget.value);setScrubPosition(scrubTarget.current);}} onChange={event=>{const value=Number(event.target.value);if(scrubbing.current){scrubTarget.current=value;setScrubPosition(value);}else seek(value);}} onPointerUp={()=>{if(scrubbing.current){scrubbing.current=false;seek(scrubTarget.current);setScrubPosition(undefined);}}} onPointerCancel={()=>{scrubbing.current=false;setScrubPosition(undefined);}} onBlur={()=>{if(scrubbing.current){scrubbing.current=false;seek(scrubTarget.current);setScrubPosition(undefined);}}}/></div><div className={previous||next?"cinema-toolbar cinema-toolbar-with-episodes":"cinema-toolbar"}><div className="cinema-transport"><button className="cinema-icon cinema-play" aria-label={playing?'Pause video':'Play video'} title={playing?'Pause (Space)':'Play (Space)'} disabled={!url||!!loading} onClick={togglePlay}>{playing?<Pause size={26} fill="currentColor"/>:<Play size={26} fill="currentColor"/>}</button><button className="cinema-icon cinema-skip" aria-label="Rewind 10 seconds" title="Back 10 seconds" disabled={!url} onClick={()=>skip(-10)}><RotateCcw size={24}/><span>10</span></button><button className="cinema-icon cinema-skip" aria-label="Forward 10 seconds" title="Forward 10 seconds" disabled={!url} onClick={()=>skip(10)}><RotateCw size={24}/><span>10</span></button>{!isWebOS&&<div className="cinema-volume"><button className="cinema-icon" aria-label={muted||volume===0?'Unmute audio':'Mute audio'} title="Mute (M)" onClick={()=>setMuted(value=>!value)}>{muted||volume===0?<VolumeX size={23}/>:<Volume2 size={23}/>}</button><input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={muted?0:volume} onChange={event=>{setVolume(Number(event.target.value));setMuted(false);}}/></div>}<button type="button" className="cinema-time" title={remaining?'Show duration':'Show time remaining'} onClick={()=>setRemaining(!remaining)}>{playbackTime(displayPosition)} <span>{remaining?'· −':'/ '}{playbackTime(remaining?Math.max(0,duration-displayPosition):duration)}</span></button>
       {(previous||next)&&<div className="cinema-episodes" role="group" aria-label="Episode navigation">

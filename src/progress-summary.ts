@@ -1,5 +1,5 @@
 import {releaseTime,releasedEpisodes,seasonShortName,type Meta,type Video} from './media';
-import {episodeOrder,progressKey,type ProgressMap} from './playback-progress';
+import {episodeOrder,progressKey,type PlaybackProgress,type ProgressMap} from './playback-progress';
 import {runtimeSeconds} from './watch-time';
 
 export type MediaProgress={meta:Meta;watched:number;total:number;percent:number;lastUpdated:number;finished:boolean};
@@ -36,6 +36,7 @@ const startOfDay=(time:number)=>{const date=new Date(time);date.setHours(0,0,0,0
 const addDays=(time:number,days:number)=>{const date=new Date(time);date.setDate(date.getDate()+days);return date.getTime();};
 
 const watchPercent=(watched:number,total:number)=>total>0?Math.min(100,Math.round(watched/total*100)):0;
+const episodeId=(key:string,progress:PlaybackProgress)=>progress.videoId??key.slice(key.indexOf(':')+1);
 function episodeName(meta:Meta,videoId:string|undefined,label:string|undefined){
   if(label)return label;
   const video=meta.videos?.find(v=>v.id===videoId);
@@ -50,32 +51,40 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
     const key=progressKey(meta.type,meta.id),existing=known.get(key);
     if(!existing||(meta.videos?.length??0)>(existing.videos?.length??0))known.set(key,meta);
   }
-  type Group={meta?:Meta;watched:Set<string>;started:boolean;lastUpdated:number;movie:boolean;playing?:{videoId:string;percent:number;updatedAt:number}};
+  type Group={meta?:Meta;watched:Set<string>;lastUpdated:number;lastPlayed:number;movie:boolean;playing?:{videoId:string;percent:number;updatedAt:number}};
   const groups=new Map<string,Group>();
+  const episodesByTitle=new Map<Meta,Map<string,Video>>();
+  function episodeRuntime(meta:Meta|undefined,id:string){
+    if(!meta?.videos?.length)return 0;
+    let index=episodesByTitle.get(meta);
+    if(!index){
+      index=new Map(meta.videos.map(video=>[video.id,video]));
+      episodesByTitle.set(meta,index);
+    }
+    return runtimeSeconds(index.get(id)?.runtime);
+  }
   let watchTime=0,runtimeMissing=0;
   // Marking a whole season or series watched stamps every episode with the same time. That is
   // catching up, not watching, so such batches stay out of the daily activity.
   const batchSizes=new Map<string,number>();
-  for(const [key,progress] of Object.entries(history))if(progress.manual&&progress.completed){const batch=(progress.titleKey??key)+':'+progress.updatedAt;batchSizes.set(batch,(batchSizes.get(batch)??0)+1);}
+  const entries=Object.entries(history).filter(([,p])=>p.completed||p.position>0);
+  for(const [key,progress] of entries)if(progress.manual&&progress.completed){const batch=(progress.titleKey??key)+':'+progress.updatedAt;batchSizes.set(batch,(batchSizes.get(batch)??0)+1);}
   const activity=new Map<string,ActivityDay>(),genreTime=new Map<string,number>();
-  for(const [key,progress] of Object.entries(history)){
+  for(const [key,progress] of entries){
     const titleKey=progress.titleKey??key;
+    const videoId=episodeId(key,progress);
     const meta=known.get(titleKey);
     const movie=(meta?.type??key.split(':')[0])==='movie';
     let group=groups.get(titleKey);
-    if(!group){group={meta,watched:new Set(),started:false,lastUpdated:0,movie};groups.set(titleKey,group);}
+    if(!group){group={meta,watched:new Set(),lastUpdated:0,lastPlayed:0,movie};groups.set(titleKey,group);}
     else{group.meta??=meta;group.movie=group.movie||movie;}
     group.lastUpdated=Math.max(group.lastUpdated,progress.updatedAt);
-    if(progress.completed){group.watched.add(progress.videoId??key);group.started=true;}
-    else if(progress.position>0){
-      group.started=true;
-      if(!progress.manual&&progress.videoId&&(!group.playing||progress.updatedAt>group.playing.updatedAt))group.playing={videoId:progress.videoId,percent:Math.min(99,Math.round(progress.position/progress.duration*100)),updatedAt:progress.updatedAt};
-    }
+    if(!progress.manual)group.lastPlayed=Math.max(group.lastPlayed,progress.updatedAt);
     if(progress.completed){
+      group.watched.add(videoId);
       // Prefer a measured file length, then the episode's runtime, then the title's
       // runtime (the usual episode length for a series). Never use the 1s manual sentinel.
-      const video=meta?.videos?.find(video=>video.id===progress.videoId||progressKey(meta.type,video.id)===key);
-      const seconds=Math.max(0,(!progress.manual||progress.duration>1)?progress.duration:runtimeSeconds(video?.runtime)||runtimeSeconds(meta?.runtime));
+      const seconds=Math.max(0,(!progress.manual||progress.duration>1)?progress.duration:episodeRuntime(meta,videoId)||runtimeSeconds(meta?.runtime));
       watchTime+=seconds;
       if(!seconds)runtimeMissing++;
       for(const genre of new Set(meta?.genres??[]))genreTime.set(genre,(genreTime.get(genre)??0)+seconds);
@@ -84,7 +93,10 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
         const day=dayKey(progress.updatedAt),entry=activity.get(day)??{count:0,seconds:0};
         entry.count++;entry.seconds+=seconds;activity.set(day,entry);
       }
-    }else if(!progress.manual)watchTime+=Math.max(0,progress.position);
+    }else if(!progress.manual){
+      watchTime+=progress.position;
+      if(!group.playing||progress.updatedAt>group.playing.updatedAt)group.playing={videoId,percent:Math.min(99,Math.round(progress.position/progress.duration*100)),updatedAt:progress.updatedAt};
+    }
   }
   let episodesWatched=0,moviesWatched=0,seriesStarted=0,seriesCompleted=0,episodesRemaining=0;
   const series:MediaProgress[]=[],movies:MediaProgress[]=[],upNext:UpNext[]=[];
@@ -99,7 +111,6 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
     const episodes=group.meta?.videos?.filter(v=>v.episode!=null)??[];
     const matched=episodes.filter(v=>group.watched.has(v.id)).length;
     episodesWatched+=group.watched.size;
-    if(!group.started)continue;
     seriesStarted++;
     const total=episodes.length,watched=total>0?matched:group.watched.size;
     if(total>0)episodesRemaining+=Math.max(0,total-watched);
@@ -112,13 +123,15 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
     // An episode left part way through comes first; otherwise the one after the furthest watched.
     const ordered=[...episodes].sort(episodeOrder);
     const out=new Set(releasedEpisodes(ordered,now,group.meta.metadataPartial));
-    // Only while it is the latest thing watched in the series.
-    let next=group.playing&&group.playing.updatedAt>=group.lastUpdated?ordered.find(video=>video.id===group.playing!.videoId&&!group.watched.has(video.id)):undefined;
+    // Manual marks and resets do not replace the episode in progress.
+    let next=group.playing&&group.playing.updatedAt>=group.lastPlayed?ordered.find(video=>video.id===group.playing!.videoId&&!group.watched.has(video.id)):undefined;
     if(!next){
-      let furthest=-1;ordered.forEach((video,index)=>{if(group.watched.has(video.id))furthest=index;});
+      const regular=ordered.filter(video=>video.season!==0);
+      const sequence=regular.length?regular:ordered;
+      let furthest=-1;sequence.forEach((video,index)=>{if(group.watched.has(video.id))furthest=index;});
       // History that matches none of the listed episodes (other ids) gives no place to continue from.
       if(furthest<0)continue;
-      next=ordered[furthest+1];
+      next=sequence[furthest+1];
     }
     if(!next)continue;
     const resuming=next.id===group.playing?.videoId,released=releaseTime(next.released);
@@ -135,20 +148,22 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
   // Still to air goes last, soonest first.
   upNext.sort((a,b)=>Number(!!a.airs)-Number(!!b.airs)||(a.airs&&b.airs?a.airs-b.airs:b.lastUpdated-a.lastUpdated));
   const recent:RecentWatch[]=[];
-  const batches=new Map<string,RecentWatch>();
-  for(const [key,progress] of Object.entries(history).sort((a,b)=>b[1].updatedAt-a[1].updatedAt)){
-    if(!progress.completed&&progress.position===0)continue;
+  const batches=new Set<string>();
+  for(const [key,progress] of entries.sort((a,b)=>b[1].updatedAt-a[1].updatedAt)){
     const meta=known.get(progress.titleKey??key);
     if(!meta)continue;
-    const batchKey=progress.titleKey+':'+progress.updatedAt;
-    const batch=progress.manual&&progress.completed&&meta.type!=='movie'?batches.get(batchKey):undefined;
-    if(batch){batch.count=(batch.count??1)+1;batch.label=batch.count+' episodes marked watched';continue;}
-    const item={meta,label:episodeName(meta,progress.videoId,progress.episodeLabel),completed:progress.completed,percent:progress.completed?100:Math.min(100,Math.round(progress.position/progress.duration*100)),updatedAt:progress.updatedAt};
-    recent.push(item);
-    if(progress.manual&&progress.completed&&meta.type!=='movie')batches.set(batchKey,item);
+    const batchKey=(progress.titleKey??key)+':'+progress.updatedAt;
+    const count=progress.manual&&progress.completed&&meta.type!=='movie'?batchSizes.get(batchKey)??1:1;
+    if(count>1){
+      if(batches.has(batchKey))continue;
+      batches.add(batchKey);
+    }
+    const label=count>1?count+' episodes marked watched':episodeName(meta,episodeId(key,progress),progress.episodeLabel);
+    recent.push({meta,label,...(count>1?{count}:{}),completed:progress.completed,percent:progress.completed?100:Math.min(100,Math.round(progress.position/progress.duration*100)),updatedAt:progress.updatedAt});
+    if(recent.length===8)break;
   }
   const genres=[...genreTime].filter(([,seconds])=>seconds>0).sort((a,b)=>b[1]-a[1]).map(([genre,seconds])=>({genre,seconds}));
-  return {episodesWatched,moviesWatched,seriesStarted,seriesCompleted,episodesRemaining,watchTime,runtimeMissing,series,movies,recent:recent.slice(0,8),upNext,activity,genres};
+  return {episodesWatched,moviesWatched,seriesStarted,seriesCompleted,episodesRemaining,watchTime,runtimeMissing,series,movies,recent,upNext,activity,genres};
 }
 
 export type ActivityCell={date:string;time:number;count:number;seconds:number;level:0|1|2|3|4};

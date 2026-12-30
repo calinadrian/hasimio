@@ -112,4 +112,3 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
     {error&&!options.length&&engine.state==='ready'&&<p className="error" role="alert">{error}</p>}</>}
   </section>;
 }
-

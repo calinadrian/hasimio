@@ -271,6 +271,11 @@ describe('merged anime series',()=>{
     expect(meta.metadataPartial).toBe(true);
     expect(meta.videos.map(v=>v.id)).toEqual(['kitsu:1:1','kitsu:1:2','kitsu:4:1']);
   });
+  it('does not renumber later seasons when an earlier episode list fails to load',async()=>{
+    const meta=await kitsuSeries('kitsu:3',undefined,respond({'1/episodes':()=>new Response('{}',{status:404})}));
+    expect(meta.metadataPartial).toBe(true);
+    expect(meta.videos.map(video=>[video.id,video.season])).toEqual([['kitsu:3:1',2],['kitsu:3:2',2],['kitsu:4:1',0]]);
+  });
   it('passes the opened season on before the other seasons are known, and loads it once',async()=>{
     const fetch=vi.fn(respond()),early=[];
     const meta=await kitsuSeries('kitsu:3',undefined,fetch,partial=>early.push(partial));

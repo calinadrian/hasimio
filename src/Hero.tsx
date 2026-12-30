@@ -1,16 +1,47 @@
 import {useEffect,useRef,useState} from 'react';
-import {Check,ChevronLeft,ChevronRight,Info,Play,Plus} from 'lucide-react';
+import {Check,ChevronLeft,ChevronRight,Info,Play,Plus,Star} from 'lucide-react';
 import {type Meta} from './media';
 import {type CardProgress} from './playback-progress';
 import {backdropSources,firstImage,logoBrightness,logoSource,posterSources,probeImage,useImage} from './poster-artwork';
 import {posterTitles} from './poster-registry';
-import {shortEpisode,timeLeft} from './Poster';
+import {mediaKind,shortEpisode,timeLeft} from './Poster';
 import {useHomeIdle} from './home-idle';
 import {isWebOS} from './webos/platform';
 import {isAndroidTV} from './android/platform';
 import {synopsis} from './synopsis';
+import {ArtImage} from './PosterImage';
 
-type Props={slides:{index:number;count:number;move:(step:number)=>void};featured:Meta;progressOf:(meta:Meta)=>CardProgress|undefined;label:(meta:Meta)=>string;saved:(meta:Meta)=>boolean;onPlay:(meta:Meta)=>void;onInfo:(meta:Meta)=>void;onToggleSave:(meta:Meta)=>void};
+type Props={desktop?:boolean;slides:{index:number;count:number;move:(step:number)=>void;items:Meta[]};featured:Meta;progressOf:(meta:Meta)=>CardProgress|undefined;label:(meta:Meta)=>string;saved:(meta:Meta)=>boolean;onPlay:(meta:Meta)=>void;onInfo:(meta:Meta)=>void;onToggleSave:(meta:Meta)=>void};
+
+function SpotlightList({slides,offline}:{slides:Props['slides'];offline:boolean}){
+  const list=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const target=list.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]');
+    if(!target||!list.current)return;
+    const view=list.current;
+    const offset=target.offsetTop-view.scrollTop;
+    if(offset<0)view.scrollTop=target.offsetTop;
+    else if(offset+target.offsetHeight>view.clientHeight)view.scrollTop=target.offsetTop+target.offsetHeight-view.clientHeight;
+  },[slides.index]);
+  return <section className="spotlight-list" aria-label="Featured titles">
+    <div className="spotlight-heading">
+      <h2>{offline?'Starter picks':'Spotlight'}</h2>
+      <button aria-label="Previous featured title" onClick={()=>slides.move(-1)}><ChevronLeft size={18}/></button>
+      <button aria-label="Next featured title" onClick={()=>slides.move(1)}><ChevronRight size={18}/></button>
+    </div>
+    <div className="spotlight-choices" ref={list}>
+      {slides.items.map((meta,index)=><button key={meta.type+':'+meta.id} aria-pressed={index===slides.index}
+        aria-label={'Feature '+meta.name} onClick={()=>slides.move(index-slides.index)}>
+        <span className="spotlight-thumb" aria-hidden="true">
+          <Play size={16} fill="currentColor"/><ArtImage sources={[...backdropSources(meta,'small'),...posterSources(meta)]}/>
+        </span>
+        <span className="spotlight-byline"><strong title={meta.name}>{meta.name}</strong>
+          <small>{[mediaKind(meta),meta.releaseInfo?.slice(0,4)].filter(Boolean).join(' · ')}</small>
+        </span>
+      </button>)}
+    </div>
+  </section>;
+}
 
 // How long focus must rest on a poster before the spotlight follows it, so
 // moving quickly along a row does not decode an image for every poster.
@@ -32,7 +63,7 @@ const DARK_LOGO=0.45;
  * beneath it. Its buttons act on the featured title and return when focus
  * moves back up to them.
  */
-export default function Hero({slides,featured,progressOf,label,saved,onPlay,onInfo,onToggleSave}:Props){
+export default function Hero({desktop,slides,featured,progressOf,label,saved,onPlay,onInfo,onToggleSave}:Props){
   const section=useRef<HTMLElement>(null);
   const [preview,setPreview]=useState<Meta>();
   const idle=useHomeIdle(isWebOS||isAndroidTV);
@@ -69,7 +100,7 @@ export default function Hero({slides,featured,progressOf,label,saved,onPlay,onIn
   const resume=!!featuredProgress&&!featuredProgress.completed;
   const backdrop=useImage(backdropSources(shown));
   // On the TV, titles without wide artwork show their poster as key art on the right.
-  const keyArt=isWebOS&&previewing&&backdrop.settled&&!backdrop.src?posterSources(shown)[0]:undefined;
+  const keyArt=(!isWebOS||previewing)&&backdrop.settled&&!backdrop.src?posterSources(shown)[0]:undefined;
   const logoUrl=logoSource(shown);
   const logo=useImage(logoUrl?[logoUrl]:[]);
   const [logoWaited,setLogoWaited]=useState(false);
@@ -81,31 +112,47 @@ export default function Hero({slides,featured,progressOf,label,saved,onPlay,onIn
   const showLogo=!!logo.src&&logoReady===true;
   const title=showLogo?' has-logo':(logo.src&&logoReady===undefined&&!logoWaited)||(!logo.src&&!logo.settled&&!logoWaited)?' title-pending':'';
   const episode=watching?shortEpisode(progress!.episode):undefined;
-  const kicker=watching?`Continue watching${episode?` · ${episode}`:''}`:label(shown);
+  const kind=label(shown);
+  const kicker=watching?`Continue watching${episode?` · ${episode}`:''}`:isWebOS||kind==='Starter pick'?kind:`Featured ${kind.toLowerCase()}`;
   const inLibrary=saved(featured);
-  return <section ref={section} aria-label={shown.name} className={`hero${isWebOS?' tv-spotlight':' billboard'}${previewing?' previewing':''}`}>
+  const lineup=desktop&&slides.count>1;
+  const stage=<section ref={section} aria-label={shown.name} className={`hero${isWebOS?' tv-spotlight':' billboard'}${!desktop&&!isAndroidTV&&!isWebOS?' touch-spotlight':''}${previewing?' previewing':''}${backdrop.settled&&!backdrop.src?' no-backdrop':''}`}>
     {backdrop.src?<img key={backdrop.src} className="hero-backdrop" src={backdrop.src} alt="" onLoad={event=>event.currentTarget.classList.add('loaded')}/>
       :keyArt&&<img key={keyArt} className="hero-keyart" src={keyArt} alt="" onError={event=>{event.currentTarget.style.visibility='hidden';}}/>}
     <div className="hero-shade"/>
     <div className="hero-content">
-      <span className="hero-kicker">{kicker}</span>
+      <span className="hero-kicker">{desktop&&!watching?kind:kicker}</span>
       <div className={'hero-title'+title}>{showLogo&&<img key={logo.src} className="hero-logo" src={logo.src} alt=""/>}<h1 className={shown.name.length>6?'long':''}>{shown.name}</h1></div>
-      <div className="hero-meta">{shown.imdbRating&&<span className="rating">★ {shown.imdbRating}</span>}{shown.releaseInfo&&<span>{shown.releaseInfo}</span>}{shown.runtime&&<span>{shown.runtime}</span>}{shown.genres?.slice(0,2).map(genre=><span key={genre}>{genre}</span>)}</div>
+      <div className="hero-meta">
+        {Number(shown.imdbRating)>0&&<span className="rating" aria-label={'IMDb rating '+shown.imdbRating}><Star size={15} fill="currentColor" aria-hidden="true"/>{shown.imdbRating}</span>}
+        {shown.releaseInfo&&<span>{shown.releaseInfo}</span>}
+        {shown.runtime&&<span>{shown.runtime}</span>}
+        {!!shown.genres?.length&&<span className="hero-genres">{shown.genres.slice(0,2).join(' / ')}</span>}
+      </div>
       {shown.description&&<p>{synopsis(shown.description)}</p>}
       <div className="hero-actions">
         <button className="button primary" onClick={()=>onPlay(featured)}><Play size={19} fill="currentColor"/> {resume?'Resume':'Play'}</button>
         <button className="button secondary" onClick={()=>onInfo(featured)}><Info size={19}/> More info</button>
-        <button className={`button secondary hero-save${inLibrary?' is-saved':''}`} aria-label={inLibrary?`Remove ${featured.name} from Watch later`:`Add ${featured.name} to Watch later`} title={inLibrary?'In Watch later':'Add to Watch later'} onClick={()=>onToggleSave(featured)}>{inLibrary?<Check size={19}/>:<Plus size={19}/>}</button>
+        <button className={`button secondary hero-save${inLibrary?' is-saved':''}`} aria-pressed={inLibrary} aria-label={inLibrary?`Remove ${featured.name} from Watch later`:`Add ${featured.name} to Watch later`} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(featured)}>
+          {inLibrary?<Check size={19}/>:<Plus size={19}/>}
+          {!isWebOS&&<span>{inLibrary?'Saved':'Watch later'}</span>}
+        </button>
       </div>
       {/* Computer and phone: a short bar under the buttons. Along the hero's bottom edge it would cut through the rows below. */}
       {watching&&!isWebOS&&<div className="hero-resume"><span className="hero-resume-track" aria-hidden="true"><span style={{width:`${Math.max(3,progress!.percent)}%`}}/></span>{timeLeft(progress!.duration-progress!.position)}</div>}
     </div>
-    {!isWebOS&&!isAndroidTV&&slides.count>1&&slides.index>=0&&<div className="hero-carousel" role="group" aria-label="Featured titles">
+    {!desktop&&!isWebOS&&!isAndroidTV&&slides.count>1&&slides.index>=0&&<div className="hero-carousel" role="group" aria-label="Featured titles">
       <button aria-label="Previous featured title" onClick={()=>slides.move(-1)}><ChevronLeft size={20}/></button>
-      <span aria-live="polite"><b>{String(slides.index+1).padStart(2,'0')}</b> / {String(slides.count).padStart(2,'0')}</span>
+      <span className="hero-steps" aria-hidden="true">{Array.from({length:slides.count},(_,i)=><i key={i} className={i===slides.index?'current':''}/>)}</span>
+      <span className="hero-announcement" aria-live="polite" aria-atomic="true">{featured.name}, {slides.index+1} of {slides.count}</span>
       <button aria-label="Next featured title" onClick={()=>slides.move(1)}><ChevronRight size={20}/></button>
     </div>}
     {watching&&isWebOS&&<div className="hero-progress" aria-hidden="true"><span style={{width:`${progress!.percent}%`}}/></div>}
     {idle.stage!=='none'&&<div className="home-idle-layer" aria-hidden="true"><span className="home-idle-mark" style={{left:`${6+idle.spot[0]*64}%`,top:`${8+idle.spot[1]*78}%`}}><Play size={14} fill="currentColor"/>hasimio</span></div>}
   </section>;
+  return desktop?<div className={'desktop-spotlight'+(lineup?' with-lineup':'')}>
+    {stage}
+    {lineup&&<SpotlightList slides={slides} offline={kind==='Starter pick'}/>}
+    <span className="hero-announcement" aria-live="polite">{featured.name}</span>
+  </div>:stage;
 }

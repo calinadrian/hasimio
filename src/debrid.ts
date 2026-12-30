@@ -25,17 +25,24 @@ export function savedDebrid(storage?:Pick<Storage,'getItem'>):Debrid|undefined{
   }catch{return undefined;}
 }
 export function saveDebrid(value:Debrid|undefined){
-  try{if(value)localStorage.setItem(storageKey,JSON.stringify({provider:value.provider,key:value.key.trim()}));else localStorage.removeItem(storageKey);}catch{/* Storage blocked: sources stay as they are. */}
+  try{
+    if(value)localStorage.setItem(storageKey,JSON.stringify({provider:value.provider,key:value.key.trim()}));
+    else localStorage.removeItem(storageKey);
+  }catch{return false;}
   // Sources found with the previous setting no longer apply.
   forgetStreams();
+  return true;
 }
 /**
  * The header Hasimio's playback service reads (server/stremio-sources.mjs
  * parseDebrid). Pass null for no account; omit it to use this device's one.
  */
 export function debridHeaders(sourceUrl:string,account?:Debrid|null):Record<string,string>|undefined{
+  // Only the built-in relative manifest is resolved against the configured
+  // engine. Installed extensions can use the same path on another origin.
+  if(sourceUrl!=='/api/extensions/torrentio/manifest.json')return undefined;
   const debrid=account===undefined?savedDebrid():account;
-  return debrid&&/\/api\/extensions\/torrentio\//.test(sourceUrl)?{'X-Hasimio-Debrid':`${debrid.provider}=${debrid.key}`}:undefined;
+  return debrid?{'X-Hasimio-Debrid':`${debrid.provider}=${debrid.key}`}:undefined;
 }
 export function debridName(debrid=savedDebrid()){return debridProviders.find(provider=>provider.id===debrid?.provider)?.name;}
 /**

@@ -5,7 +5,7 @@ import PosterImage,{ArtImage} from './PosterImage';
 import {backdropSources,posterSources} from './poster-artwork';
 import {episodeOrder,progressKey,restoreProgress,savedProgress,setWatched,type ProgressMap,type WatchTarget} from './playback-progress';
 import {formatWatchTime} from './watch-time';
-import {notify,setToastContainer} from './Toast';
+import {notify,watchSaveError,setToastContainer} from './Toast';
 import {
   achievementsSummary,
   nextAchievement,
@@ -1133,12 +1133,12 @@ export default function Achievements({
     const before={[key]:savedProgress(key)};
     const unlockedNow=nextWatched?newlyUnlockedAchievements(history,[item.entry.id],titles):[];
     const target:WatchTarget={key,titleKey:key,videoId:item.entry.id};
-    setWatched([target],nextWatched);
+    if(!setWatched([target],nextWatched))return watchSaveError();
     if(unlockedNow.length){
       pulseUnlocked(unlockedNow);
-      notify(formatUnlockToast(unlockedNow),()=>restoreProgress(before));
+      notify(formatUnlockToast(unlockedNow),()=>{if(!restoreProgress(before))watchSaveError();});
     }else{
-      notify(`${item.entry.title} marked as ${nextWatched?'watched':'unwatched'}`,()=>restoreProgress(before));
+      notify(`${item.entry.title} marked as ${nextWatched?'watched':'unwatched'}`,()=>{if(!restoreProgress(before))watchSaveError();});
     }
   };
 
@@ -1171,12 +1171,12 @@ export default function Achievements({
     if(!targets.length)return;
     const before=Object.fromEntries(targets.map(target=>[target.key,history[target.key]]));
     const unlockedNow=newlyUnlockedAchievements(history,addingIds,titles);
-    setWatched(targets,true);
+    if(!setWatched(targets,true))return watchSaveError();
     if(unlockedNow.length){
       pulseUnlocked(unlockedNow);
-      notify(formatUnlockToast(unlockedNow),()=>restoreProgress(before));
+      notify(formatUnlockToast(unlockedNow),()=>{if(!restoreProgress(before))watchSaveError();});
     }else{
-      notify(`Marked ${addingIds.length} ${addingIds.length===1?'title':'titles'} watched in ${label}`,()=>restoreProgress(before));
+      notify(`Marked ${addingIds.length} ${addingIds.length===1?'title':'titles'} watched in ${label}`,()=>{if(!restoreProgress(before))watchSaveError();});
     }
   };
 

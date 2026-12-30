@@ -9,7 +9,7 @@ const title={selection:'Selection',hover:'Hover',surface:'Playback surface'};
 const hints={selection:'Active tabs and filters',hover:'Pointed or focused rows',surface:'Sources and episode menus'};
 const isTV=isWebOS||isAndroidTV;
 const quick=['#287565','#7969a8','#a85a37','#b8cbd8','#212631'];
-export default function CustomAppearance({value={},palette,onSave}:{value?:CustomColors;palette:SourcePalette;onSave:(o:CustomColors)=>void}){
+export default function CustomAppearance({value={},palette,onSave}:{value?:CustomColors;palette:SourcePalette;onSave:(o:CustomColors)=>boolean}){
  const [expanded,expand]=useState(false),[draft,setDraft]=useState<CustomColors>({...value}),[notice,setNotice]=useState('');
  const [last,setLast]=useState(value);
  if(JSON.stringify(last)!==JSON.stringify(value)){setLast(value);setDraft({...value});}
@@ -39,7 +39,7 @@ export default function CustomAppearance({value={},palette,onSave}:{value?:Custo
    <div><span className="personal-selected" style={{...readableFill(sample.selection),borderColor:contrast(sample.selection,sample.surface)<3?ink(sample.surface):'transparent'}}><Check size={13}/> Selected</span>
    <span style={{...readableFill(sample.hover),borderColor:contrast(sample.hover,sample.surface)<3?ink(sample.surface):'transparent'}}>Hover</span><span className="personal-ordinary">Default</span></div>
   </div>
-  <div className="personal-actions"><button type="button" className="button primary" disabled={!dirty||invalid} onClick={()=>{onSave(normalized);setNotice('Colors saved.');}}>Apply colors</button>
+  <div className="personal-actions"><button type="button" className="button primary" disabled={!dirty||invalid} onClick={()=>{setNotice(onSave(normalized)?'Colors saved.':'');}}>Apply colors</button>
    <button type="button" className="button secondary" disabled={!Object.keys(draft).length} onClick={()=>{setDraft({});setNotice('Palette defaults previewed. Apply to save.');}}>Reset all</button>
    <small role="status" data-status-tone={notice==='Colors saved.'?'success':notice?'info':undefined}>{notice||(dirty?'Unsaved changes':'')}</small></div>
  </div>}</section>;

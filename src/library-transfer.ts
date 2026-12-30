@@ -1,4 +1,6 @@
 import { type Addon, type Meta, validateManifest } from './media';
+import { builtinSourceUrls } from './catalogs';
+import { providerMeta } from './provider-meta';
 
 // Libraries live in each site's own storage, so moving between a LAN copy and a hosted copy goes through a file.
 export const LIBRARY_FORMAT = 'hasimio-library';
@@ -8,16 +10,28 @@ export function exportLibrary(library: Meta[], addons: Addon[], now = new Date()
 }
 function addonUrl(url: unknown) {
   if (typeof url !== 'string') return false;
-  if (url.startsWith('/api/')) return true;
+  if (url.startsWith('/api/')) return builtinSourceUrls.includes(url);
   try { const parsed = new URL(url); return ['https:', 'http:'].includes(parsed.protocol) && !parsed.username && !parsed.password; } catch { return false; }
 }
-const validMeta = (m: unknown): m is Meta => Boolean(m) && typeof (m as Meta).id === 'string' && typeof (m as Meta).type === 'string' && typeof (m as Meta).name === 'string';
+function importedTitles(items: unknown): Meta[] {
+  if (!Array.isArray(items)) return [];
+  const titles: Meta[] = [];
+  for (const raw of items) {
+    if (typeof raw?.type !== 'string' || !raw.type.trim()) continue;
+    const meta = providerMeta(raw, raw.type);
+    if (!meta) continue;
+    if (typeof meta.sourceUrl !== 'string') delete meta.sourceUrl;
+    if (Number.isSafeInteger(raw.metadataFetchedAt) && raw.metadataFetchedAt >= 0 && raw.metadataFetchedAt <= Date.now()) meta.metadataFetchedAt = raw.metadataFetchedAt;
+    titles.push(meta);
+  }
+  return titles;
+}
 export function parseLibrary(text: string) {
   let data: Partial<LibraryFile>;
   try { data = JSON.parse(text); } catch { throw new Error('This file is not a Hasimio library export.'); }
   if (!data || data.format !== LIBRARY_FORMAT || data.version !== 1 || !Array.isArray(data.library)) throw new Error('This file is not a Hasimio library export.');
-  const library = data.library.filter(validMeta);
-  const watchLater = Array.isArray(data.watchLater) ? data.watchLater.filter(validMeta) : [];
+  const library = importedTitles(data.library);
+  const watchLater = importedTitles(data.watchLater);
   const addons = (Array.isArray(data.addons) ? data.addons : []).flatMap(a => {
     if (!a || a.builtin || !addonUrl(a.url)) return [];
     try { return [{ url: a.url, manifest: validateManifest(a.manifest), enabled: a.enabled !== false }]; } catch { return []; }

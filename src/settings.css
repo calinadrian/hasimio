@@ -1,0 +1,50 @@
+/* Keep one scroll area. Only the section picker changes on phones. */
+.app-settings.grouped-settings{
+  max-width:1100px;
+  display:grid;
+  grid-template-columns:224px minmax(0,1fr);
+  align-items:start;
+  column-gap:clamp(20px,3vw,44px);
+}
+.grouped-settings>.section-intro{grid-column:1/-1}
+.grouped-settings .settings-jump{display:none}
+.settings-nav{display:grid;gap:4px;position:sticky;top:calc(var(--topbar) + 32px)}
+.settings-nav button{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  min-height:46px;
+  padding:10px 14px;
+  border-radius:var(--h-radius-control);
+  text-align:left;
+  font-weight:550;
+  color:var(--h-text-muted);
+  font-size:15px;
+}
+.settings-nav button:hover{background:var(--h-hover);color:var(--h-hover-ink)}
+.settings-nav button[aria-pressed=true]{background:var(--h-selected);color:var(--h-selected-ink)}
+.settings-nav small{margin:18px 14px;color:var(--h-text-muted)}
+.settings-content,.settings-field{min-width:0}
+.settings-content>div+div{margin-top:20px}
+.grouped-settings .settings-content>div{margin-top:0}
+.grouped-settings .settings-card h2{font-size:20px;letter-spacing:-.025em}
+.grouped-settings .settings-card p{color:var(--h-text-secondary)}
+.grouped-settings .settings-field{grid-template-columns:1fr minmax(220px,46%);align-items:center;gap:16px}
+.grouped-settings .settings-field :is(select,input){width:100%;max-width:none;min-width:0}
+.settings-help{font-size:14px;color:var(--h-text-muted);border-top:1px solid var(--h-divider)}
+.settings-help summary{padding:14px 0 4px;cursor:pointer;font-weight:600}
+.settings-help p{padding:8px 0}
+@media(min-width:1000px){
+  :root[data-appearance] .grouped-settings .settings-content .settings-card{padding:24px;gap:20px}
+}
+@media(max-width:900px){
+  .app-settings.grouped-settings{display:block;max-width:760px}
+  .grouped-settings .settings-nav{display:none}
+  .grouped-settings>.section-intro{align-items:center;flex-wrap:wrap}
+  .grouped-settings .settings-jump{display:flex;max-width:100%}
+}
+@media(max-width:540px){
+  .grouped-settings .settings-field{grid-template-columns:minmax(0,1fr);gap:8px}
+  .grouped-settings .settings-jump{flex:1}
+  .grouped-settings .settings-card{grid-template-columns:minmax(0,1fr)}
+}

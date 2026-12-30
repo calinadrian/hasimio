@@ -14,18 +14,31 @@ export function manifestUrl(input: string) {
   if (!url.pathname.endsWith('/manifest.json')) url.pathname = url.pathname.replace(/\/$/, '') + '/manifest.json';
   url.hash = ''; return url.toString();
 }
+const strings = (value:unknown):value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
+const validResource = (r:Resource) => typeof r === 'string' || (typeof r?.name === 'string'
+  && (r.types == null || strings(r.types)) && (r.idPrefixes == null || strings(r.idPrefixes)));
+export function validCatalog(c:Manifest['catalogs'][number]) {
+  return typeof c?.id === 'string' && typeof c.type === 'string' && (c.name == null || typeof c.name === 'string')
+    && (c.extra == null || (Array.isArray(c.extra) && c.extra.every(extra => typeof extra?.name === 'string')));
+}
 export function validateManifest(value: unknown): Manifest {
   const m = value as Manifest;
-  if (!m || typeof m.id !== 'string' || typeof m.name !== 'string' || typeof m.version !== 'string' || !Array.isArray(m.resources) || !m.resources.every(r => typeof r === 'string' || (r && typeof r.name === 'string')) || !Array.isArray(m.types) || !m.types.every(t => typeof t === 'string')) throw new Error('This URL did not return a valid Stremio add-on manifest.');
-  const catalogs = Array.isArray(m.catalogs) ? m.catalogs.filter(c => typeof c.id === 'string' && typeof c.type === 'string') : [];
-  return { ...m, description: typeof m.description === 'string' ? m.description : '', catalogs };
+  if (!m || typeof m.id !== 'string' || typeof m.name !== 'string' || typeof m.version !== 'string'
+    || !Array.isArray(m.resources) || !m.resources.every(validResource) || !strings(m.types)
+    || (m.idPrefixes != null && !strings(m.idPrefixes))
+    || (m.catalogs != null && (!Array.isArray(m.catalogs) || !m.catalogs.every(validCatalog)))) {
+    throw new Error('This URL did not return a valid Stremio add-on manifest.');
+  }
+  return { ...m, description: typeof m.description === 'string' ? m.description : '', catalogs:m.catalogs ?? [] };
 }
 export function supports(addon: Addon, resource: string, type: string, id: string) {
   return addon.enabled && addon.manifest.resources.some(r => {
     const entry = typeof r === 'string' ? { name: r } : r;
     const types = entry.types ?? addon.manifest.types;
     const prefixes = entry.idPrefixes ?? addon.manifest.idPrefixes;
-    return entry.name === resource && types.includes(type) && (!prefixes?.length || prefixes.some(p => id.startsWith(p)));
+    // Older profiles may contain routing fields that weren't checked at install time.
+    return entry.name === resource && Array.isArray(types) && types.includes(type)
+      && (prefixes == null || (Array.isArray(prefixes) && (!prefixes.length || prefixes.some(p => id.startsWith(p)))));
   });
 }
 export function resourceUrl(base: string, resource: string, type: string, id: string, extras?: Record<string,string>) {
@@ -34,7 +47,8 @@ export function resourceUrl(base: string, resource: string, type: string, id: st
 }
 export async function getJson<T>(url: string, signal?: AbortSignal, timeoutMs = 15000, headers?: Record<string,string>): Promise<T> {
   const timeout = AbortSignal.timeout(timeoutMs);
-  const response = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout, ...(headers ? {headers} : {}) });
+  // Engine-only headers may contain private credentials. Never forward them through a redirect.
+  const response = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout, ...(headers ? {headers,redirect:'error'} : {}) });
   if (!response.ok) {
     // Hasimio Engine explains its own failures, such as a title index that is still being built.
     const detail = response.headers.get('content-type')?.includes('application/json') ? await response.json().then(body => typeof body?.error === 'string' ? body.error : '', () => '') : '';
@@ -68,15 +82,16 @@ export function datedVideos(meta: Meta): Video[] {
   return [...new Map(videos.filter(v => typeof v.id === 'string' && validRelease(v.released)).map(v => [v.id,v])).values()];
 }
 export function validRelease(value?: string): boolean {
-  // A year alone is not a release date. Never invent January 1 for unknown dates.
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T|$)/.test(value) && Number.isFinite(Date.parse(value));
+  // Date.parse silently rolls dates like February 30 into the next month.
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(T|$)/.test(value) || !Number.isFinite(Date.parse(value))) return false;
+  const day = Number(value.slice(8,10));
+  return day <= 28 || new Date(value.slice(0,10)).getUTCDate() === day;
 }
 /** When something comes out, or undefined without a real date. A date without a time starts at local midnight. */
 export function releaseTime(value?: string): number | undefined {
   if (!validRelease(value)) return undefined;
   if (value!.includes('T')) return Date.parse(value!);
-  const [y, m, d] = value!.split('-').map(Number);
-  return new Date(y, m - 1, d).getTime();
+  return Date.parse(value + 'T00:00:00');
 }
 /**
  * The episodes already out, from a series' episodes in watching order. An undated episode after a dated one
@@ -116,17 +131,34 @@ export function releaseCountdown(released: string, now = Date.now()): string | u
   return 'In ' + parts.filter(Boolean).join(', ');
 }
 export function calendarEvents(library: Meta[], month: Date) {
-  return library.flatMap(meta => datedVideos(meta).filter(v => {
-    const date = new Date(v.released!); return date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth();
-  }).map(video => ({ meta, video, day: new Date(video.released!).getDate() }))).sort((a,b) => Date.parse(a.video.released!) - Date.parse(b.video.released!));
+  const start = new Date(month.getFullYear(),month.getMonth(),1).getTime();
+  const end = new Date(month.getFullYear(),month.getMonth()+1,1).getTime();
+  const events = [];
+  for (const meta of library) {
+    for (const video of datedVideos(meta)) {
+      const time = releaseTime(video.released)!;
+      if (time >= start && time < end) events.push({meta,video,day:new Date(time).getDate(),time});
+    }
+  }
+  return events.sort((a,b) => a.time-b.time);
+}
+export function releaseRange(meta: Meta, now = Date.now()) {
+  let next:Video|undefined, last:Video|undefined, nextTime = Infinity, lastTime = -Infinity;
+  for (const video of datedVideos(meta)) {
+    const time = releaseTime(video.released)!;
+    if (time >= now && time < nextTime) { next = video; nextTime = time; }
+    if (time > lastTime) { last = video; lastTime = time; }
+  }
+  return {next,last,nextTime};
 }
 export function nextRelease(meta: Meta, now = Date.now()) {
-  return datedVideos(meta).filter(v => Date.parse(v.released!) >= now).sort((a,b) => Date.parse(a.released!) - Date.parse(b.released!))[0];
+  return releaseRange(meta,now).next;
 }
 export function defaultEpisode(meta: Meta, now = Date.now()) {
   const episodes = meta.videos?.filter(v => v.episode != null) ?? [];
-  return episodes.find(v => v.season !== 0 && validRelease(v.released) && Date.parse(v.released!) <= now)
-    ?? episodes.find(v => validRelease(v.released) && Date.parse(v.released!) <= now)
+  const released = (v:Video) => (releaseTime(v.released) ?? Infinity) <= now;
+  return episodes.find(v => v.season !== 0 && released(v))
+    ?? episodes.find(released)
     ?? episodes.find(v => !validRelease(v.released));
 }
 export function episodeLabel(meta: Meta, video: Video) {

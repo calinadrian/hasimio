@@ -14,7 +14,7 @@ import {playsThroughEngine} from './debrid';
 import {cachedStreams,forgetStreams,storeStreams,streamCacheKey} from './stream-cache';
 import {backdropSources,posterSources,useImage} from './poster-artwork';
 import {preferredQualityFor,qualityKind} from './preferences';
-import {type CardProgress,type ProgressMap,type WatchTarget,episodesBefore,nextEpisodeToWatch,progressKey,restoreProgress,savedProgress,setWatched} from './playback-progress';
+import {type CardProgress,type ProgressMap,type WatchTarget,episodesBefore,nextEpisodeToWatch,playbackHistory,progressKey,restoreProgress,savedProgress,setWatched} from './playback-progress';
 import {rankSources,usableSource} from './stream-options';
 import {subscribeTrackChanges,trackRevision} from './playback-tracks';
 import {useQuickTrackInspection} from './source-inspection';
@@ -22,7 +22,7 @@ import {QUICK_PLAY_GRACE_MS,type PlaybackAttempt,type PlaybackStartup,playbackSo
 import {adjacentEpisodes} from './next-episode';
 import {similarSource,similarTitles} from './recommendations';
 import {isWebOS} from './webos/platform';
-import {isAndroidArm32} from './android/platform';
+import {isAndroidArm32,isAndroidTV} from './android/platform';
 import {prefetchLiveSeeders,useLiveSeeders,withLiveSeeders} from './webos/live-seeders';
 import Poster from './Poster';
 import PosterImage from './PosterImage';
@@ -33,7 +33,7 @@ import {isUpcomingEpisode,watchableEpisodes,hasWatchProgress} from './episode-wa
 import PlaybackLoading from './PlaybackLoading';
 import StreamPicker,{type EpisodeWait} from './StreamPicker';
 import {TitleCast,type Person} from './People';
-import {notify,setToastContainer} from './Toast';
+import {notify,watchSaveError,setToastContainer} from './Toast';
 
 const Player=React.lazy(()=>import('./Player'));
 const TorrentPlayer=React.lazy(()=>import('./TorrentPlayer'));
@@ -153,7 +153,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     setStreamsFor('');
     setToastContainer(null);
     // TV: return to the poster (or button) the title was opened from.
-    if(isWebOS){
+    if(isWebOS||isAndroidTV){
       const back=opener.current;opener.current=null;
       requestAnimationFrame(()=>{if(back?.isConnected&&!dialog.current?.open)back.focus({preventScroll:true});});
     }
@@ -246,7 +246,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
       if(request!==streamRequest.current)return;
       setStreams(state.streams);setStreamLoading(state.pending>0);
       if(state.pending===0&&!state.failed.length)storeStreams(cacheKey,state.streams);
-      setStreamError(state.pending===0&&state.failed.length?`Couldn’t reach ${state.failed.join(', ')}. Retry to check again.`:'');
+      setStreamError(state.pending===0&&state.failed.length?`Couldn’t load sources from ${state.failed.join(', ')}. Retry to check again.`:'');
     });
     return()=>controller.abort();
     // Keyed by what is searched: when an anime's seasons merge, the title's ID can change while the episode
@@ -365,17 +365,19 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     if(id&&(!video||isUpcomingEpisode(video)))return;
     const target=watchTarget(id);if(!target)return;
     const before={[target.key]:savedProgress(target.key)},label=id?target.episodeLabel:selected.name;
-    setWatched([target],watched);notify(`${label} marked as ${watched?'watched':'unwatched'}`,()=>restoreProgress(before));
+    if(!setWatched([target],watched))return watchSaveError();
+    notify(`${label} marked as ${watched?'watched':'unwatched'}`,()=>{if(!restoreProgress(before))watchSaveError();});
   }
   function changeEpisodesWatched(videos:NonNullable<Meta['videos']>,watched:boolean,scope?:string){
     const meta=selected;if(!meta)return;
     const targets=watchableEpisodes(videos).map(v=>({key:progressKey(meta.type,v.id),titleKey:progressKey(meta.type,meta.id),videoId:v.id,episodeLabel:episodeLabel(meta,v)}));
-    const entries=targets.map(target=>({target,previous:savedProgress(target.key)})).filter(({previous})=>watched?!previous?.completed:hasWatchProgress(previous));
+    const current=playbackHistory();
+    const entries=targets.map(target=>({target,previous:current[target.key]})).filter(({previous})=>watched?!previous?.completed:hasWatchProgress(previous));
     if(!entries.length)return;
     const before=Object.fromEntries(entries.map(({target,previous})=>[target.key,previous]));
-    setWatched(entries.map(({target})=>target),watched);
+    if(!setWatched(entries.map(({target})=>target),watched))return watchSaveError();
     const count=entries.length,label=scope?scope+': ':'';
-    notify(`${label}${count} ${count===1?'episode':'episodes'} marked as ${watched?'watched':'unwatched'}`,()=>restoreProgress(before));
+    notify(`${label}${count} ${count===1?'episode':'episodes'} marked as ${watched?'watched':'unwatched'}`,()=>{if(!restoreProgress(before))watchSaveError();});
   }
   function markPreviousWatched(id?:string){if(selected)changeEpisodesWatched(id?episodesBefore(selected,id):selected.videos??[],true,id?'Earlier episodes':'Entire series');}
   function markAllUnwatched(){if(selected)changeEpisodesWatched(selected.videos??[],false,'Entire series');}

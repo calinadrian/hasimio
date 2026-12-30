@@ -15,7 +15,8 @@ export type ProgressMap=Record<string,PlaybackProgress>;
 export type WatchTarget={key:string;titleKey?:string;videoId?:string;episodeLabel?:string};
 export const progressLimit=500;
 export const newestFirst=(a:[string,PlaybackProgress],b:[string,PlaybackProgress])=>b[1].updatedAt-a[1].updatedAt||(a[0]<b[0]?-1:a[0]>b[0]?1:0);
-export function progressSnapshot(){try{const history=profileStorage.getItem(storageKey)??'{}',live=profileStorage.getItem(liveKey);return live?history+liveMark+live:history;}catch{return '{}';}}
+function storedSnapshot(){const history=profileStorage.getItem(storageKey)??'{}',live=profileStorage.getItem(liveKey);return live?history+liveMark+live:history;}
+export function progressSnapshot(){try{return storedSnapshot();}catch{return '{}';}}
 export function subscribeProgress(changed:()=>void){
   const storage=(event:StorageEvent)=>{if(event.key===scopedStorageKey(storageKey)||event.key===scopedStorageKey(liveKey)||event.key===null)changed();};
   window.addEventListener(progressEvent,changed);window.addEventListener('storage',storage);
@@ -26,12 +27,9 @@ export function subscribeProgress(changed:()=>void){
 // restart, while bookmarks dropped by the capacity limit simply disappear.
 export const removalLifetime=90*24*60*60*1000;
 type StoredProgress=Record<string,PlaybackProgress|number>;
-export function readProgress(snapshot:string,includeRemovals:true):StoredProgress;
-export function readProgress(snapshot:string,includeRemovals:false):ProgressMap;
-export function readProgress(snapshot:string,includeRemovals:boolean):StoredProgress {
-  try {
+function parseHistory(snapshot:string,includeRemovals:boolean):StoredProgress {
     const cut=snapshot.indexOf(liveMark),value=JSON.parse(cut<0?snapshot:snapshot.slice(0,cut));
-    if(!value||typeof value!=='object'||Array.isArray(value))return {};
+    if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid watch history.');
     const history=Object.fromEntries(Object.entries(value).filter(([,item])=>
       validProgress(item)||(includeRemovals&&typeof item==='number'&&item>Date.now()-removalLifetime)
     )) as StoredProgress;
@@ -43,10 +41,24 @@ export function readProgress(snapshot:string,includeRemovals:boolean):StoredProg
       if(savedAt===undefined||live.entry.updatedAt>=savedAt)history[live.key]=live.entry;
     }
     return history;
-  }catch{return {};}
+}
+export function readProgress(snapshot:string,includeRemovals:true):StoredProgress;
+export function readProgress(snapshot:string,includeRemovals:false):ProgressMap;
+export function readProgress(snapshot:string,includeRemovals:boolean):StoredProgress {
+  try{return parseHistory(snapshot,includeRemovals);}catch{
+    // Keep an independently saved resume point available while the main
+    // history is unreadable. Writes and sync always use the strict parser.
+    const cut=snapshot.indexOf(liveMark);
+    const live=cut<0?undefined:livePosition(snapshot.slice(cut+1));
+    return live?{[live.key]:live.entry}:{};
+  }
+}
+export function progressForSync(){
+  try{return parseHistory(storedSnapshot(),true);}
+  catch{throw Error('Could not read watch history on this device. Check device storage, then try Sync now.');}
 }
 export function playbackHistory(snapshot=progressSnapshot()):ProgressMap {return readProgress(snapshot,false);}
-function validProgress(item:unknown):item is PlaybackProgress {
+export function validProgress(item:unknown):item is PlaybackProgress {
   const p=item as PlaybackProgress;
   return !!p&&Number.isFinite(p.position)&&p.position>=0&&Number.isFinite(p.duration)&&p.duration>0&&Number.isFinite(p.updatedAt)&&typeof p.completed==='boolean';
 }
@@ -70,21 +82,42 @@ export function saveProgress(key:string,position:number,duration:number,details:
       const current=profileStorage.getItem(liveKey);
       if(current===null||livePosition(current)?.key===key){profileStorage.setItem(liveKey,JSON.stringify({key,entry}));if(typeof window!=='undefined')window.dispatchEvent(new Event(progressEvent));return;}
     }
-    const all=readProgress(progressSnapshot(),true);
+    let all:StoredProgress;
+    try{all=parseHistory(storedSnapshot(),true);}
+    catch{
+      // Avoid replacing a damaged history with a single bookmark.
+      const current=profileStorage.getItem(liveKey);
+      if(current===null||livePosition(current)?.key===key){
+        profileStorage.setItem(liveKey,JSON.stringify({key,entry}));
+        if(typeof window!=='undefined')window.dispatchEvent(new Event(progressEvent));
+      }
+      return;
+    }
     all[key]=entry;
     persistHistory(all);
   }catch{/* Playback continues if browser storage is blocked or full. */}
 }
+// Clearing a long series can create hundreds of zero-position records in one go.
+// Prefer resumable positions, then the newest resets. Local and sync storage must
+// agree on which entries fit, even when several share a timestamp.
+export function bookmarkOverflow(entries:[string,PlaybackProgress][]) {
+  const unfinished=entries.filter(([,p])=>!p.completed);
+  if(unfinished.length<=progressLimit)return [];
+  return unfinished.sort((a,b)=>Number(a[1].position===0)-Number(b[1].position===0)||newestFirst(a,b)).slice(progressLimit);
+}
 function persistHistory(all:StoredProgress) {
-  // Keep completed history for watched totals, while bounding unfinished bookmarks.
-  let unfinished=0;
   const deleted:Record<string,number>={};
   const bookmarks:[string,PlaybackProgress][]=[];
   for(const [key,entry] of Object.entries(all)){
     if(typeof entry==='number')deleted[key]=entry;
     else bookmarks.push([key,entry]);
   }
-  const recent=bookmarks.sort(newestFirst).filter(([,p])=>p.completed||unfinished++<progressLimit);
+  const overflow=bookmarkOverflow(bookmarks);
+  // An absent bookmark is not a deletion to sync. Keep the explicit reset as a
+  // small removal so a stale completed copy on another device cannot return.
+  for(const [key,p] of overflow)if(p.position===0)deleted[key]=p.updatedAt;
+  const evicted=new Set(overflow.map(([key])=>key));
+  const recent=bookmarks.filter(([key])=>!evicted.has(key)).sort(newestFirst);
   profileStorage.setItem(storageKey,JSON.stringify({...deleted,...Object.fromEntries(recent)}));
   dropLivePosition();
   if(typeof window!=='undefined')window.dispatchEvent(new Event(progressEvent));
@@ -95,7 +128,7 @@ export const endCreditsFrom=(duration:number)=>duration-Math.min(duration*0.1,48
 // when something changed, so the upgrade also reaches synced devices. Short clips are left alone.
 export function upgradeCreditsBookmarks() {
   try{
-    const all=readProgress(progressSnapshot(),true);let changed=false;
+    const all=parseHistory(storedSnapshot(),true);let changed=false;
     for(const [key,p] of Object.entries(all)){
       if(typeof p==='number'||p.completed||p.manual||p.position<=0||p.duration<120||p.position<endCreditsFrom(p.duration))continue;
       all[key]={...p,completed:true};changed=true;
@@ -107,9 +140,9 @@ export function upgradeCreditsBookmarks() {
 
 // Marking watched does not invent a runtime; keep a known one so resuming still starts at the beginning.
 export function setWatched(targets:WatchTarget[],watched=true) {
-  if(!targets.length)return;
+  if(!targets.length)return false;
   try{
-    const all=readProgress(progressSnapshot(),true),updatedAt=Date.now();
+    const all=parseHistory(storedSnapshot(),true),updatedAt=Date.now();
     for(const target of targets){
       if(!target.key)continue;
       const stored=all[target.key];
@@ -125,23 +158,25 @@ export function setWatched(targets:WatchTarget[],watched=true) {
       all[target.key]={position:duration,duration,updatedAt,completed:true,manual:existing?.completed?existing.manual:true,titleKey:target.titleKey??existing?.titleKey,videoId:target.videoId??existing?.videoId,episodeLabel:target.episodeLabel??existing?.episodeLabel};
     }
     persistHistory(all);
-  }catch{/* The library keeps working when storage is blocked or full. */}
+    return true;
+  }catch{return false;}
 }
 // Undo restores the exact earlier bookmarks instead of guessing what was watched before.
 export function restoreProgress(entries:Record<string,PlaybackProgress|undefined>) {
   try{
-    const all=readProgress(progressSnapshot(),true);
+    const all=parseHistory(storedSnapshot(),true);
     for(const [key,progress] of Object.entries(entries)){
       if(progress)all[key]=progress;
       else if(all[key]!==undefined)all[key]=Date.now();
     }
     persistHistory(all);
-  }catch{/* The toast still closes when storage is unavailable. */}
+    return true;
+  }catch{return false;}
 }
 // Episode IDs already identify their title, and an anime season watched before its series was merged has an older title key.
-export function lastPlayedEpisode(videoIds:string[]) {
+export function lastPlayedEpisode(videoIds:string[],history=playbackHistory()) {
   const ids=new Set(videoIds);
-  return Object.values(playbackHistory()).filter(p=>p.videoId&&ids.has(p.videoId)&&!p.manual).sort((a,b)=>b.updatedAt-a.updatedAt)[0]?.videoId;
+  return Object.values(history).filter(p=>p.videoId&&ids.has(p.videoId)&&!p.manual&&(p.completed||p.position>0)).sort((a,b)=>b.updatedAt-a.updatedAt)[0]?.videoId;
 }
 // Progress saved against one anime season counts toward the merged series. Stored history stays untouched.
 export function canonicalHistory(history:ProgressMap,metas:Meta[]):ProgressMap {
@@ -159,15 +194,20 @@ export function canonicalHistory(history:ProgressMap,metas:Meta[]):ProgressMap {
 }
 const seasonRank=(season:number|undefined)=>season==null?-1:season===0?Number.MAX_SAFE_INTEGER:season;
 export const episodeOrder=(a:Video,b:Video)=>seasonRank(a.season)-seasonRank(b.season)||(a.episode??0)-(b.episode??0);
-// Reopening a series resumes real playback first, then falls in after the last episode checked by hand.
+// Use the same history snapshot as the card that opened the title. A finished
+// episode advances within its own group, without auto-selecting a future release.
 export function nextEpisodeToWatch(meta:Meta,history:ProgressMap):string|undefined {
   const ordered=(meta.videos??[]).filter(v=>v.episode!=null).sort(episodeOrder);
-  const played=lastPlayedEpisode(ordered.map(v=>v.id));
-  if(played)return played;
+  if(!ordered.length)return;
+  const available=releasedEpisodes(ordered,Date.now(),meta.metadataPartial);
+  const played=lastPlayedEpisode(available.map(v=>v.id),history);
+  if(played&&!history[progressKey(meta.type,played)]?.completed)return played;
+  const regular=available.filter(v=>v.season!==0);
+  const episodes=regular.length?regular:available;
   let lastWatched=-1;
-  ordered.forEach((video,index)=>{if(history[progressKey(meta.type,video.id)]?.completed)lastWatched=index;});
-  if(lastWatched<0)return;
-  return ordered[lastWatched+1]?.id??ordered[lastWatched].id;
+  episodes.forEach((video,index)=>{if(history[progressKey(meta.type,video.id)]?.completed)lastWatched=index;});
+  if(lastWatched<0)return played;
+  return episodes[lastWatched+1]?.id??episodes[lastWatched].id;
 }
 // Episodes shown above this one, including earlier seasons. Specials stay in their own group
 // so checking a special never marks the whole numbered run watched.

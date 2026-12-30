@@ -7,6 +7,35 @@ function fakeUpdater() {
   return Object.assign(emitter,{autoDownload:false,autoInstallOnAppQuit:false,autoRunAppAfterInstall:false,checkForUpdates:vi.fn(),quitAndInstall:vi.fn()});
 }
 describe('desktop updates',()=>{
+  it('never checks or installs automatically for a manual Mac build',async()=>{
+    const updater=fakeUpdater();
+    const updates=createUpdates({current:'1.0.1',updater,manual:true});
+    expect(updates.check()).toEqual({current:'1.0.1',status:'manual'});
+    await Promise.resolve();
+    expect(updater.checkForUpdates).not.toHaveBeenCalled();
+    expect(updater.autoDownload).toBe(false);
+    expect(updater.autoInstallOnAppQuit).toBe(false);
+    updater.emit('update-downloaded',{version:'1.0.2'});
+    updates.install();
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+    expect(updates.get().status).toBe('manual');
+  });
+  it('offers the official releases link only on the manual Mac panel',async()=>{
+    vi.stubGlobal('hasimioDesktop',{});
+    try{
+      const {createElement}=await import('react');
+      const {renderToStaticMarkup}=await import('react-dom/server');
+      const {UpdatePanel}=await import('../src/DesktopUpdates.tsx');
+      const panel=status=>renderToStaticMarkup(createElement(UpdatePanel,{state:{current:'1.0.1',status}}));
+      const manual=panel('manual');
+      expect(manual).toContain('href="https://github.com/calinadrian/hasimio/releases"');
+      expect(manual).toContain('target="_blank"');
+      expect(manual).toContain('updates manually');
+      expect(manual).not.toContain('Check for updates');
+      expect(panel('idle')).toContain('Check for updates');
+      expect(panel('idle')).not.toContain('View Mac downloads');
+    }finally{vi.unstubAllGlobals();}
+  });
   it('stays in dev mode without an updater',()=>{const updates=createUpdates({current:'0.1.0'});expect(updates.check().status).toBe('dev');updates.install();expect(updates.get().status).toBe('dev');});
   it('downloads automatically and installs only once ready',()=>{
     const updater=fakeUpdater(),published=[],beforeInstall=vi.fn();

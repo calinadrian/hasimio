@@ -1,14 +1,52 @@
-import { describe, expect, it } from 'vitest';
-import { manifestUrl, resourceUrl, validateManifest, supports, demoAddon, calendarEvents, safeHttp, releaseTime, releasedEpisodes, type Video } from './media';
+import { describe, expect, it, vi } from 'vitest';
+import { getJson, manifestUrl, resourceUrl, validateManifest, supports, demoAddon, calendarEvents, defaultEpisode, nextRelease, safeHttp, releaseTime, releasedEpisodes, type Video } from './media';
 describe('add-on protocol', () => {
+  it('disallows redirects only when sending private engine headers',async()=>{
+    const fetch = vi.fn(async (_url:string,_options:RequestInit)=>Response.json({}));
+    vi.stubGlobal('fetch',fetch);
+    try {
+      const headers = {'X-Hasimio-Debrid':'test-only'};
+      await getJson('https://example.org/streams',undefined,500,headers);
+      await getJson('https://example.org/catalog');
+      expect(fetch.mock.calls[0][1]).toMatchObject({headers,redirect:'error'});
+      expect(fetch.mock.calls[1][1].redirect).toBeUndefined();
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('encodes multi-word searches for the Stremio path protocol',()=>{expect(resourceUrl('https://example.org/manifest.json','catalog','movie','top',{search:'Big Buck Bunny'})).toBe('https://example.org/catalog/movie/top/search=Big%20Buck%20Bunny.json');});
   it('normalizes manifest addresses and rejects unsafe protocols', () => { expect(manifestUrl('stremio://example.org/config')).toBe('https://example.org/config/manifest.json'); expect(() => manifestUrl('javascript:alert(1)')).toThrow(); expect(() => manifestUrl('https://user:secret@example.org/manifest.json')).toThrow(); });
   it('preserves configured paths and query parameters while encoding IDs', () => { const url = resourceUrl('https://example.org/token/manifest.json?key=abc','stream','series','tt123:1:2'); expect(url).toBe('https://example.org/token/stream/series/tt123%3A1%3A2.json?key=abc'); });
   it('honors resource-level types and prefixes', () => { const addon = {...demoAddon,manifest:{...demoAddon.manifest,resources:[{name:'stream',types:['series'],idPrefixes:['tt']}]}}; expect(supports(addon,'stream','series','tt123:1:2')).toBe(true); expect(supports(addon,'stream','movie','tt123')).toBe(false); expect(supports({...addon,enabled:false},'stream','series','tt123')).toBe(false); });
   it('rejects malformed manifests and safely defaults absent catalogs', () => { expect(() => validateManifest({id:'bad'})).toThrow(); expect(validateManifest({...demoAddon.manifest,catalogs:undefined}).catalogs).toEqual([]); });
+  it('rejects invalid routing fields before an extension can break Discover or playback', () => {
+    for (const fields of [
+      {idPrefixes:'tt'},
+      {resources:[{name:'meta',types:{series:true}}]},
+      {resources:[{name:'stream',idPrefixes:'tt'}]},
+      {catalogs:[{id:'top',type:'movie',extra:{name:'search'}}]},
+      {catalogs:[{id:'top',type:'movie',extra:[null]}]},
+    ]) expect(() => validateManifest({...demoAddon.manifest,...fields})).toThrow(/manifest/);
+  });
   it('excludes unsafe external links', () => { expect(safeHttp('javascript:alert(1)')).toBeUndefined(); expect(safeHttp('https://example.org/movie.mp4')).toBe('https://example.org/movie.mp4'); });
 });
 describe('episode calendar', () => {
+  it('keeps date-only episodes on the local day across month boundaries and opens them at local midnight', () => {
+    const midnight = new Date(2026, 10, 1).getTime();
+    const episode = {id:'a', season:1, episode:1, released:'2026-11-01'};
+    const show = {id:'tt1', type:'series', name:'A series', videos:[episode]};
+    expect(calendarEvents([show], new Date(2026, 9, 1))).toEqual([]);
+    expect(calendarEvents([show], new Date(midnight))).toMatchObject([{day:1,video:episode}]);
+    expect(nextRelease(show, midnight - 1)).toEqual(episode);
+    expect(nextRelease(show, midnight + 1)).toBeUndefined();
+    expect(defaultEpisode(show, midnight - 1)).toBeUndefined();
+    expect(defaultEpisode(show, midnight)).toEqual(episode);
+  });
+  it('sorts a date-only episode before a timed release on the same local day', () => {
+    const day = new Date(2026, 10, 1);
+    const videos = [{id:'b', released:new Date(day.getTime()+60000).toISOString()}, {id:'a', released:'2026-11-01'}];
+    const show = {id:'tt1', type:'series', name:'Show', videos};
+    expect(calendarEvents([show],day).map(event => event.video.id)).toEqual(['a','b']);
+    expect(nextRelease(show,day.getTime() - 1)?.id).toBe('a');
+  });
   it('uses actual episode release dates and the selected month', () => { const events = calendarEvents([{id:'tt1',type:'series',name:'A series',videos:[{id:'a',season:1,episode:1,released:'2026-10-15T12:00:00Z'},{id:'b',season:1,episode:2,released:'2026-11-01T12:00:00Z'},{id:'c',season:1,episode:3}]}],new Date(2026,9,1)); expect(events).toHaveLength(1); expect(events[0].day).toBe(15); expect(events[0].video.id).toBe('a'); });
 });
 describe('episode releases', () => {
@@ -20,6 +58,8 @@ describe('episode releases', () => {
     expect(releaseTime('2026-11-25T02:00:00.000Z')).toBe(Date.UTC(2026, 10, 25, 2));
     expect(releaseTime('2026-11-25')).toBe(new Date(2026, 10, 25).getTime());
     expect(releaseTime('2027')).toBeUndefined();
+    expect(releaseTime('2027-02-29')).toBeUndefined();
+    expect(releaseTime('2028-02-29')).toBe(new Date(2028,1,29).getTime());
     expect(releaseTime(undefined)).toBeUndefined();
   });
   it('treats an announced episode without a date as not out yet', () => {

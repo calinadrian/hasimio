@@ -11,7 +11,7 @@
     "url": "https://github.com/calinadrian/hasimio.git"
   },
   "main": "electron/main.mjs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -44,6 +44,7 @@
     "test:torrentclaw": "node scripts/torrentclaw-smoke.mjs",
     "test:inspections": "node scripts/inspection-smoke.mjs",
     "test:player": "node scripts/player-smoke.mjs",
+    "test:controls": "node scripts/remote-controls-smoke.mjs --electron",
     "auth:ext": "node scripts/ext-auth.mjs"
   },
   "dependencies": {

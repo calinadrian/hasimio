@@ -230,7 +230,14 @@ try{
         // Native ended and the HLS event can both arrive for one episode.
         await win.loadURL(${JSON.stringify(url+'?complete')});
         await until('document.querySelector("video")?.currentTime>0.2');
-        await js('document.querySelector("video").currentTime=38');
+        const bookmark='JSON.parse(localStorage.getItem("hasimio:playback-progress:v1")||"{}")["series:fixture:1"]';
+        await js('document.querySelector("video").pause();document.querySelector("video").currentTime=12');
+        await until('!document.querySelector("video").seeking&&'+bookmark+'?.position>=11.9');
+        await js('document.querySelector("video").currentTime=0');
+        await until('!document.querySelector("video").seeking&&document.querySelector("video").currentTime===0');
+        assert.equal(await js(bookmark+'.position'),0,'A paused seek back to the start must clear the old resume point');
+        console.log('PASS: Seeking back to zero while paused clears the old resume point.');
+        await js('document.querySelector("video").currentTime=38;document.querySelector("video").play()');
         await until('window.advanced===1');
         await sleep(350);
         assert.equal(await js('window.advanced'),1);

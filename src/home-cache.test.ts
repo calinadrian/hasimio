@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {cachedHomeRows,cachedRow,mergeRows,storeHomeRows} from './home-cache';
+import {cachedHomeRows,cachedRow,mergeRows,offlineRows,storeHomeRows} from './home-cache';
 import {kitsu,titles,type CatalogRow} from './catalogs';
 import type {Addon,Meta} from './media';
 
@@ -48,6 +48,13 @@ describe('home rows from the last visit',()=>{
 describe('merging fresh rows into the shelves on screen',()=>{
   const keys=['one','two','three'];
   const row=(key:string,ids:string[],extra:Partial<CatalogRow>={})=>({...rowFor(titles,0,ids.map(id=>meta(id))),key,...extra});
+  it('retains the newest browsed rows through an offline refresh and skips disabled catalogs',()=>{
+    const browsed=[row('one',['new','page2']),row('disabled',['old'])];
+    const saved=[row('one',['old']),row('three',['cached'])];
+    const fallback=offlineRows(keys,browsed,saved);
+    expect(fallback.map(plain)).toEqual([{key:'one',items:['new','page2']},{key:'three',items:['cached']}]);
+    expect(fallback.every(item=>cachedRow(item)&&!item.hasMore)).toBe(true);
+  });
   it('replaces each shelf in place as its catalog answers and keeps the others until they do',()=>{
     const previous=[row('one',['old1']),row('two',['old2']),row('three',['old3'])];
     const fresh=new Map([['two',row('two',['new2'])]]);

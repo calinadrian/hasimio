@@ -86,6 +86,30 @@ describe('offline device merging',()=>{
     expect(list[0].description).toBe('Local details');
     expect(localValues()['library:series:tt2']).toEqual({id:'tt2',type:'series',name:'Next Show'});
   });
+  it('does not re-add a removed legacy Watch later title on the next transfer',()=>{
+    const now=Date.now(),title={id:'tt1',type:'movie',name:'Saved'};
+    const legacy=captureChanges(emptyDocument(),a,{},{'watchlater:movie:tt1':title},now);
+    applyDocument(legacy);
+    const removed=captureChanges(legacy,b,localValues(),{},now+10);
+    const synced=compactDocument(mergeDocuments(legacy,removed),now+20);
+    applyDocument(synced);
+    expect(JSON.parse(storage.get('hasimio:library')!)).toEqual([]);
+    expect(synced.records['watchlater:movie:tt1'].value).toBeNull();
+    expect(compactDocument(synced,now+91*86400000).records).toEqual({});
+    const readded=captureChanges(legacy,a,{},{'watchlater:movie:tt1':title},now+30);
+    applyDocument(compactDocument(mergeDocuments(synced,readded),now+40));
+    expect(JSON.parse(storage.get('hasimio:library')!)).toEqual([title]);
+  });
+  it('keeps real resume positions and removal records when devices each reset half a long series',()=>{
+    const now=Date.now();
+    const resets=(offset:number)=>Object.fromEntries(Array.from({length:300},(_,i)=>['progress:series:tt1:1:'+(offset+i),{position:0,duration:1,completed:false,updatedAt:now}]));
+    const first=captureChanges(emptyDocument(),a,{},{...resets(0),'progress:movie:tt2':{position:12,duration:120,updatedAt:now-1000,completed:false}},now);
+    const second=captureChanges(emptyDocument(),b,{},resets(300),now);
+    const merged=compactDocument(mergeDocuments(first,second),now);
+    expect(merged.records['progress:movie:tt2'].value).toMatchObject({position:12});
+    expect(Object.values(merged.records).filter(record=>(record.value as {completed:string}).completed==='removed')).toHaveLength(101);
+    expect(compactDocument(merged,now)).toEqual(merged);
+  });
   it('retains explicit progress deletions for offline peers and expires them after 90 days',()=>{
     const day=86400000,stamp=100*day;
     const key='progress:movie:test';

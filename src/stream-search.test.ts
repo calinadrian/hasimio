@@ -22,6 +22,37 @@ describe('progressive source search',()=>{
     await searchStreams([yts,torrentio],'movie','tt123',new AbortController().signal,state=>states.push(state));
     expect(states.at(-1)).toMatchObject({pending:0,failed:['YTS'],streams:[{name:'fast'}]});
   });
+  it('keeps good rows from a mixed response without letting malformed metadata reach the player',async()=>{
+    const url='https://example.com/film.mp4',infoHash='1'.repeat(40);
+    const streams=[
+      null,3,[],{}, {infoHash:123}, {infoHash:'invalid'}, {infoHash,fileIdx:-1},
+      {url,infoHash:123,title:{},name:false,provider:[],alsoFrom:'bad',subtitleTrack:{url,language:3},sizeBytes:-4},
+      {infoHash,fileIdx:0,seeders:4,alsoFrom:['Source B',{}],filename:'film.mkv'},
+      {infoHash,seeders:7,alsoFrom:{}},
+    ];
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({streams})));
+    const states:StreamSearchState[]=[];
+    await searchStreams([yts],'movie','tt123',new AbortController().signal,state=>states.push(state));
+    expect(states.at(-1)).toEqual({pending:0,failed:[],streams:[
+      {url},{infoHash,fileIdx:0,seeders:7,alsoFrom:['Source B'],filename:'film.mkv'},
+    ]});
+  });
+  it('reports an entirely malformed provider while still publishing working providers',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async(url:string)=>url.includes('/yts/')?Response.json({streams:[null,{infoHash:123}]}):response('fast')));
+    const states:StreamSearchState[]=[];
+    await searchStreams([yts,torrentio],'movie','tt123',new AbortController().signal,state=>states.push(state));
+    expect(states.at(-1)).toMatchObject({pending:0,failed:['YTS'],streams:[{name:'fast'}]});
+  });
+  it('preserves direct, external and YouTube sources and valid attached subtitles',async()=>{
+    const streams=[
+      {url:'https://example.com/film.mkv',debrid:'cached',subtitleTrack:{url:'https://example.com/film.vtt',label:'Romanian',language:'ron'}},
+      {externalUrl:'https://example.com/watch'}, {ytId:'test-video_id'},
+    ];
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({streams})));
+    const states:StreamSearchState[]=[];
+    await searchStreams([torrentio],'movie','tt123',new AbortController().signal,state=>states.push(state));
+    expect(states.at(-1)).toEqual({pending:0,failed:[],streams});
+  });
   it('stops publishing after navigation aborts the search',async()=>{
     let finish!:(value:Response)=>void;
     vi.stubGlobal('fetch',vi.fn(()=>new Promise<Response>(resolve=>{finish=resolve;})));

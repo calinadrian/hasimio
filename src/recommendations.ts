@@ -1,5 +1,6 @@
 import {englishMeta} from './english-meta';
-import {getJson,resourceUrl,type Addon,type Meta} from './media';
+import {getJson,resourceUrl,validCatalog,type Addon,type Meta} from './media';
+import {providerMeta} from './provider-meta';
 import {newestFirst,progressKey,type ProgressMap} from './playback-progress';
 
 // Recommendations come from catalogs named `similar` whose required `similar` extra is the title to match,
@@ -8,8 +9,8 @@ const cache=new Map<string,Meta[]>();
 const cacheLimit=100;
 
 export function similarSource(addons:Addon[],meta:Pick<Meta,'type'|'id'>){
-  return addons.find(addon=>addon.enabled&&!addon.builtin&&(addon.manifest.idPrefixes??[]).some(prefix=>meta.id.startsWith(prefix))&&
-    addon.manifest.catalogs.some(catalog=>catalog.id==='similar'&&catalog.type===meta.type&&catalog.extra?.some(extra=>extra.name==='similar')));
+  return addons.find(addon=>addon.enabled&&!addon.builtin&&Array.isArray(addon.manifest.idPrefixes)&&addon.manifest.idPrefixes.some(prefix=>meta.id.startsWith(prefix))&&
+    Array.isArray(addon.manifest.catalogs)&&addon.manifest.catalogs.some(catalog=>validCatalog(catalog)&&catalog.id==='similar'&&catalog.type===meta.type&&catalog.extra?.some(extra=>extra.name==='similar')));
 }
 
 export async function similarTitles(addons:Addon[],meta:Pick<Meta,'type'|'id'>,signal?:AbortSignal):Promise<Meta[]>{
@@ -18,8 +19,10 @@ export async function similarTitles(addons:Addon[],meta:Pick<Meta,'type'|'id'>,s
   const key=addon.url+'|'+meta.type+':'+meta.id,known=cache.get(key);
   if(known)return known;
   const result=await getJson<{metas?:Meta[]}>(resourceUrl(addon.url,'catalog',meta.type,'similar',{similar:meta.id}),signal);
-  const items=(Array.isArray(result.metas)?result.metas:[]).filter(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&item.id!==meta.id)
-    .map(item=>englishMeta({...item,type:item.type||meta.type,sourceUrl:addon.url}));
+  const items=(Array.isArray(result.metas)?result.metas:[]).flatMap(raw=>{
+    const item=providerMeta(raw,meta.type);
+    return item&&item.id!==meta.id?[englishMeta({...item,sourceUrl:addon.url})]:[];
+  });
   if(cache.size>=cacheLimit)cache.delete(cache.keys().next().value!);
   cache.set(key,items);
   return items;

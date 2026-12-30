@@ -1,0 +1,195 @@
+// Real React entry with isolated storage, synthetic titles and no network providers.
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {chromium} from 'playwright';
+import {createServer,preview} from 'vite';
+import react from '@vitejs/plugin-react';
+
+const production=process.argv.includes('--production');
+const server=production?await preview({configFile:false,preview:{host:'127.0.0.1',port:0}}):await createServer({
+  configFile:false,plugins:[react()],cacheDir:'.cache/vite-browse-qa',
+  optimizeDeps:{entries:['index.html']},server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
+});
+let browser;
+try{
+  if(!production)await server.listen();
+  const origin=server.resolvedUrls.local[0];
+  const installed=process.env.BROWSER_EXE||[
+    chromium.executablePath(),
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  ].find(existsSync);
+  browser=await chromium.launch({executablePath:installed,headless:true});
+  const page=await browser.newPage({viewport:{width:1366,height:768}});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('console',message=>{
+    if(message.type()==='error'&&!message.text().startsWith('Failed to load resource'))errors.push(message.text());
+  });
+  page.setDefaultTimeout(7500);
+  const library=['Summer','Autumn','Winter'].map((name,i)=>({
+    name,type:'movie',id:'open:qa-'+i,genres:[i?'Drama':'Adventure'],releaseInfo:'2026',
+    metadataFetchedAt:Date.now(),background:origin+'favicon.png',description:'Local test title.',
+  }));
+  const progress=Object.fromEntries(library.slice(0,2).map((meta,i)=>[
+    'movie:'+meta.id,{position:i?100:25,duration:100,completed:i===1,updatedAt:Date.now(),titleKey:'movie:'+meta.id},
+  ]));
+  await page.route('**/*',route=>{
+    const url=route.request().url();
+    if(!url.startsWith(origin))return route.abort();
+    if(url.startsWith(origin+'api/'))return route.fulfill({json:{
+      metas:url.includes('/catalog/movie/popular')?library:[],hasMore:false,people:[],streams:[],
+      channels:[null,{name:'Invalid',servers:[]},...Array.from({length:64},(_,i)=>({
+        id:'fixture'+i,name:'Test Channel '+i,provider:'IPTV-org',servers:[{id:'one',name:'Local'}],
+      }))],
+    }});
+    return route.continue();
+  });
+  await page.goto(origin+'favicon.png');
+  await page.evaluate(({library,progress})=>{
+    localStorage.setItem('hasimio:library',JSON.stringify(library.slice(0,2)));
+    localStorage.setItem('hasimio:watch-later',JSON.stringify(library.slice(1)));
+    localStorage.setItem('hasimio:playback-progress:v1',JSON.stringify(progress));
+  },{library,progress});
+  const field=page.locator('.search input');
+  const profile=page.locator('.profile-menu-button');
+  const items=page.locator('.shelf-grid .poster-card');
+  const button=label=>page.getByRole('button',{name:label,exact:true});
+  const mobile=width=>page.setViewportSize({width,height:844});
+  const fit=async selector=>{
+    const overflow=await page.locator(selector).evaluate(el=>Math.max(
+      el.scrollWidth-el.clientWidth,document.documentElement.scrollWidth-innerWidth,
+    ));
+    assert(overflow<=2,selector+' overflows by '+overflow);
+  };
+  await page.goto(origin);
+  await page.locator('.hero-actions').waitFor();
+  const firstTitle=await page.locator('.hero-title h1').textContent();
+  await button('Next featured title').click();
+  assert.notEqual(await page.locator('.hero-title h1').textContent(),firstTitle);
+  await button('Feature '+firstTitle).click();
+  assert.equal(await page.locator('.hero-title h1').textContent(),firstTitle);
+  await button('Filters and display').click();
+  await page.getByLabel('Filter by genre').focus();
+  await page.keyboard.press('Escape');
+  assert.equal(await button('Filters and display').getAttribute('aria-expanded'),'false');
+  assert(await button('Filters and display').evaluate(el=>document.activeElement===el));
+  await mobile(780);
+  await fit('.topbar');
+  await button('Previous featured title').click();
+  await button('Collapse navigation').click();
+  await page.locator('.spotlight-choices').waitFor();
+  await fit('.hero-actions');
+  await page.reload();
+  await button('Expand navigation').click();
+  await mobile(1366);
+  await profile.click();await profile.click();
+  assert.equal(await profile.getAttribute('aria-expanded'),'false');
+  await profile.click();
+  await page.getByRole('menuitem',{name:'Settings'}).click();
+  await button('Playback').click();
+  const auto=page.getByLabel('Play the next episode automatically');
+  await auto.uncheck();
+  await button('Subtitles').click();
+  await mobile(320);
+  await page.getByLabel('Settings section',{exact:true}).selectOption('playback');
+  assert.equal(await auto.isChecked(),false);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('hasimio:settings')).autoPlayNext),false);
+  await fit('.app-settings');
+  await button('Library').click();
+  await page.locator('.library-header').waitFor();
+  assert.equal(await items.count(),3);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('hasimio:watch-later')),null);
+  await button('Filters and display').click();
+  await page.getByLabel('Filter by watch status').selectOption('finished');
+  assert.equal(await items.count(),1);
+  assert.match(await items.first().innerText(),/Autumn/);
+  assert.equal(await page.locator('.wide-card').count(),0);
+  await fit('.browse-tools');
+  await page.getByLabel('Filter by genre').selectOption('Adventure');
+  await button('Clear search and filters').click();
+  assert.equal(await items.count(),3);
+  await field.fill('No matches');
+  await page.locator('.browse-empty').waitFor();
+  await field.press('Escape');
+  assert.equal(await field.inputValue(),'');
+  assert.equal(await items.count(),3);
+  await mobile(1440);
+  const action=page.locator('.shelf-grid .poster-save').first();
+  await action.focus();
+  await action.press('ArrowDown');
+  await page.locator('.poster-menu-item:focus').waitFor();
+  await page.keyboard.press('Escape');
+  assert(await action.evaluate(el=>el===document.activeElement));
+  await action.click();
+  await page.getByRole('menuitemcheckbox',{name:'Remove from library'}).click();
+  assert.equal(await items.count(),2);
+  await button('Undo').click();
+  assert.equal(await items.count(),3);
+  console.log('PASS profile menu, featured navigation, playback settings, mobile filters, search, poster menu, Undo and saved-list migration');
+
+  await mobile(375);
+  await button('Live TV').click();
+  await page.locator('.live-tv-channel-select').filter({hasText:'Test Channel 43'}).click();
+  await page.locator('.live-tv-idle button:focus').waitFor();
+  const stage=await page.locator('.live-tv-stage').boundingBox();
+  assert(stage.y>0&&stage.y+stage.height<770);
+  assert.equal(await page.locator('.live-tv-stage video').count(),0);
+  assert.equal(await page.locator('.live-tv-channel-title h2').innerText(),'Test Channel 43');
+  console.log('PASS switching channels on a phone brings Watch channel into view without autoplay');
+  await mobile(1440);
+
+  // Simulate storage failure during the old Watch later migration. A retry
+  // must write the merged list before retiring the legacy key.
+  await page.evaluate(meta=>localStorage.setItem('hasimio:watch-later',JSON.stringify([meta])),{...library[0],id:'open:qa-last',name:'Spring'});
+  await page.addInitScript(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='hasimio:library'&&!sessionStorage.getItem('qa-writable'))throw new DOMException('Blocked','SecurityError');
+      original.call(this,key,value);
+    };
+  });
+  await page.reload();
+  await page.locator('.storage-warning').waitFor();
+  assert(await page.evaluate(()=>!!localStorage.getItem('hasimio:watch-later')));
+  await page.evaluate(()=>sessionStorage.setItem('qa-writable','1'));
+  await page.locator('.storage-warning button').click();
+  await page.locator('.storage-warning').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('hasimio:library')).length),4);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('hasimio:watch-later')),null);
+  await page.evaluate(()=>localStorage.setItem('hasimio:library','damaged'));
+  await page.reload();
+  await page.locator('.storage-warning').waitFor();
+  await button('Library').click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('hasimio:library')),'damaged');
+  console.log('PASS failed write, migration retry and unreadable library protection');
+
+  // Verify progressive rendering and tab return with a large saved collection.
+  await page.evaluate(()=>{
+    const titles=Array.from({length:620},(_,i)=>({
+      id:'open:long-'+i,name:'Library entry '+i,type:'movie',runtime:'100 min',metadataFetchedAt:Date.now(),
+    }));
+    const history=Object.fromEntries(titles.map(({id},index)=>['movie:'+id,{
+      titleKey:'movie:'+id,videoId:id,completed:true,duration:6000,position:6000,updatedAt:Date.now()-index*1000,
+    }]));
+    localStorage.setItem('hasimio:library',JSON.stringify(titles));
+    localStorage.setItem('hasimio:playback-progress:v1',JSON.stringify(history));
+  });
+  await page.reload();
+  await button('Library').click();
+  await items.first().waitFor();
+  const initial=await items.count();
+  assert(initial<100,'Expected progressive library rendering');
+  await page.evaluate(()=>window.scrollTo(0,1700));
+  await page.waitForFunction(()=>window.scrollY===1700);
+  await button('Progress').click();
+  await page.locator('.progress-hero').waitFor();
+  await button('Library').click();
+  await page.waitForFunction(()=>window.scrollY===1700);
+  console.log('PASS 620 titles, '+initial+' initially rendered, Progress tab and restored Library scroll');
+  assert.deepEqual(errors,[]);
+}finally{
+  await browser?.close();
+  if(production)server.httpServer.close();
+  else await server.close();
+}

@@ -125,6 +125,22 @@ describe('default catalogs and anime discovery', () => {
     expect(catalogSelection(defaultAddons,'','Movies').every(c => c.catalog.type === 'movie')).toBe(true);
     expect(catalogSelection([{...kitsu,enabled:false}],'','Anime')).toEqual([]);
   });
+  it('skips malformed catalogs from previously installed extensions without losing healthy rows', () => {
+    const broken = {...cinemeta,manifest:{...cinemeta.manifest,catalogs:[{id:'top',type:'movie',extra:{name:'search'}}]}} as unknown as typeof cinemeta;
+    expect(catalogSelection([broken,titles],'test','Movies')).toEqual(catalogSelection([titles],'test','Movies'));
+  });
+  it('keeps usable search results and removes malformed optional data before ranking',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({metas:[
+      {id:'tt1',name:'Show',aliases:[{name:'Alias'},'Alias'],genres:'Drama',videos:[null]},
+      {id:'tt2',name:'Another Show',genres:['Drama']},
+    ]})));
+    const {items}=await loadCatalog(cinemeta,cinemeta.manifest.catalogs[1],'Show');
+    expect(items.map(m=>m.name)).toEqual(['Show','Another Show']);
+    expect(items[0].aliases).toEqual(['Alias']);
+    expect(items[0].genres).toBeUndefined();
+    expect(items[0].videos?.length??0).toBe(0);
+    expect(items[1].genres).toEqual(['Drama']);
+  });
   it('preserves anime identity when Kitsu uses series as the playback type', async () => {
     vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({data:[{id:'12',type:'anime',attributes:{canonicalTitle:'One Piece',subtype:'TV'}}],links:{next:'https://untrusted.invalid'}}))));
     const row=await loadCatalog(kitsu,kitsu.manifest.catalogs[1],'',20);
@@ -134,6 +150,31 @@ describe('default catalogs and anime discovery', () => {
   });
 });
 describe('automatic library release hydration', () => {
+  it('keeps the previous episode list and artwork when a partial refresh omits a season',async()=>{
+    const saved:Meta={id:'tt551',type:'series',name:'Show',poster:'poster.jpg',videos:[
+      {id:'tt551:1:1',season:1,episode:1,title:'Pilot',released:'2026-10-19'},
+      {id:'tt551:2:1',season:2,episode:1,title:'Premiere',released:'2027-01-03'}
+    ]};
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({meta:{
+      id:'tt551',name:'Show',poster:null,metadataPartial:true,
+      videos:[{id:'tt551:1:1',season:1,episode:1,title:'Episode #1.1'},{id:'tt551:1:2',season:1,episode:2}]
+    }})));
+    const updated=await loadMetadata(saved,[titles]);
+    expect(updated.poster).toBe('poster.jpg');
+    expect(updated.videos).toEqual([saved.videos![0],{id:'tt551:1:2',season:1,episode:2},saved.videos![1]]);
+  });
+  it('does not overwrite a saved title with a response for a different title',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({meta:{id:'tt999',type:'series',name:'Wrong show'}})));
+    const saved:Meta={id:'tt551',type:'series',name:'Show'};
+    const updated=await loadMetadata(saved,[titles]);
+    expect(updated).toMatchObject(saved);
+    expect(updated.metadataError).toContain('could not be updated');
+  });
+  it('uses the failure cooldown even when a title was previously partial',()=>{
+    const saved:Meta={id:'tt551',type:'series',name:'Show',metadataPartial:true,metadataError:'Offline',metadataFetchedAt:1};
+    expect(needsMetadata(saved,60001)).toBe(false);
+    expect(needsMetadata(saved,600001)).toBe(true);
+  });
   it('retains known air dates while local episode metadata is being enriched and retries partial data sooner',async()=>{
     vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({meta:{id:'tt557',type:'series',name:'Show',metadataPartial:true,videos:[{id:'tt557:1:1',season:1,episode:1}]}}))));
     const meta=await loadMetadata({id:'tt557',type:'series',name:'Show',videos:[{id:'tt557:1:1',season:1,episode:1,released:'2026-11-02'}]},[titles]);

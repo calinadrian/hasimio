@@ -17,6 +17,8 @@ describe('debrid accounts',()=>{
     expect(debridHeaders('/api/extensions/torrentio/manifest.json',debrid)).toEqual({'X-Hasimio-Debrid':'realdebrid=ABCDEFGH1234'});
     expect(debridHeaders('/api/extensions/piratebay/manifest.json',debrid)).toBeUndefined();
     expect(debridHeaders('https://torrentio.strem.fun/manifest.json',debrid)).toBeUndefined();
+    expect(debridHeaders('https://example.org/api/extensions/torrentio/manifest.json',debrid)).toBeUndefined();
+    expect(debridHeaders('//example.org/api/extensions/torrentio/manifest.json',debrid)).toBeUndefined();
     expect(debridHeaders('/api/extensions/torrentio/manifest.json',null)).toBeUndefined();
   });
 });

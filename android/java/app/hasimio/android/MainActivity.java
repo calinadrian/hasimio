@@ -12,6 +12,8 @@ import java.net.*;
 
 public class MainActivity extends Activity {
   static final String ORIGIN="http://127.0.0.1:11476";
+  private static final int SURFACE=android.graphics.Color.BLACK;
+  private volatile boolean remoteInput;
   WebView web;
   private Updates updates;
   private FrameLayout appView;
@@ -33,8 +35,9 @@ public class MainActivity extends Activity {
 
   @Override public void onCreate(Bundle state){
     super.onCreate(state);
-    getWindow().setStatusBarColor(0xff101014);getWindow().setNavigationBarColor(0xff101014);
-    TextView loading=new TextView(this);loading.setText("Starting Hasimio…");loading.setGravity(Gravity.CENTER);setContentView(loading);
+    getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(SURFACE));
+    getWindow().setStatusBarColor(SURFACE);getWindow().setNavigationBarColor(SURFACE);
+    TextView loading=new TextView(this);loading.setBackgroundColor(SURFACE);loading.setText("Starting Hasimio…");loading.setGravity(Gravity.CENTER);setContentView(loading);
     updates=new Updates(this);
     new File(getFilesDir(),"engine-startup-error.txt").delete();
     bound=bindService(new Intent(this,EngineService.class),engineConnection,BIND_AUTO_CREATE);
@@ -80,7 +83,9 @@ public class MainActivity extends Activity {
   @SuppressWarnings("SetJavaScriptEnabled") private void openApp(){
     if(destroyed||engineFailed)return;
     web=new WebView(this);
-    appView=new FrameLayout(this);
+    // D-pad focus belongs to an HTML control, not the entire native WebView.
+    web.setDefaultFocusHighlightEnabled(false);web.setBackgroundColor(SURFACE);
+    appView=new FrameLayout(this);appView.setBackgroundColor(SURFACE);appView.setDefaultFocusHighlightEnabled(false);
     appView.addView(web,new FrameLayout.LayoutParams(-1,-1));
     final boolean television=getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
       ||((UiModeManager)getSystemService(UI_MODE_SERVICE)).getCurrentModeType()==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
@@ -88,6 +93,7 @@ public class MainActivity extends Activity {
     settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setJavaScriptCanOpenWindowsAutomatically(false);
     settings.setMediaPlaybackRequiresUserGesture(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     web.addJavascriptInterface(new Object(){
+      @JavascriptInterface public boolean isRemoteInput(){return remoteInput;}
       @JavascriptInterface public boolean isTelevision(){return television;}
       @JavascriptInterface public String state(){return updates.state();}
       @JavascriptInterface public void check(){updates.check();}
@@ -111,6 +117,9 @@ public class MainActivity extends Activity {
       @Override public void onShowCustomView(View view,CustomViewCallback callback){
         if(fullscreen!=null){callback.onCustomViewHidden();return;}
         fullscreen=view;fullscreenCallback=callback;
+        // The fullscreen container also takes focus. Keep its child controls'
+        // native indicators, without outlining the entire video surface.
+        if(view instanceof ViewGroup)view.setDefaultFocusHighlightEnabled(false);
         appView.addView(view,new FrameLayout.LayoutParams(-1,-1));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         appView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -129,6 +138,19 @@ public class MainActivity extends Activity {
     setContentView(appView);web.loadUrl(ORIGIN+"/");
     web.postDelayed(()->updates.check(),10000);
   }
+  @Override public boolean dispatchKeyEvent(KeyEvent event){
+    if(event.getAction()==KeyEvent.ACTION_DOWN){
+      InputDevice device=event.getDevice();
+      boolean remoteDevice=device!=null&&device.getKeyboardType()!=InputDevice.KEYBOARD_TYPE_ALPHABETIC&&device.supportsSource(InputDevice.SOURCE_DPAD);
+      if(event.isFromSource(InputDevice.SOURCE_DPAD)||event.isFromSource(InputDevice.SOURCE_GAMEPAD)||remoteDevice)remoteInput=true;
+      else if(event.isFromSource(InputDevice.SOURCE_KEYBOARD)&&event.getKeyCode()!=KeyEvent.KEYCODE_BACK)remoteInput=false;
+    }
+    return super.dispatchKeyEvent(event);
+  }
+  @Override public boolean dispatchTouchEvent(MotionEvent event){
+    if(event.getActionMasked()==MotionEvent.ACTION_DOWN)remoteInput=false;
+    return super.dispatchTouchEvent(event);
+  }
   void emit(String json){runOnUiThread(()->{if(web!=null&&!destroyed)web.evaluateJavascript("window.hasimioAndroidUpdate?.("+json+")",null);});}
   @Override protected void onActivityResult(int request,int result,Intent data){
     super.onActivityResult(request,result,data);
@@ -138,7 +160,13 @@ public class MainActivity extends Activity {
   @Override protected void onPause(){if(web!=null){web.evaluateJavascript("document.querySelectorAll('video').forEach(v=>v.pause())",null);web.onPause();}super.onPause();}
   @Override protected void onDestroy(){destroyed=true;if(bound){unbindService(engineConnection);bound=false;}if(filePicker!=null)filePicker.onReceiveValue(null);updates.close();if(web!=null){appView.removeAllViews();web.removeJavascriptInterface("HasimioAndroid");web.destroy();}super.onDestroy();}
   @Override public void onBackPressed(){
-    if(fullscreen!=null){web.getWebChromeClient().onHideCustomView();return;}
+    if(fullscreen!=null){
+      final View shown=fullscreen;
+      web.evaluateJavascript("Boolean(window.hasimioAndroidBack?.(true))",handled->{
+        if(!destroyed&&fullscreen==shown&&!"true".equals(handled))web.getWebChromeClient().onHideCustomView();
+      });
+      return;
+    }
     if(web==null){super.onBackPressed();return;}
     web.evaluateJavascript("Boolean(window.hasimioAndroidBack?.())",handled->{if(!"true".equals(handled))new AlertDialog.Builder(this).setMessage("Close Hasimio?").setNegativeButton("Cancel",null).setPositiveButton("Close",(dialog,which)->{
       // One embedded Node runtime per process. End it with the activity so all peers and RAM buffers close.

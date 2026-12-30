@@ -2,6 +2,7 @@ import {englishMeta} from './english-meta';
 import {profileStorage} from './profile-storage';
 import {catalogSelection,type CatalogRow} from './catalogs';
 import type {Addon,Meta} from './media';
+import {providerMeta} from './provider-meta';
 
 // The TV shows the browse rows from its last visit at launch, then swaps in
 // fresh ones as each catalog answers, so home never opens on empty shelves.
@@ -29,7 +30,10 @@ export function cachedHomeRows(addons:Addon[],storage:Pick<Storage,'getItem'>=pr
     const byKey=new Map(saved.rows.filter(row=>row&&typeof row.key==='string'&&Array.isArray(row.items)).map(row=>[row.key,row]));
     return catalogSelection(addons,'','All').flatMap(({addon,catalog})=>{
       const row=byKey.get(rowKey(addon,catalog));
-      const items=row?.items.filter(meta=>meta&&typeof meta.id==='string'&&typeof meta.type==='string'&&typeof meta.name==='string').map(englishMeta)??[];
+      const items=row?.items.flatMap(raw=>{
+        const meta=providerMeta(raw,catalog.type);
+        return meta?[englishMeta(meta)]:[];
+      })??[];
       return row&&items.length?[{...row,items,addon,catalog,hasMore:false,cached:true}]:[];
     });
   }catch{return [];}
@@ -42,6 +46,16 @@ export function storeHomeRows(rows:CatalogRow[],storage:Pick<Storage,'setItem'>=
 
 /** True for rows restored from the last visit; they cannot load further pages. */
 export function cachedRow(row:CatalogRow){return (row as CatalogRow&{cached?:boolean}).cached===true;}
+
+// Keep already browsed titles when a refresh fails. Never resurrect disabled
+// sources, or paginate results using an old provider's manifest.
+export function offlineRows(keys:string[],previous:CatalogRow[],saved:CatalogRow[]){
+  const rows=new Map([...saved,...previous].map(row=>[row.key,row]));
+  return keys.flatMap(key=>{
+    const row=rows.get(key);
+    return row?.items.length?[{...row,cached:true,hasMore:false}]:[];
+  });
+}
 
 /**
  * Rows to show while a browse request is still answering: catalogs that have

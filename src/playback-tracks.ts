@@ -2,6 +2,13 @@ import {profileStorage} from './profile-storage';
 import type {Stream} from './media';
 
 export type MediaTrack={index:number;language:string;title?:string;codec:string;default:boolean;supported?:boolean};
+export function validTracks(value:unknown):value is MediaTrack[]{
+  return Array.isArray(value)&&value.every(track=>
+    Number.isSafeInteger(track?.index)&&track.index>=0&&typeof track.language==='string'&&
+    typeof track.codec==='string'&&typeof track.default==='boolean'&&
+    (track.title===undefined||typeof track.title==='string')&&
+    (track.supported===undefined||typeof track.supported==='boolean'));
+}
 export function defaultAudioTrack(tracks?:MediaTrack[]){return tracks?.find(track=>track.default)?.index??tracks?.[0]?.index??0;}
 // Compatible audio waits for the track list so it converts the file's default dub, not
 // track 0. A failed track check still starts conversion rather than blocking playback.
@@ -17,7 +24,7 @@ const codes:Record<string,string>={eng:'en',jpn:'ja',spa:'es',spn:'es',fre:'fr',
 export const subtitleLanguages=Object.keys(codes).filter((code,index,all)=>all.findIndex(other=>codes[other]===codes[code])===index);
 function normalizedLanguage(value:string){
   const [base,...suffix]=value.trim().toLowerCase().replaceAll('_','-').split('-');
-  const language=codes[base]?.toLowerCase()||base;
+  const language=typeof codes[base]==='string'?codes[base].toLowerCase():base;
   return [language,...suffix].join('-');
 }
 export function languageMatch(a:string,b:string){
@@ -40,7 +47,8 @@ const fallbackNames:Record<string,string>={en:'English',ro:'Romanian',fr:'French
 export function languageName(code:string){
   const normalized=normalizedLanguage(code);
   try{const name=new Intl.DisplayNames(['en'],{type:'language'}).of(normalized);if(name&&name.toLowerCase()!==normalized)return name;}catch{/* Older engines fall back below. */}
-  return fallbackNames[normalized]||fallbackNames[normalized.split('-')[0]]||code;
+  const fallback=fallbackNames[normalized]||fallbackNames[normalized.split('-')[0]];
+  return typeof fallback==='string'?fallback:code;
 }
 export function trackLabel(track:MediaTrack,kind='Audio'){
   let language=`${kind} track ${track.index+1}`;
@@ -58,7 +66,7 @@ function cache(){
   if(!memoryCache){
     try{
       const saved=JSON.parse(profileStorage.getItem(key)||'{}') as Record<string,TrackSummary>|null;
-      memoryCache=Object.fromEntries(Object.entries(saved??{}).filter(([,entry])=>Array.isArray(entry?.audio)&&Array.isArray(entry?.subtitles)));
+      memoryCache=Object.fromEntries(Object.entries(saved??{}).filter(([,entry])=>validTracks(entry?.audio)&&validTracks(entry?.subtitles)));
     }
     catch{memoryCache={};}
   }

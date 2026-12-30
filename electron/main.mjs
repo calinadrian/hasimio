@@ -30,6 +30,8 @@ try {if(primary){afterUpdate=JSON.parse(fs.readFileSync(updateMarker,'utf8'));fs
 
 const updates=createUpdates({
   current:app.getVersion(),
+  // Only ad-hoc builds opt in. Developer ID builds still use the signed update feed.
+  manual:app.isPackaged&&process.platform==='darwin'&&JSON.parse(fs.readFileSync(path.join(app.getAppPath(),'package.json'),'utf8')).updateMode==='manual',
   // Only installed copies update; electron-updater needs the app-update.yml that the installer adds.
   updater:app.isPackaged?electronUpdater.autoUpdater:null,
   publish:state=>{if(win&&!win.isDestroyed())win.webContents.send('hasimio:update',state);},
@@ -110,7 +112,7 @@ async function start() {
   createWindow();
   if(afterUpdate&&afterUpdate.from!==app.getVersion())console.log(`[hasimio] updated from ${afterUpdate.from} to ${app.getVersion()}`);
   // Check soon after starting, hourly, and when Hasimio comes back to the front, so releases reach open copies quickly.
-  if(updates.get().status!=='dev'){setTimeout(()=>updates.check(),10_000);setInterval(()=>updates.check(),HOUR).unref();app.on('browser-window-focus',()=>{if(Date.now()-(updates.get().checkedAt??0)>HOUR/4)updates.check();});}
+  if(!['dev','manual'].includes(updates.get().status)){setTimeout(()=>updates.check(),10_000);setInterval(()=>updates.check(),HOUR).unref();app.on('browser-window-focus',()=>{if(Date.now()-(updates.get().checkedAt??0)>HOUR/4)updates.check();});}
 }
 
 if(!primary)app.quit();

@@ -6,7 +6,9 @@ import {groupAnimeSeries,imdbAnimeMatch} from './anime-series';
 import {torrentClawManifest} from '../shared/torrentclaw-manifest.mjs';
 import {titleCatalogs,titleCatalogsVersion,titleCategory} from '../shared/title-categories.mjs';
 import {rankSearch} from './search-rank';
-import { type Addon, type Meta, type Manifest, cinemetaUrl, kitsuUrl, titlesUrl, demoAddon, getJson, resourceUrl, supports, validRelease, releaseTime } from './media';
+import {providerMeta} from './provider-meta';
+import {episodeOrder} from './playback-progress';
+import { type Addon, type Meta, type Manifest, cinemetaUrl, kitsuUrl, titlesUrl, demoAddon, getJson, resourceUrl, supports, validCatalog, validRelease, releaseTime } from './media';
 
 // Hasimio owns its catalogs: anime through its Kitsu adapter, movies and series through its own title index.
 // Cinemeta stays recognised so existing installations migrate, and it can still be installed manually.
@@ -83,7 +85,8 @@ export function removeBundledTitle(existing:Meta[]) {
 }
 export type CatalogRow = {key:string;title:string;source:string;items:Meta[];addon:Addon;catalog:Manifest['catalogs'][number];skip:number;hasMore:boolean};
 export function catalogSelection(addons: Addon[], query: string, filter: string) {
-  return addons.filter(a => a.enabled && !a.builtin).flatMap(addon => addon.manifest.catalogs.filter(c => {
+  return addons.filter(a => a.enabled && !a.builtin && Array.isArray(a.manifest.catalogs)).flatMap(addon => addon.manifest.catalogs.filter(c => {
+    if (!validCatalog(c)) return false;
     const anime = c.type === 'anime' || addon.manifest.id === kitsu.manifest.id;
     if (filter === 'Anime' && !anime) return false;
     if (filter === 'Movies' && c.type !== 'movie') return false;
@@ -106,7 +109,10 @@ export async function loadCatalog(addon:Addon, catalog:Manifest['catalogs'][numb
     : await getJson<{metas:Meta[];hasMore?:boolean;nextSkip?:number}>(resourceUrl(addon.url,'catalog',catalog.type,catalog.id,extras),signal);
   if (!Array.isArray(result.metas)) throw new Error(`${addon.manifest.name} returned an invalid catalog.`);
   const anime = catalog.type === 'anime' || addon.manifest.id === kitsu.manifest.id;
-  let items:Meta[] = result.metas.filter(m => m && typeof m.id === 'string' && typeof m.name === 'string').map(m => englishMeta({...m,type:m.type || catalog.type,category:anime ? 'anime' as const : m.category,sourceUrl:addon.url}));
+  let items:Meta[] = result.metas.flatMap(raw => {
+    const meta = providerMeta(raw,catalog.type);
+    return meta ? [englishMeta({...meta,category:anime ? 'anime' : meta.category,sourceUrl:addon.url})] : [];
+  });
   if(query)items=topResults([{items}],query,items.length);
   const label = anime ? 'Anime' : catalog.type === 'series' ? 'Series' : catalog.type === 'movie' ? 'Movies' : catalog.type;
   // Search results are named by what they hold; browsing keeps the catalog's own name.
@@ -135,7 +141,7 @@ export function needsMetadata(meta:Meta, now = Date.now()) {
   // Refresh older Kitsu entries with episode metadata gaps once. Respect retry cooldowns and
   // don't force-refresh seasons whose missing artwork is for episodes not yet released.
   if (meta.id.startsWith('kitsu:') && meta.type !== 'movie' && !meta.metadataError && !meta.metadataPartial && (meta.episodeDatesVersion??0)<2 && meta.videos?.some(v=>!validRelease(v.released)||((releaseTime(v.released)??Infinity)<=now&&(!v.thumbnail||!(v.title||v.name)?.trim())))) return true;
-  return !meta.metadataFetchedAt || now - meta.metadataFetchedAt >= (meta.metadataPartial ? 60*1000 : meta.metadataError ? 10*60*1000 : 6*60*60*1000);
+  return !meta.metadataFetchedAt || now - meta.metadataFetchedAt >= (meta.metadataError ? 10*60*1000 : meta.metadataPartial ? 60*1000 : 6*60*60*1000);
 }
 // onPartial receives an anime's opened season before its other seasons are known, so its sources can be
 // searched early. It is marked metadataPartial and must not be cached or saved.
@@ -146,12 +152,31 @@ export async function loadMetadata(meta:Meta, addons:Addon[], signal?:AbortSigna
   const requestSignal=signal?AbortSignal.any([signal,controller.signal]):controller.signal;
   const merge=(loaded:Meta,source:Addon):Meta=>{
     const knownVideos=new Map(meta.videos?.map(video=>[video.id,video]));
-    const videos=Array.isArray(loaded.videos)?loaded.videos.map(video=>{const known=knownVideos.get(video.id);const merged={...known,...Object.fromEntries(Object.entries(video).filter(([,value])=>value!==undefined&&value!==null)),id:video.id};if(!validRelease(video.released)&&validRelease(known?.released))merged.released=known!.released;
+    const videos=loaded.videos?.map(video=>{
+      const known=knownVideos.get(video.id);
+      knownVideos.delete(video.id);
+      const merged={...known,...video};
+      if(!validRelease(video.released)&&validRelease(known?.released))merged.released=known!.released;
       // A partial list carries IMDb's placeholder names ("Episode #23.7"); keep names already known.
       if(loaded.metadataPartial===true&&known?.title)merged.title=known.title;
-      return merged;}):meta.videos;
+      if(loaded.metadataPartial && meta.seasonIds && known?.season!=null)merged.season=known.season;
+      return merged;
+    });
+    // A provider can temporarily omit a season. Only a complete reply may remove saved episodes.
+    if(loaded.metadataPartial && videos && knownVideos.size) {
+      videos.push(...knownVideos.values());
+      videos.sort(episodeOrder);
+    }
+    const seasonIds=loaded.metadataPartial && meta.seasonIds
+      ? [...new Set([...meta.seasonIds,...(loaded.seasonIds??[])])] : loaded.seasonIds??meta.seasonIds;
     // A merged anime is always the same title, whichever season's card opened it.
-    return englishMeta({...meta,...loaded,id:loaded.seasonIds?.includes(meta.id)?loaded.id:meta.id,type:meta.type,category:meta.category ?? (source.manifest.id === kitsu.manifest.id ? 'anime' : undefined),sourceUrl:source.url,videos,metadataFetchedAt:Date.now(),metadataError:undefined,metadataPartial:loaded.metadataPartial===true});
+    return englishMeta({
+      ...meta,...loaded,seasonIds,type:meta.type,
+      seasonLabel:loaded.seasonIds ? loaded.seasonLabel : loaded.seasonLabel??meta.seasonLabel,
+      category:meta.category ?? (source.manifest.id === kitsu.manifest.id ? 'anime' : undefined),
+      sourceUrl:source.url,videos:videos??meta.videos,metadataFetchedAt:Date.now(),
+      metadataError:undefined,metadataPartial:loaded.metadataPartial===true,
+    });
   };
   let settled=false;
   try {
@@ -163,13 +188,20 @@ export async function loadMetadata(meta:Meta, addons:Addon[], signal?:AbortSigna
         const timer=setTimeout(()=>{requestSignal.removeEventListener('abort',cancel);resolve();},index*300);
         if(requestSignal.aborted)cancel();else requestSignal.addEventListener('abort',cancel,{once:true});
       });
-      const partial=onPartial&&((loaded:Meta)=>{if(!settled&&!requestSignal.aborted)onPartial({...merge(loaded,source),metadataPartial:true});});
+      const partial=onPartial&&((loaded:Meta)=>{
+        const early=providerMeta(loaded,meta.type);
+        if(early&&!settled&&!requestSignal.aborted)onPartial({...merge(early,source),metadataPartial:true});
+      });
       const result = source.manifest.id === kitsu.manifest.id
         ? {meta:await kitsuSeries(meta.id,requestSignal,undefined,partial)}
         : await getJson<{meta:Meta}>(resourceUrl(source.url,'meta',meta.type,meta.id),requestSignal);
-      if (!result.meta || typeof result.meta.id !== 'string' || typeof result.meta.name !== 'string') throw new Error('Invalid metadata response.');
+      const loaded=providerMeta(result.meta,meta.type);
+      if (!loaded || (loaded.id!==meta.id && !(source.manifest.id===kitsu.manifest.id && loaded.seasonIds?.includes(meta.id)))) {
+        throw new Error('Invalid metadata response.');
+      }
+      const updated=merge(loaded,source);
       settled=true;
-      return merge(result.meta,source);
+      return updated;
     }));
   }catch{if(signal?.aborted)throw new DOMException('Aborted','AbortError');}
   finally{controller.abort();}

@@ -4,7 +4,7 @@ import path from 'node:path';
 import {Readable} from 'node:stream';
 import {createSyncRelay} from '../server/sync-relay.mjs';
 import {DeviceSync} from './device-sync';
-import {saveProgress,resumePosition,savedProgress,setWatched,restoreProgress} from './playback-progress';
+import {saveProgress,resumePosition,savedProgress,setWatched,restoreProgress,playbackHistory,progressLimit} from './playback-progress';
 
 let relay:ReturnType<typeof createSyncRelay>,directory:string,storage:Map<string,string>,offline=false,requests:string[]=[],responses:string[]=[];
 const server='http://127.0.0.1:8787';
@@ -22,6 +22,63 @@ beforeEach(async()=>{
 });
 afterEach(async()=>{await relay.close();await rm(directory,{recursive:true,force:true});vi.unstubAllGlobals();});
 describe('complete device sync',()=>{
+  it('pauses syncing while saved data is unreadable instead of sending deletions to other devices',async()=>{
+    const desktop=new DeviceSync(),titles=JSON.stringify([{id:'tt1',type:'movie',name:'Film'}]);
+    storage.set('hasimio:library',titles);
+    await desktop.create(server,'Desktop');
+    const invite=await desktop.invitation();
+    const saved=storage.get('hasimio:sync:document');
+    storage.set('hasimio:library','gz1:bad');
+    expect(await desktop.sync()).toBe(false);
+    expect(desktop.status).toMatchObject({state:'offline',error:expect.stringMatching(/read/i)});
+    expect(storage.get('hasimio:sync:document')).toBe(saved);
+    expect(storage.get('hasimio:library')).toBe('gz1:bad');
+    storage.set('hasimio:library',titles);
+    const get=localStorage.getItem;
+    localStorage.getItem=key=>{if(key==='hasimio:library')throw Error('Storage unavailable');return get(key);};
+    expect(await desktop.sync()).toBe(false);
+    localStorage.getItem=get;
+    expect(await desktop.sync()).toBe(true);
+    storage=new Map();
+    const phone=new DeviceSync();await phone.join(invite.url,'Phone');
+    expect(storage.get('hasimio:library')).toBe(titles);
+  });
+  it('does not repopulate a profile removed from another tab or clear that profile on the relay',async()=>{
+    const desktop=new DeviceSync(),titles=JSON.stringify([{id:'tt1',type:'movie',name:'Film'}]);
+    storage.set('hasimio:library',titles);
+    await desktop.create(server,'Desktop');
+    const invite=await desktop.invitation();
+    saveProgress('movie:tt1',12,100);
+    desktop.capture();
+    storage.clear();
+    desktop.flush();
+    expect(storage.size).toBe(0);
+    expect(await desktop.sync()).toBe(false);
+    expect(desktop.status.state).toBe('off');
+    expect(storage.size).toBe(0);
+    storage=new Map();
+    const phone=new DeviceSync();await phone.join(invite.url,'Phone');
+    expect(storage.get('hasimio:library')).toBe(titles);
+  });
+  it('stops an old sync in flight when another tab replaces the local connection',async()=>{
+    const desktop=new DeviceSync();
+    await desktop.create(server,'Desktop');
+    const previous=desktop.status.identity!;
+    const send=globalThis.fetch;
+    vi.stubGlobal('fetch',async(url:string,options?:RequestInit)=>{
+      const response=await send(url,options);
+      if(url.includes('/spaces/')){
+        storage.set('hasimio:sync:identity',JSON.stringify({...previous,deviceId:'b'.repeat(32)}));
+        storage.set('hasimio:sync:document','new profile');
+        storage.set('hasimio:library',JSON.stringify([{id:'tt9',type:'movie',name:'New profile'}]));
+      }
+      return response;
+    });
+    expect(await desktop.sync()).toBe(false);
+    expect(storage.get('hasimio:sync:document')).toBe('new profile');
+    expect(JSON.parse(storage.get('hasimio:sync:identity')!).deviceId).toBe('b'.repeat(32));
+    expect(desktop.status.state).toBe('off');
+  });
   it('does not upload identical data repeatedly when devices store records in different orders',async()=>{
     const desktop=new DeviceSync(),desktopStorage=storage;
     storage.set('hasimio:library',JSON.stringify([{id:'tt1',type:'movie',name:'Film'}]));await desktop.create(server,'Desktop');const invite=await desktop.invitation();
@@ -93,6 +150,29 @@ describe('complete device sync',()=>{
     storage=desktopStorage;
     await restarted.sync();
     expect(savedProgress(second)?.completed).toBe(true);
+  });
+  it('keeps a large series unwatched across an offline sync without evicting other resume positions',async()=>{
+    const desktop=new DeviceSync(),desktopStorage=storage;
+    const targets=Array.from({length:progressLimit+100},(_,i)=>({key:'series:show:'+i,titleKey:'series:show',videoId:'show:'+i}));
+    saveProgress('movie:tt1',420,1200);
+    setWatched(targets);
+    await desktop.create(server,'Desktop');
+    const invite=await desktop.invitation();
+    storage=new Map();
+    const tv=new DeviceSync(),tvStorage=storage;
+    await tv.join(invite.url,'TV');
+    expect(Object.values(playbackHistory()).filter(p=>p.completed)).toHaveLength(targets.length);
+    storage=desktopStorage;
+    offline=true;
+    setWatched(targets,false);
+    await desktop.sync();
+    offline=false;
+    expect(await desktop.sync()).toBe(true);
+    storage=tvStorage;
+    expect(await tv.sync()).toBe(true);
+    expect(Object.values(playbackHistory()).filter(p=>p.completed)).toHaveLength(0);
+    expect(resumePosition('movie:tt1')).toBe(420);
+    expect(Object.keys(playbackHistory()).length).toBeLessThanOrEqual(progressLimit);
   });
   it('writes little to storage while a video plays, and loses nothing if the app closes without saving',async()=>{
     const desktop=new DeviceSync();

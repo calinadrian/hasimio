@@ -22,9 +22,10 @@
 :root .profile-menu-list{border-radius:var(--h-radius-card);background:var(--h-surface-container);padding:var(--h-space-2)}
 :root .profile-menu-list>button{border-radius:var(--h-radius-control);min-height:var(--h-height-control)}
 :root :is(.profile-menu-list>button:hover,.profile-menu-list>button[aria-expanded=true],.top-nav .nav-item:not(.active):hover){background:var(--browse-hover);color:var(--browse-hover-ink)}
-:root :is(.top-nav .nav-item.active,.android-tabs [aria-current=page]){background:var(--browse-selected);color:var(--browse-selected-ink)}
-.top-nav .nav-item.active::after{display:none}
-:root .top-nav .nav-item.active:hover{color:var(--browse-selected-ink)}
+:root .android-tabs [aria-current=page]{background:var(--browse-selected);color:var(--browse-selected-ink)}
+@media(min-width:1101px){
+  :root .top-nav .nav-item{font-size:clamp(15px,1vw,17px);padding-inline:10px}
+}
 :root .top-nav-layout .search:focus-within,:root .live-tv-search:focus-within,:root .progress-search:focus-within{outline:2px solid var(--h-focus);outline-offset:2px}
 :root :is(.billboard .hero-actions .button:not(.hero-save),.cal-month-controls>.button,.live-tv-actions .button,.settings-actions .button,.personal-actions .button,.ach-goal-actions .button,.ach-dialog .ach-open-btn,.ach-dialog .ach-catchup-btn){min-height:var(--h-height-control);height:auto;border-radius:var(--h-radius-control)}
 :root .billboard .hero-actions .button:not(.hero-save){min-height:var(--h-height-touch)}
@@ -34,6 +35,16 @@
 :root .billboard .hero-actions .button.secondary:not(.hero-save):hover{background:var(--h-action-hover)}
 :root .billboard .hero-actions .hero-save{height:var(--h-height-touch);width:var(--h-height-touch);border:1px solid var(--h-control-border);box-shadow:none;background:var(--h-action-secondary)}
 :root .billboard .hero-actions .hero-save:hover{background:var(--h-action-hover);box-shadow:none}
+:root[data-appearance] .billboard .hero-actions .button.primary{
+  background:var(--user-select,var(--primary-action));color:var(--user-select-ink,#101010);border-color:transparent
+}
+:root[data-appearance] .billboard .hero-actions .button.primary:hover{
+  background:var(--user-hover,#fff);color:var(--user-hover-ink,#111)
+}
+:root[data-appearance] .billboard .hero-actions .button.secondary{
+  background:#242426c9;border-color:#ffffff30;color:#f5f5f6
+}
+:root[data-appearance] .billboard .hero-actions .button.secondary:hover{background:#414145}
 :root :is(.filter-bar .segmented,.progress-categories,.progress-filters,.ach-segmented,.ach-order-toggle,.live-tv-collections){
   gap:var(--h-space-1);padding:var(--h-space-1);border-radius:var(--h-radius-control);background:var(--h-surface-container);border:1px solid var(--h-divider)
 }

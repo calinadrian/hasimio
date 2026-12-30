@@ -379,26 +379,30 @@ export function createTitleIndex({dir,fetchImpl=fetch,now=Date.now,romanian=roma
     return [...exact,...wordStart,...mid];
   }
   function searchShows(query, signal) {
+    if(signal?.aborted)return Promise.resolve([]);
     const key=normalize(query),cached=searchCache.get(key);
     if(cached && cached.expires>now())return Promise.resolve(cached.rows);
     let entry=searchPending.get(key);
-    if(!entry){
+    // Rapid edits can repeat the same query before the cancelled fetch rejects.
+    // Its cleanup must not evict a newer request for that query.
+    if(!entry || entry.controller.signal.aborted){
       const taskController=new AbortController();
       const promise=tvmaze(`/search/shows?q=${encodeURIComponent(query)}`,'high',{},taskController.signal,ONLINE_EMPTY_TIMEOUT_MS).then(results=>{
+        if(taskController.signal.aborted)return [];
         if(!Array.isArray(results))throw new Error('TVmaze returned invalid search results.');
         const rows=!closed&&results.length?writeCacheBatch(artCache(),()=>
           results.map(result=>rememberShow(result?.show)).filter(Boolean)): [];
         searchCache.delete(key);searchCache.set(key,{rows,expires:now()+5*60*1000});
         if(searchCache.size>100)searchCache.delete(searchCache.keys().next().value);
         return rows;
-      }).finally(()=>searchPending.delete(key));
+      }).finally(()=>{if(searchPending.get(key)===entry)searchPending.delete(key);});
       promise.catch(()=>{});
       entry={promise,controller:taskController,waiters:0};
       searchPending.set(key,entry);
     }
-    if(!signal)return entry.promise;
-    if(signal.aborted)return Promise.resolve([]);
     entry.waiters++;
+    // An unsignalled caller needs the result until the task settles too.
+    if(!signal)return entry.promise;
     return new Promise((resolve,reject)=>{
       let settled=false;
       const finish=(fn,value)=>{

@@ -172,7 +172,19 @@ async function route(req,res){
   if(pathname==='/api/torrent-inspections'&&req.method==='POST'){await inspectSource(req,res);return;}
   // Live seeder counts so Play starts on a live swarm (shared/live-seeders.mjs).
   if(pathname==='/api/torrents/swarm'&&req.method==='POST'){const input=await readBody(req);json(res,200,{seeders:await liveSeeders(input&&input.hashes)});return;}
-  if(pathname==='/api/torrents'&&req.method==='POST'){if(probeController)probeController.abort();json(res,200,await torrents.start(await readBody(req)));return;}
+  if(pathname==='/api/torrents'&&req.method==='POST'){
+    const input=await readBody(req);
+    if(res.destroyed||req.socket.destroyed)return;
+    if(probeController)probeController.abort();
+    const session=await torrents.start(input);
+    if(res.destroyed||req.socket.destroyed){
+      // Another start may already have replaced this request's torrent.
+      if(torrents.stats().id===session.id)await torrents.stop();
+      return;
+    }
+    json(res,200,session);
+    return;
+  }
   const torrentRoute=/^\/api\/torrents\/([a-f\d]{36})(?:\/files\/(\d+)|\/(audio-tracks|audio|subtitles(?:\/\d+)?))?$/.exec(pathname);
   if(torrentRoute){
     const session=torrents.get(torrentRoute[1]);

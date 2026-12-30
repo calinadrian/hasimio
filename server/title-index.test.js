@@ -63,6 +63,44 @@ describe('Hasimio title index',()=>{
     await titles.refresh();
     expect((await titles.catalog('series','popular',{search:'The Show'})).metas.map(meta=>meta.id)).toEqual(['tt3']);
   });
+  it('keeps a shared online search alive while another caller still needs it',async()=>{
+    let complete, signal;
+    const show={id:902,name:'New Quest',externals:{imdb:'tt902'}};
+    const {titles}=await index((_href,options)=>new Promise((resolve,reject)=>{
+      signal=options.signal;
+      signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+      complete=()=>resolve(Response.json([{show}]));
+    }));
+    await titles.refresh();
+    const controller=new AbortController();
+    const kept=titles.catalog('series','popular',{search:'New Quest'});
+    const cancelled=titles.catalog('series','popular',{search:'New Quest'},controller.signal);
+    await vi.waitFor(()=>expect(complete).toBeDefined());
+    controller.abort();
+    complete();
+    expect((await cancelled).metas).toEqual([]);
+    expect(signal.aborted).toBe(false);
+    expect((await kept).metas.map(m=>m.id)).toEqual(['tt902']);
+  });
+  it('starts a new lookup when an identical cancelled search is still unwinding',async()=>{
+    let finishCancelled;
+    const show={id:902,name:'New Quest',externals:{imdb:'tt902'}};
+    const lookup=vi.fn().mockImplementationOnce((_href,options)=>new Promise((_resolve,reject)=>{
+      finishCancelled=()=>reject(options.signal.reason);
+    })).mockImplementation(()=>Response.json([{show}]));
+    const {titles}=await index(lookup);
+    await titles.refresh();
+    const controller=new AbortController();
+    const first=titles.catalog('series','popular',{search:'New Quest'},controller.signal);
+    await vi.waitFor(()=>expect(finishCancelled).toBeDefined());
+    controller.abort();
+    expect((await first).metas).toEqual([]);
+    const retry=titles.catalog('series','popular',{search:'New Quest'});
+    await new Promise(resolve=>setImmediate(resolve));
+    finishCancelled();
+    expect((await retry).metas.map(m=>m.id)).toEqual(['tt902']);
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
   it('returns local episodes within 1.2 seconds while slow TVmaze enrichment continues, then reuses the full result',async()=>{
     let finishLookup;
     const {titles,fetchImpl}=await index(href=>href.includes('/lookup/')?new Promise(resolve=>{finishLookup=resolve;}):new Response(JSON.stringify([{season:1,number:1,name:'Pilot',airdate:'2024-01-02'}])));

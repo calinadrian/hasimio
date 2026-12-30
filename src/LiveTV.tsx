@@ -1,5 +1,5 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {LoaderCircle,Play,RefreshCw,Search,SlidersHorizontal,Square,Star,Tv} from 'lucide-react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
+import {LoaderCircle,Play,RefreshCw,Search,SlidersHorizontal,Square,Star,Tv,X} from 'lucide-react';
 import {liveChannels,type LiveChannel} from './live-tv';
 import {engineUrl} from './engine';
 import LiveVideo from './LiveVideo';
@@ -15,6 +15,8 @@ function readFavorites():string[]{
 export default function LiveTV(){
   const [iptv,setIptv]=useState<LiveChannel[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0);
   const [checkedAt,setCheckedAt]=useState('');
+  const queryField=useRef<HTMLInputElement>(null),queryId=useId();
+  const layout=useRef<HTMLDivElement>(null);
   const [source,setSource]=useState('all'),[query,setQuery]=useState(''),[group,setGroup]=useState('');
   const [selected,setSelected]=useState<LiveChannel>(liveChannels[0]);
   const [collection,setCollection]=useState<'all'|'top'|'favorites'>('all');
@@ -31,11 +33,16 @@ export default function LiveTV(){
   }
   useEffect(()=>{
     const controller=new AbortController();setLoading(true);setError('');
-    void fetch(engineUrl('/api/live-tv/iptv-org/channels'),{signal:controller.signal}).then(async response=>{
+    void fetch(engineUrl('/api/live-tv/iptv-org/channels'),{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])}).then(async response=>{
       if(!response.ok)throw Error('IPTV-org channels could not be loaded.');
       const data=await response.json();
-      if(!Array.isArray(data.channels)||!data.channels.length)throw Error('IPTV-org returned no channels.');
-      if(!controller.signal.aborted){setIptv(data.channels);setCheckedAt(typeof data.checkedAt==='string'?data.checkedAt:'');}
+      const channels:LiveChannel[]=Array.isArray(data.channels)?data.channels.filter((channel:LiveChannel)=>
+        typeof channel?.id==='string'&&typeof channel.name==='string'&&typeof channel.provider==='string'&&
+        (channel.group==null||typeof channel.group==='string')&&Array.isArray(channel.servers)&&channel.servers.length&&
+        channel.servers.every(server=>typeof server?.id==='string'&&typeof server.name==='string')
+      ):[];
+      if(!channels.length)throw Error('IPTV-org returned no channels.');
+      if(!controller.signal.aborted){setIptv(channels);setCheckedAt(typeof data.checkedAt==='string'&&Number.isFinite(Date.parse(data.checkedAt))?data.checkedAt:'');}
     }).catch(()=>{if(!controller.signal.aborted)setError('IPTV-org channels could not be loaded. Check your connection and try again.');}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
   },[reload]);
@@ -55,6 +62,16 @@ export default function LiveTV(){
   const moreRef=useRef<HTMLLIElement>(null);
   useEffect(()=>{const sentinel=moreRef.current;if(!sentinel)return;const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))setChannelPage(page=>page+1);},{rootMargin:'0px 0px 400px 0px'});observer.observe(sentinel);return()=>observer.disconnect();},[currentPage,pageCount,collection,source,group,query]);
   function chooseCollection(value:typeof collection){setCollection(value);setSource('all');setGroup('');setQuery('');setChannelPage(0);}
+  function chooseChannel(channel:LiveChannel){
+    setSelected(channel);
+    // On compact layouts the stage is above the guide. Bring its controls
+    // back into view without starting video on the user's behalf.
+    if(matchMedia('(max-width:850px)').matches)requestAnimationFrame(()=>{
+      const player=layout.current?.querySelector<HTMLElement>('.live-tv-channel');
+      player?.scrollIntoView({block:'start',behavior:'instant'});
+      player?.querySelector<HTMLButtonElement>('.live-tv-idle button')?.focus({preventScroll:true});
+    });
+  }
   return <section className="live-tv-page">
     <div className="live-tv-intro"><div><h1>Live TV</h1></div><span className="live-tv-total"><Tv size={15}/>{channels.length.toLocaleString()} channels</span></div>
     <div className="live-tv-collections" role="group" aria-label="Channel collection">
@@ -63,10 +80,14 @@ export default function LiveTV(){
       <button aria-pressed={collection==='favorites'} onClick={()=>chooseCollection('favorites')}><Star size={15}/>Favorites <span>{favoriteCount}</span></button>
     </div>
     {favoriteError&&<p className="live-tv-catalog-status" role="alert">{favoriteError}</p>}
-    <div className="live-tv-layout">
+    <div className="live-tv-layout" ref={layout}>
       <aside className="live-tv-browser" aria-label="Browse channels">
         <div className="live-tv-browser-tools">
-          <label className="live-tv-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label="Search channels" value={query} placeholder="Search channels…" onChange={event=>setQuery(event.target.value)}/></label>
+          <div className="live-tv-search" role="search" aria-label="Channel guide">
+            <label htmlFor={queryId} aria-label="Search channels"><Search size={17} aria-hidden="true"/></label>
+            <input id={queryId} ref={queryField} type="search" aria-label="Search channels" value={query} placeholder="Search channels…" onChange={event=>setQuery(event.target.value)}/>
+            {query&&<button type="button" className="live-tv-clear" aria-label="Clear channel search" onClick={()=>{setQuery('');queryField.current?.focus({preventScroll:true});}}><X size={16} aria-hidden="true"/></button>}
+          </div>
           <details className="live-tv-filter-details"><summary><SlidersHorizontal size={15}/>Filters{(source!=='all'||group)&&<span className="live-tv-filter-dot"/>}</summary>
             <div className="live-tv-filters">
               <label>Source<select value={source} onChange={event=>{setSource(event.target.value);setGroup('');}}><option value="all">All sources</option><option value="Cool-eTv">Cool-eTv</option><option value="IPTV-org">IPTV-org</option></select></label>
@@ -79,7 +100,7 @@ export default function LiveTV(){
         {error&&<div className="live-tv-catalog-status" role="status">{error}<button className="button secondary" onClick={()=>setReload(value=>value+1)}>Retry</button></div>}
         <ul className="live-tv-channel-list" key={collection+':'+source+':'+group}>
           {visible.map(channel=>{const rank=topRank(channel),active=selected.id===channel.id,isFavorite=favorites.includes(channel.id);return <li key={channel.id} className={active?'is-selected':''}>
-            <button className="live-tv-channel-select" aria-pressed={active} onClick={()=>setSelected(channel)}>
+            <button className="live-tv-channel-select" aria-pressed={active} onClick={()=>chooseChannel(channel)}>
               <span className="live-tv-channel-monogram" aria-hidden="true">{collection==='top'&&rank?'#'+rank:channel.name.replace(/[^a-z0-9 ]/gi,'').split(' ').filter(Boolean).slice(0,2).map(word=>word[0]).join('')}</span>
               <span className="live-tv-row-copy"><strong>{channel.name.replace(/ \(\d+p\)/g,'')}</strong><small>{channel.group?.split(';')[0]||channel.provider}{active&&<span className="live-tv-selected-label"> · Selected</span>}</small></span>
             </button>
@@ -136,9 +157,17 @@ function ChannelPlayer({channel,favorite,topRank,onFavorite}:{channel:LiveChanne
     if(playing)open(index);else setServerIndex(index);
   }
   const retryMessage=channel.servers.length>1?'Try the other server or reload the channel.':'Reload the channel or try again later.';
+  const status=server.supported===false?'Unsupported format':reconnecting?'Reconnecting':loading?'Opening stream':playing?'Live now':'Ready to watch';
+  const resolution=/\((\d+p)\)/.exec(channel.name)?.[1];
   return <section className="live-tv-channel" aria-label={channel.name}>
       <header className="live-tv-heading">
-        <div className="live-tv-channel-title"><div className="live-tv-eyebrow"><span className={playing?'live-tv-live-dot is-playing':'live-tv-live-dot'}/>{playing?'Live now':'Ready to watch'}{topRank!==undefined&&<span className="live-tv-top-tag">Top 100 · #{topRank}</span>}</div><h2>{channel.name.replace(/ \(\d+p\)/g,'')}</h2><p>{channel.provider}{/\((\d+p)\)/.exec(channel.name)?.[1]&&<> <span aria-hidden="true">·</span> {/\((\d+p)\)/.exec(channel.name)?.[1]}</>}</p></div>
+        <div className="live-tv-channel-title">
+          <div className="live-tv-eyebrow"><span className={playing&&!loading?'live-tv-live-dot is-playing':'live-tv-live-dot'}/>{status}
+            {topRank!==undefined&&<span className="live-tv-top-tag">Top 100 · #{topRank}</span>}
+          </div>
+          <h2>{channel.name.replace(/ \(\d+p\)/g,'')}</h2>
+          <p>{channel.provider}{resolution&&<> <span aria-hidden="true">·</span> {resolution}</>}</p>
+        </div>
         <button className="live-tv-favorite" aria-pressed={favorite} title={favorite?'Remove from favorites':'Add to favorites'} onClick={onFavorite} aria-label={(favorite?'Remove '+channel.name+' from':'Add '+channel.name+' to')+' favorites'}><Star size={20} fill={favorite?'currentColor':'none'}/></button>
       </header>
       {Number.isFinite(verifiedTime)&&<p className="live-tv-note">{server.name} playback verified <time dateTime={server.checkedAt}>{new Date(verifiedTime).toLocaleString()}</time></p>}
@@ -148,13 +177,13 @@ function ChannelPlayer({channel,favorite,topRank,onFavorite}:{channel:LiveChanne
           {loading&&<div className="live-tv-loading" role="status"><LoaderCircle size={18} className="spin"/>{reconnecting?'Reconnecting': 'Opening'} {server.name.toLowerCase()}…</div>}
         </>:<div className="live-tv-idle">
           <Tv size={44} strokeWidth={1.25} aria-hidden="true"/>
-          <h3>{channel.name}</h3>
-          <p>{server.supported===false?'This stream uses a format that the Live TV player does not support. Choose another stream if available.':'Watch the live stream directly in Hasimio.'}</p>
-          {server.supported!==false&&<button className="button primary" onClick={()=>open()}><Play size={17} fill="currentColor"/>Watch channel</button>}
+          {server.supported===false
+            ?<p>This format can’t play here. Choose another stream or channel.</p>
+            :<button className="button primary" onClick={()=>open()}><Play size={17} fill="currentColor"/>Watch channel</button>}
         </div>}
       </div>
       <div className="live-tv-toolbar">
-        <p role="status">{reconnecting?'Connection interrupted. Reconnecting…':slow?'Taking longer than usual? '+retryMessage:playing?'Live broadcast':'Select Watch channel to start.'}</p>
+        {(reconnecting||slow)&&<p role="status">{reconnecting?'Connection interrupted. '+retryMessage:retryMessage}</p>}
         <div className="live-tv-actions">
           {channel.servers.length>1&&<label className="live-tv-server"><span>Stream</span><select aria-label="Stream" value={serverIndex} onChange={event=>changeServer(Number(event.target.value))}>{channel.servers.map((source,index)=><option key={source.id} value={index}>{source.name}{source.supported===false?' · Unsupported format':''}</option>)}</select></label>}
           {playing&&<><button className="button secondary" onClick={()=>open()} aria-label="Reload Live TV player"><RefreshCw size={16}/>Reload</button><button className="button secondary" onClick={()=>{cancelRetry();failures.current=0;setPlaying(false);setLoading(false);setReconnecting(false);setSlow(false);}}><Square size={14}/>Stop</button></>}

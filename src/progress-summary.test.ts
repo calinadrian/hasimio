@@ -50,6 +50,17 @@ describe('progress summary',()=>{
     expect(summary.series[0]).toMatchObject({total:3,watched:1,percent:33});
     expect(summary.episodesRemaining).toBe(2);
   });
+  it('looks up episode runtimes once per title and recognizes older marks without a videoId',()=>{
+    let reads=0;
+    const episodes=Array.from({length:600},(_,i)=>({get id(){reads++;return 'show:1:'+i;},season:1,episode:i,runtime:20}));
+    const history=Object.fromEntries(episodes.map(video=>['series:'+video.id,entry({position:1,completed:true,manual:true,titleKey:'series:show'})]));
+    reads=0;
+    const summary=progressSummary(history,[{id:'show',name:'Long show',type:'series',videos:episodes}]);
+    expect(summary.watchTime).toBe(600*1200);
+    expect(summary.series[0]).toMatchObject({watched:600,finished:true});
+    expect(summary.recent).toHaveLength(1);
+    expect(reads).toBeLessThan(episodes.length*10);
+  });
 
   it('does not imply full completion when episode metadata is unavailable',()=>{
     const summary=progressSummary({...manual(progressKey('series',show.id),'tt100:1:1')},[{...show,videos:undefined}]);
@@ -165,6 +176,19 @@ describe('progress summary',()=>{
       const summary=progressSummary(history,[series('tt400','Paused',3),fresh]);
       expect(summary.upNext.map(item=>[item.meta.name,item.fresh])).toEqual([['Back again',true]]);
       expect(summary.series).toHaveLength(2);
+    });
+    it('keeps Up next on real playback after manual catch-up, resets and optional specials',()=>{
+      const current=series('tt300','Resume',4);
+      current.videos!.push({id:'tt300:0:1',season:0,episode:1});
+      const history={
+        ...manual('series:tt300','tt300:1:1',at(2)),
+        ...manual('series:tt300','tt300:0:1',at(2)),
+        'series:tt300:1:2':entry({position:0,titleKey:'series:tt300',videoId:'tt300:1:2',updatedAt:at(1)}),
+        'series:tt300:1:3':entry({position:100,duration:200,titleKey:'series:tt300',videoId:'tt300:1:3',updatedAt:at(3)}),
+      };
+      expect(progressSummary(history,[current]).upNext[0]).toMatchObject({label:'S1 · E3',resume:50});
+      expect(progressSummary({...history,...watched('tt300:1:3',at(1))},[current]).upNext[0]).toMatchObject({label:'S1 · E4'});
+      expect(progressSummary({...watched('tt300:1:4',at(1))},[current]).upNext).toEqual([]);
     });
 
     it('leaves announced episodes without a date out of Up next',()=>{

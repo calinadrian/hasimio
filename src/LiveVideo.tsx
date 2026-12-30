@@ -14,11 +14,21 @@ export default function LiveVideo({url,onLoading,onError}:{url:string;onLoading:
   useEffect(()=>{
     if(!isAndroidTV)return;
     if(document.activeElement===document.body)fullscreenButton.current?.focus({preventScroll:true});
-    const restoreFocus=()=>{
-      if(!document.fullscreenElement&&videoRef.current===document.activeElement)fullscreenButton.current?.focus({preventScroll:true});
+    let frame=0;
+    const restoreFocus=(event:Event)=>{
+      if(event.target!==videoRef.current||document.fullscreenElement)return;
+      // Some Android WebViews clear focus while detaching the native player.
+      // Let that finish, and leave an already focused channel alone.
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        if(document.fullscreenElement)return;
+        if(document.activeElement===document.body||document.activeElement===videoRef.current){
+          fullscreenButton.current?.focus({preventScroll:true});
+        }
+      });
     };
     document.addEventListener('fullscreenchange',restoreFocus);
-    return()=>document.removeEventListener('fullscreenchange',restoreFocus);
+    return()=>{cancelAnimationFrame(frame);document.removeEventListener('fullscreenchange',restoreFocus);};
   },[]);
 
   async function toggleFullscreen(){

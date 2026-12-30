@@ -1,7 +1,7 @@
 import {profileStorage} from './profile-storage';
 import {readStoredJson} from './compact-json';
 import {type Meta,type Addon,validateManifest} from './media';
-import {playbackHistory,readProgress,progressSnapshot,removalLifetime,dropLivePosition,newestFirst,progressLimit,continueHidden,hiddenKey,type PlaybackProgress} from './playback-progress';
+import {playbackHistory,progressForSync,removalLifetime,dropLivePosition,bookmarkOverflow,validProgress,hiddenKey,type PlaybackProgress} from './playback-progress';
 import {validSetting,settingsKey} from './preferences';
 import {builtinSourceUrls} from './catalogs';
 
@@ -21,7 +21,7 @@ function validValue(key:string,value:unknown){
   if(key.startsWith('library:'))return title(value)&&key==='library:'+value.type+':'+value.id;
   if(key.startsWith('watchlater:'))return title(value)&&key==='watchlater:'+value.type+':'+value.id;
   if(key.startsWith('addon:'))return source(value)&&key==='addon:'+value.manifest.id;
-  if(key.startsWith('progress:'))return !!playbackHistory(JSON.stringify({entry:value})).entry;
+  if(key.startsWith('progress:'))return validProgress(value);
   if(key.startsWith('setting:'))return validSetting(key.slice(8),value);
   // A title removed from Continue watching, with its newest playback time when removed.
   if(key.startsWith('hidden:'))return typeof value==='number'&&Number.isFinite(value)&&value>=0&&key.length<=310;
@@ -37,8 +37,9 @@ export function validDocument(value:unknown):SyncDocument{
   }
   return {v:1,records};
 }
+const newer=(item:SyncRecord,old:SyncRecord)=>item.stamp>old.stamp||(item.stamp===old.stamp&&item.device>old.device);
 export function mergeDocuments(a:SyncDocument,b:SyncDocument):SyncDocument{
-  const records={...a.records};for(const [key,item] of Object.entries(b.records)){const old=records[key];if(!old||item.stamp>old.stamp||(item.stamp===old.stamp&&item.device>old.device))records[key]=item;}return {v:1,records};
+  const records={...a.records};for(const [key,item] of Object.entries(b.records)){const old=records[key];if(!old||newer(item,old))records[key]=item;}return {v:1,records};
 }
 // Version 0.1.84 immediately discards null progress records. A third completion
 // state is invisible to its bookmark reader (which requires a boolean) and is
@@ -47,17 +48,39 @@ const removedProgress={completed:'removed'} as const;
 const isRemovedProgress=(value:unknown)=>plain(value)&&value.completed==='removed';
 // Removals older than this may reappear from a device that stayed offline longer.
 export function compactDocument(document:SyncDocument,clock=Date.now()):SyncDocument{
-  const entries=Object.entries(document.records).filter(([key,record])=>{
+  const records:SyncDocument['records']={};
+  const bookmarks:[string,PlaybackProgress][]=[];
+  for(const [key,original] of Object.entries(document.records)){
+    // A legacy Watch later item also appears in Library. Propagate its removal
+    // to the old key, or that key would immediately restore it on every device.
+    const library=key.startsWith('watchlater:')?document.records['library:'+key.slice('watchlater:'.length)]:undefined;
+    const record=library?.value===null&&newer(library,original)?library:original;
     const removed=record.value===null||(key.startsWith('progress:')&&isRemovedProgress(record.value));
-    return !removed||record.stamp>clock-removalLifetime;
-  });
-  // Mirror the local unfinished-bookmark cap; completed entries keep watched totals intact.
-  const evicted=new Set(entries.filter(([key,record])=>key.startsWith('progress:')&&record.value!==null&&!(record.value as PlaybackProgress).completed).map(([key,record]):[string,PlaybackProgress]=>[key.slice(9),{...record.value as PlaybackProgress,updatedAt:Number((record.value as PlaybackProgress).updatedAt)||0}]).sort(newestFirst).slice(progressLimit).map(([key])=>'progress:'+key));
-  return {v:1,records:Object.fromEntries(entries.filter(([key])=>!evicted.has(key)))};
+    if(removed&&record.stamp<=clock-removalLifetime)continue;
+    records[key]=record;
+    if(key.startsWith('progress:')&&validProgress(record.value)&&!record.value.completed)bookmarks.push([key,record.value]);
+  }
+  // Two devices may each have room for their resets but exceed the cap when merged.
+  for(const [key,p] of bookmarkOverflow(bookmarks)){
+    const record=records[key];
+    if(p.position===0&&record.stamp>clock-removalLifetime)records[key]={...record,value:removedProgress};
+    else delete records[key];
+  }
+  return {v:1,records};
 }
 export function sameDocument(a:SyncDocument,b:SyncDocument){const keys=Object.keys(a.records);return keys.length===Object.keys(b.records).length&&keys.every(key=>{const left=a.records[key],right=b.records[key];return right&&left.stamp===right.stamp&&left.device===right.device&&JSON.stringify(left.value)===JSON.stringify(right.value);});}
 export function documentValues(document:SyncDocument):Record<string,unknown>{return Object.fromEntries(Object.entries(document.records).filter(([key,record])=>record.value!==null&&validValue(key,record.value)).map(([key,record])=>[key,record.value]));}
-function read(key:string,fallback:unknown){try{return JSON.parse(profileStorage.getItem(key)??'null')??fallback;}catch{return fallback;}}
+// Only an absent store is empty. A read failure must never become a list of
+// removals that propagates to every other device on the next transfer.
+function read(key:string,fallback:unknown){
+  try{
+    const text=profileStorage.getItem(key);
+    if(text===null)return fallback;
+    const data=JSON.parse(text);
+    if(Array.isArray(fallback)?Array.isArray(data):plain(data))return data;
+  }catch{/* Report both unreadable and malformed data here. */}
+  throw Error('Could not read saved data on this device. Check device storage, then try Sync now.');
+}
 const titleSyncFields=['id','type','name','poster','background','releaseInfo','category','sourceUrl'] as const;
 const slimTitle=(meta:Meta)=>Object.fromEntries(titleSyncFields.filter(key=>meta[key]!==undefined).map(key=>[key,meta[key]]));
 export function localValues():Record<string,unknown>{
@@ -67,9 +90,9 @@ export function localValues():Record<string,unknown>{
     values['library:'+meta.type+':'+meta.id]=slimTitle(meta);
   }
   for(const addon of Array.isArray(addons)?addons:[])if(source(addon))values['addon:'+addon.manifest.id]=addon;
-  for(const [key,value] of Object.entries(readProgress(progressSnapshot(),true)))values['progress:'+key]=typeof value==='number'?removedProgress:value;
+  for(const [key,value] of Object.entries(progressForSync()))values['progress:'+key]=typeof value==='number'?removedProgress:value;
   if(plain(settings))for(const [key,value] of Object.entries(settings))if(validSetting(key,value))values['setting:'+key]=value;
-  for(const [key,value] of Object.entries(continueHidden()))values['hidden:'+key]=value;
+  for(const [key,value] of Object.entries(read(hiddenKey,{})))if(Number.isFinite(value))values['hidden:'+key]=value;
   return values;
 }
 export function captureChanges(document:SyncDocument,device:string,previous:Record<string,unknown>,current:Record<string,unknown>,clock=Date.now()):SyncDocument{

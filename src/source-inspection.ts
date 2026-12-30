@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {INSPECTION_CONCURRENCY} from '../shared/inspection-policy.mjs';
 import {engineUrl} from './engine';
 import type {Stream} from './media';
-import {saveTrackSummary,trackSourceKey,verifiedTracks,type MediaTrack} from './playback-tracks';
+import {saveTrackSummary,trackSourceKey,verifiedTracks,validTracks} from './playback-tracks';
 
 export const deviceTrackChecks=isWebOS||import.meta.env.VITE_ANDROID==='true';
 export const inspectionWorkers=deviceTrackChecks?1:INSPECTION_CONCURRENCY;
@@ -21,9 +21,9 @@ export async function inspectStreamTracks(stream:Stream,videoId:string,signal:Ab
   }catch(error){if(signal.aborted)throw error;throw new EngineUnreachableError('Couldn’t reach Hasimio Engine.');}
   const info=await response.json().catch(()=>({error:'Hasimio Engine sent an unreadable answer.'}));
   if(!response.ok)throw Error(info.error||'Track inspection failed.');
-  if(!Array.isArray(info.audioTracks)||!Array.isArray(info.subtitleTracks)||!Number.isInteger(info.fileIndex))throw Error('Track information was incomplete.');
+  if(!validTracks(info?.audioTracks)||!validTracks(info?.subtitleTracks)||!Number.isSafeInteger(info.fileIndex)||info.fileIndex<0)throw Error('Track information was incomplete.');
   if(stream.fileIdx!==undefined&&stream.fileIdx!==info.fileIndex)throw Error('The checked file differs from this source’s advertised file.');
-  if(!signal.aborted)saveTrackSummary(stream.infoHash,videoId,info.audioTracks as MediaTrack[],info.subtitleTracks as MediaTrack[],stream.fileIdx,info.fileIndex);
+  if(!signal.aborted)saveTrackSummary(stream.infoHash,videoId,info.audioTracks,info.subtitleTracks,stream.fileIdx,info.fileIndex);
 }
 
 export function useQuickTrackInspection(videoId:string,active:boolean,streams:Stream[]){
