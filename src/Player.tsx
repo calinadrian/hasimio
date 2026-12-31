@@ -1,6 +1,6 @@
 import type {PlaybackStartup} from './quick-play';
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type ReactNode,type SyntheticEvent} from 'react';
-import {ListVideo,ArrowLeft,AudioLines,Captions,Cast,Check,Download,ExternalLink,LoaderCircle,Maximize,Minimize,Pause,PictureInPicture2,Play,RotateCcw,RotateCw,Settings2,SkipBack,SkipForward,Timer,Volume2,VolumeX,X} from 'lucide-react';
+import {ListVideo,ArrowLeft,Tv,Square,RefreshCw,AudioLines,Captions,Cast,Check,Download,ExternalLink,LoaderCircle,Maximize,Minimize,Pause,PictureInPicture2,Play,RotateCcw,RotateCw,Settings2,SkipBack,SkipForward,Timer,Volume2,VolumeX,X} from 'lucide-react';
 import {alignSubtitles,negligible,syncReferences,type TimedCue} from './subtitle-sync';
 import {NO_TIMING,REMOTE_STEP,detectFrameRateDrift,describeDelay,nudgeTiming,saveTiming,savedTiming,subtitleTimingKey,timedCue,type SubtitleTiming} from './subtitle-timing';
 import {type Stream,safeHttp} from './media';
@@ -127,6 +127,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const targetCues=useRef<{id?:string;cues:TimedCue[]}>({cues:[]}),syncTried=useRef(new Set<string>());
   const [autoSync,setAutoSync]=useState<{id:string;state:'checking'|'synced'|'fits'|'none';release?:string;matched?:number}>();
   function changeTiming(next:SubtitleTiming,announce=false){const id=timingRef.current.id;if(!id)return;setTimingOverride({id,value:next});saveTiming(id,next);if(announce){setNotice('Subtitles: '+describeDelay(next.delay).replace(/^Shown /,'').replace('In sync with the original timing','original timing'));reveal();}}
+  const [castTarget,setCastTarget]=useState<string>();
   const cast=useChromecast({url,title:name,subtitle:episodeLabel,position:Math.max(0,position-timeOffset)});
   // Online backup subtitles are searched when the panel opens, or up front when they may load automatically.
   const needsOnline=!choice&&captions.autoSubtitles&&!subtitle&&!!url&&(failedAttached||embeddedLanguages!==undefined&&!embeddedLanguages.some(language=>sameLanguage(language,captions.subtitleLanguage)));
@@ -244,12 +245,15 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   async function toggleFullscreen(){try{if(pip.active){await pip.toggle();return;}if(document.fullscreenElement)await document.exitFullscreen();else if(root.current?.requestFullscreen)await root.current.requestFullscreen();else{const video=videoRef.current as (HTMLVideoElement&{webkitEnterFullscreen?:()=>void})|null;if(video?.webkitEnterFullscreen)video.webkitEnterFullscreen();else setNotice('Fullscreen is not supported in this browser.');}}catch{setNotice('Fullscreen could not open. Try your browser’s fullscreen control.');}}
   async function pictureInPicture(){try{await pip.toggle();}catch{setNotice('Picture-in-picture is unavailable for this video or browser.');}}
   async function startCast(deviceId?:string){
+    setCastTarget(deviceId);
     const result=await cast.start(deviceId);
-    if(result.ok){videoRef.current?.pause();setPanel(undefined);setNotice(`Casting to ${result.device ?? 'your TV'}.`);}
+    setCastTarget(undefined);
+    if(result.ok){videoRef.current?.pause();setPanel(undefined);setNotice('');}
     else if(result.error)setNotice(result.error);
   }
+  function stopCasting(){cast.stop();setNotice('Casting stopped.');setPanel(undefined);}
   function toggleCast(button:HTMLButtonElement){
-    if(cast.active){cast.stop();setNotice('Casting stopped.');return;}
+    if(cast.active){stopCasting();return;}
     if(cast.backend==='sdk'){void startCast();return;}
     // Native Chromecast control has no browser picker, so the player lists discovered TVs itself.
     openPanel('cast',button);void cast.refreshDevices();
@@ -535,7 +539,14 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
     />
     {(subtitle||panel==='subtitles')&&<CaptionOverlay cues={subtitle?cues:[]} settings={captions} frame={frame} preview={panel==='subtitles'} lift={frame?{top:visible?Math.max(0,chrome.header-frame.top):0,bottom:Math.max(0,visible?frame.top+frame.height-chrome.controls:0,frame.top+frame.height-chrome.card)}:{top:0,bottom:0}}/>}
     <div ref={topRef} className="cinema-top cinema-chrome"><button className="cinema-icon cinema-back" onClick={onClose} title={isWebOS?'Back':'Back to sources'} aria-label={isWebOS?'Back':'Back to sources'}><ArrowLeft size={24}/></button><div className="cinema-title"><h2>{name}</h2>{episodeInfo&&<p className="cinema-episode">{episodeInfo}</p>}{!!sourceInfo?.tags.length&&<div className="cinema-source" aria-label="Source information">{sourceInfo.tags.map(tag=><span key={tag} className="cinema-source-tag">{tag}</span>)}</div>}</div>{status&&<div className="cinema-connection">{status}</div>}{onSources&&<button type="button" className="cinema-text-action cinema-sources" onClick={onSources} aria-label="Change source"><ListVideo size={18}/><span>Sources</span></button>}</div>
-    {loading?<div className="cinema-state">{loading}</div>:error?<div className="cinema-state cinema-error"><h3>Playback interrupted</h3><p role="alert">{error}</p><button className="cinema-action" onClick={()=>{if(onSeek){setPauseOnLoad(false);onSeek(position);}else setRetry(value=>value+1);}}><RotateCcw size={18}/> Retry playback</button><button className="cinema-text-action" onClick={onSources??onClose}>Choose another source</button></div>:buffering?<div className="cinema-wait" role="status"><LoaderCircle className="spin" size={36}/><span>Buffering video…</span></div>:!playing&&url&&!panel?<button className="cinema-big-play" onClick={togglePlay} aria-label={ended?'Replay video':'Play video'}>{ended?<RotateCcw size={32}/>:<Play size={34} fill="currentColor"/>}</button>:null}
+    {loading?<div className="cinema-state">{loading}</div>:error?<div className="cinema-state cinema-error"><h3>Playback interrupted</h3><p role="alert">{error}</p><button className="cinema-action" onClick={()=>{if(onSeek){setPauseOnLoad(false);onSeek(position);}else setRetry(value=>value+1);}}><RotateCcw size={18}/> Retry playback</button><button className="cinema-text-action" onClick={onSources??onClose}>Choose another source</button></div>:buffering?<div className="cinema-wait" role="status"><LoaderCircle className="spin" size={36}/><span>Buffering video…</span></div>:!playing&&url&&!panel&&cast.active?
+      <div className="cinema-casting">
+        <Cast size={30} aria-hidden="true"/>
+        <strong role="status">Casting to {cast.device||'your TV'}</strong>
+        <span>Use your TV remote to pause or seek.</span>
+        <button className="cinema-text-action" onClick={stopCasting}><Square size={14} fill="currentColor"/>Stop casting</button>
+      </div>
+      :!playing&&url&&!panel?<button className="cinema-big-play" onClick={togglePlay} aria-label={ended?'Replay video':'Play video'}>{ended?<RotateCcw size={32}/>:<Play size={34} fill="currentColor"/>}</button>:null}
     {!started&&!error&&!loading&&!cast.active&&<PlaybackLoading overlay progressKey={videoId??stream.url??name} title={name} detail={episodeInfo} backdrop={backdrop} cap={95} message="Starting…" onChoose={onSources} onCancel={onClose}/>}
     {rest!=='none'&&<div className="cinema-rest" aria-hidden="true" onPointerDown={reveal}>
       {rest!=='off'?<div className="cinema-rest-info" style={rest==='dim'?{transform:`translate(${Math.round(driftX*48)}px,${Math.round(driftY*36)}px)`}:undefined}><small>{ended?'Finished':'You’re watching'}</small><h2>{name}</h2>{episodeInfo&&<p className="cinema-rest-episode">{episodeInfo}</p>}{description&&<p className="cinema-rest-description">{description}</p>}<span className="cinema-rest-paused">{ended?'Replay available':'Paused'}</span></div>
@@ -565,7 +576,35 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
       </>}
       {panel==='timing'&&(subtitle?<SubtitleTimingControls timing={timing} onChange={next=>changeTiming(next)} remote={isWebOS} nextBusy={switchingVersion} status={syncStatus} onNextVersion={localSubtitle?.online&&online.search.results.filter(item=>sameLanguage(item.language,captions.subtitleLanguage)).length>1?()=>void nextVersion():undefined}/>:<p>Turn on subtitles to adjust their timing.</p>)}
       {panel==='download'&&<>{download?<><p>Save the original video, including every embedded audio and subtitle track.</p><a className="cinema-action" href={download.url} download={download.filename}><Download size={18}/> Download original file</a><p className="cinema-help">Keep this player open until the download finishes. Speed depends on available peers.</p><p className="cinema-filename">{download.filename}</p></>:url&&!/\.m3u8(?:\?|$)/i.test(url)?<><p>Open the video file to save it from your browser. Download availability depends on the source.</p><a className="cinema-action" href={url} target="_blank" rel="noreferrer"><ExternalLink size={18}/> Open video file</a></>:<p>This stream has no standalone download. Choose a source that provides an original video file.</p>}</>}
-      {panel==='cast'&&<>{cast.active?<><p>Casting <strong>{name}</strong> to <strong>{cast.device||'your TV'}</strong>. Use the TV remote to pause or seek; stop here to free the TV.</p><button className="cinema-action" onClick={()=>{cast.stop();setNotice('Casting stopped.');setPanel(undefined);}}>Stop casting</button></>:<><p>Choose a TV on this Wi-Fi network. The TV plays this video while Hasimio stays open.</p>{cast.scanning?<p className="cinema-help cinema-cast-scan"><LoaderCircle className="spin" size={16}/> Looking for Cast devices…</p>:cast.devices.length?<div className="cinema-cast-list">{cast.devices.map(item=><button key={item.id} className="cinema-cast-device" disabled={cast.busy} onClick={()=>void startCast(item.id)}><Cast size={18}/><span><strong>{item.name}</strong>{item.model&&<small>{item.model}</small>}</span>{cast.busy?<LoaderCircle className="spin" size={16}/>:<Play size={15}/>}</button>)}</div>:<p className="cinema-help">No Cast devices found. Make sure the TV is on, connected to the same Wi-Fi, and has casting enabled.</p>}{cast.scanError&&cast.devices.length===0&&<p className="cinema-help" role="status">{cast.scanError}</p>}<button className="cinema-text-action" disabled={cast.scanning||cast.busy} onClick={()=>void cast.refreshDevices()}>Scan again</button></>}</>}
+      {panel==='cast'&&<div className="cast-picker">
+        {cast.active?<><p>Playing <strong>{name}</strong> on <strong>{cast.device||'your TV'}</strong>. Use the TV remote to pause or seek.</p>
+          <button className="cinema-action" onClick={stopCasting}>
+            <Square size={15} fill="currentColor"/>Stop casting
+          </button>
+        </>:<>
+          {cast.scanning?<div className="cast-feedback" role="status">
+            <LoaderCircle className="spin" size={24}/><strong>Looking for Cast devices…</strong>
+          </div>:cast.devices.length?<><p>Choose a screen on your Wi-Fi network. Keep Hasimio open while casting.</p>
+            <div className="cinema-cast-list" aria-busy={cast.busy}>
+              {cast.devices.map(item=>{
+                const connecting=cast.busy&&item.id===castTarget;
+                return <button key={item.id} className="cinema-cast-device" disabled={cast.busy} data-connecting={connecting||undefined} onClick={()=>void startCast(item.id)}>
+                  <Tv size={21} aria-hidden="true"/>
+                  <span><strong>{item.name}</strong>{connecting?<small role="status">Connecting…</small>:item.model&&<small>{item.model}</small>}</span>
+                  {connecting?<LoaderCircle className="spin" size={17}/>:<Cast size={18} aria-hidden="true"/>}
+                </button>;
+              })}
+            </div>
+          </>:<div className="cast-feedback" role="status">
+            <Tv size={28} aria-hidden="true"/>
+            <strong>{cast.scanError?'Device search failed':'No Cast devices found'}</strong>
+            <p>{cast.scanError||'Turn on your TV, enable casting and connect it to the same Wi-Fi network.'}</p>
+          </div>}
+          <button className="cinema-text-action cast-retry" disabled={cast.scanning||cast.busy} onClick={()=>void cast.refreshDevices()}>
+            <RefreshCw size={15} aria-hidden="true"/>Scan again
+          </button>
+        </>}
+      </div>}
       {panel==='episodes'&&episodes&&episodes.length>1&&<>
         <div className="cinema-episode-toolbar">{episodeSeasons.length>1?<MediaChoiceMenu className="cinema-episode-season" label="Choose season" value={String(pickerSeason)} options={episodeSeasons.map(item=>({value:String(item.season),label:item.label,detail:`${(episodes??[]).filter(ep=>ep.season===item.season).length} episodes`}))} onChange={value=>setPickerSeason(Number(value))}/>:<span>{episodeSeasons[0]?.label||'Episodes'}</span>}<span>{seasonEpisodes.length} {seasonEpisodes.length===1?'episode':'episodes'}</span></div>
         <div className="cinema-episode-list">{seasonEpisodes.map(item=>{
@@ -586,7 +625,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
       </div>}
     </div><div className="cinema-tools">
       {episodes&&episodes.length>1&&onSelectEpisode&&<button data-player-menu className={`cinema-tool ${panel==='episodes'?'selected':''}`} aria-label="Episode list" aria-expanded={panel==='episodes'} title="Episodes" disabled={cast.active} onClick={event=>openPanel('episodes',event.currentTarget)}><ListVideo size={22}/><span className="control-caption">Episodes</span></button>}
-      <button data-player-menu className={`cinema-tool ${panel==='audio'?'selected':''}`} aria-label="Audio and dub options" aria-expanded={panel==='audio'} title="Audio & dubs" onClick={event=>openPanel('audio',event.currentTarget)}><AudioLines size={22}/><span className="control-caption">Audio</span></button><button data-player-menu className={`cinema-tool ${panel==='subtitles'||subtitle?'selected':''}`} aria-label="Subtitle options" aria-expanded={panel==='subtitles'} title="Subtitles (C)" onClick={event=>openPanel('subtitles',event.currentTarget)}><Captions size={23}/><span className="control-caption">Subs</span></button>{subtitle&&<button data-player-menu className={`cinema-tool ${panel==='timing'?'selected':''}`} aria-label="Subtitle timing" aria-expanded={panel==='timing'} title="Subtitle timing ([ / ])" onClick={event=>openPanel('timing',event.currentTarget)}><Timer size={22}/><span className="control-caption">Sync</span></button>}{!isWebOS&&<button data-player-menu className={`cinema-icon ${panel==='download'?'selected':''}`} aria-label="Download options" aria-expanded={panel==='download'} title="Download" onClick={event=>openPanel('download',event.currentTarget)}><Download size={22}/></button>}{cast.available&&!isWebOS&&<button data-player-menu className={`cinema-icon ${cast.active||panel==='cast'?'selected':''}`} disabled={!url||!!loading||cast.busy} aria-expanded={panel==='cast'} aria-label={cast.active?`Stop casting${cast.device?` to ${cast.device}`:''}`:'Cast to TV'} title={cast.active?`Casting to ${cast.device||'your TV'}`:'Cast to TV'} onClick={event=>toggleCast(event.currentTarget)}>{cast.busy?<LoaderCircle className="spin" size={22}/>:<Cast size={22}/>}</button>}<button data-player-menu className={`cinema-icon ${panel==='settings'?'selected':''}`} aria-label="Playback settings" aria-expanded={panel==='settings'} title="Playback settings" onClick={event=>openPanel('settings',event.currentTarget)}><Settings2 size={22}/></button>{canPip&&!isWebOS&&<button className="cinema-icon" disabled={!url} aria-label={pip.active?'Return to normal window':'Picture in picture'} title={pip.active?'Return to normal window':'Picture in picture'} aria-pressed={pip.active} onClick={()=>void pictureInPicture()}><PictureInPicture2 size={23}/></button>}{!isWebOS&&<button className="cinema-icon" aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'} title="Fullscreen (F)" onClick={()=>void toggleFullscreen()}>{fullscreen?<Minimize size={23}/>:<Maximize size={23}/>}</button>}
+      <button data-player-menu className={`cinema-tool ${panel==='audio'?'selected':''}`} aria-label="Audio and dub options" aria-expanded={panel==='audio'} title="Audio & dubs" onClick={event=>openPanel('audio',event.currentTarget)}><AudioLines size={22}/><span className="control-caption">Audio</span></button><button data-player-menu className={`cinema-tool ${panel==='subtitles'||subtitle?'selected':''}`} aria-label="Subtitle options" aria-expanded={panel==='subtitles'} title="Subtitles (C)" onClick={event=>openPanel('subtitles',event.currentTarget)}><Captions size={23}/><span className="control-caption">Subs</span></button>{subtitle&&<button data-player-menu className={`cinema-tool ${panel==='timing'?'selected':''}`} aria-label="Subtitle timing" aria-expanded={panel==='timing'} title="Subtitle timing ([ / ])" onClick={event=>openPanel('timing',event.currentTarget)}><Timer size={22}/><span className="control-caption">Sync</span></button>}{!isWebOS&&<button data-player-menu className={`cinema-icon ${panel==='download'?'selected':''}`} aria-label="Download options" aria-expanded={panel==='download'} title="Download" onClick={event=>openPanel('download',event.currentTarget)}><Download size={22}/></button>}{cast.available&&!isWebOS&&<button data-player-menu className={`cinema-icon cast-trigger ${cast.active||panel==='cast'?'selected':''}`} data-casting={cast.active||undefined} disabled={!url||!!loading||cast.busy} aria-expanded={panel==='cast'} aria-label={cast.active?`Stop casting${cast.device?` to ${cast.device}`:''}`:'Cast to TV'} title={cast.active?`Stop casting to ${cast.device||'your TV'}`:'Cast to TV'} onClick={event=>toggleCast(event.currentTarget)}>{cast.busy?<LoaderCircle className="spin" size={22}/>:<Cast size={22}/>}{cast.active&&<span className="cast-indicator" aria-hidden="true"/>}</button>}<button data-player-menu className={`cinema-icon ${panel==='settings'?'selected':''}`} aria-label="Playback settings" aria-expanded={panel==='settings'} title="Playback settings" onClick={event=>openPanel('settings',event.currentTarget)}><Settings2 size={22}/></button>{canPip&&!isWebOS&&<button className="cinema-icon" disabled={!url} aria-label={pip.active?'Return to normal window':'Picture in picture'} title={pip.active?'Return to normal window':'Picture in picture'} aria-pressed={pip.active} onClick={()=>void pictureInPicture()}><PictureInPicture2 size={23}/></button>}{!isWebOS&&<button className="cinema-icon" aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'} title="Fullscreen (F)" onClick={()=>void toggleFullscreen()}>{fullscreen?<Minimize size={23}/>:<Maximize size={23}/>}</button>}
     </div></div></div>
   </div>;
 }

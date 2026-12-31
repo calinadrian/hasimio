@@ -470,7 +470,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const episodeArt=useImage(sourceSheetActive&&currentVideo?.thumbnail&&/^https:\/\//i.test(currentVideo.thumbnail)?[currentVideo.thumbnail]:[]);
   const sourceArt=episodeArt.src??detailBackdrop.src;
   const sourceRemaining=currentProgress&&!currentProgress.completed&&currentProgress.position>0&&currentProgress.duration>currentProgress.position?`${Math.ceil((currentProgress.duration-currentProgress.position)/60)} min left`:undefined;
-  const sourceContext=selected?.type==='movie'?[selected.releaseInfo,selected.runtime,mediaLabel(selected),sourceRemaining]:[currentEpisodeLabel,episodeRuntimeLabel(currentVideo?.runtime),sourceRemaining];
+  const sourceContext=selected?.type==='movie'?[mediaLabel(selected),releaseLabel(selected.releaseInfo),selected.runtime,sourceRemaining]
+    :[currentEpisodeTitle?selected?.name:undefined,currentEpisodeLabel,episodeRuntimeLabel(currentVideo?.runtime),sourceRemaining];
   const KindIcon=selected&&mediaLabel(selected)==='Anime'?Sparkles:selected?.type==='movie'?Clapperboard:Tv;
   useLayoutEffect(()=>{
     const element=dialog.current;if(!element||!selectedKey||playing||queuedEpisode||starting)return;
@@ -556,8 +557,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                 {sourceSheetActive?<div className={`source-compact-title${sourceArt?'':' no-art'}`}>
                   {sourceArt&&<span className="source-compact-art"><img src={sourceArt} alt="" decoding="async"/></span>}
                   <div className="source-compact-copy">
-                    {currentEpisodeTitle&&<span className="source-compact-kicker">{selected.name} · {mediaLabel(selected)}</span>}
-                    <h2>{currentEpisodeTitle||selected.name}</h2><p>{sourceContext.filter(Boolean).join(' · ')}</p>
+                    <h2>{currentEpisodeTitle||selected.name}</h2>
+                    <p>{sourceContext.filter(Boolean).join(' · ')}</p>
                   </div>
                   {streams.length>0&&primaryPlay}
                 </div>:<>

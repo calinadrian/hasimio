@@ -34,6 +34,10 @@ async function run({url,folder}){
     await wait('document.querySelector(".person-avatar img")?.naturalWidth>0');
     await wait('document.querySelectorAll(".person-avatar img")[1]?.style.display==="none"');
     await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+    await js('document.querySelector(".person-button").focus();document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}))');
+    assert(await js('document.activeElement===document.querySelectorAll(".person-button")[1]'));
+    await js('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true,cancelable:true}))');
+    assert(await js('document.activeElement===document.querySelector(".person-button")'));
     await fs.writeFile(folder+'/cast.png',(await win.webContents.capturePage()).toPNG());
     await click('document.querySelector(".person-button")');await wait('document.querySelector(".actor-page h1")?.textContent==="Bryan Cranston"');
     await wait('document.querySelectorAll(".actor-page .poster-card").length===12');

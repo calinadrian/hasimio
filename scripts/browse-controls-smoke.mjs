@@ -167,6 +167,29 @@ try{
   console.log('PASS switching channels on a phone brings Watch channel into view without autoplay');
   await mobile(1440);
 
+  await page.locator('.top-nav [aria-label="Calendar"]').click();
+  const picker=page.locator('.cal-month-trigger');
+  await picker.click();
+  const initialYear=await page.locator('.cal-year strong').innerText();
+  await button('Next year').click();
+  assert.equal(await page.locator('.cal-year strong').innerText(),String(Number(initialYear)+1));
+  await page.keyboard.press('Escape');
+  assert.equal(await picker.getAttribute('aria-expanded'),'false');
+  assert(await picker.evaluate(el=>document.activeElement===el));
+  for(const width of [1440,390,320]){
+    await mobile(width);await picker.click();await fit('.cal-month-options');
+    await page.locator('.cal-months button').first().click();
+    await fit('.cal-grid');
+    await page.locator('[data-calendar-day="1"]').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.locator('[data-calendar-day="31"]:focus').waitFor();
+    await page.keyboard.press('ArrowRight');
+    await page.locator('[data-calendar-day="1"]:focus').waitFor();
+    await button('Today').click();
+    assert.equal(await page.locator('.cal-day[aria-current="date"]').getAttribute('aria-pressed'),'true');
+  }
+  await mobile(1440);
+  console.log('PASS calendar month picker, year navigation, Escape, cross-month keyboard focus and Today');
   // Simulate storage failure during the old Watch later migration. A retry
   // must write the merged list before retiring the legacy key.
   await page.evaluate(meta=>localStorage.setItem('hasimio:watch-later',JSON.stringify([meta])),{...library[0],id:'open:qa-last',name:'Spring'});

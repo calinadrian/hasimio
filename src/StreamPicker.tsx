@@ -25,10 +25,15 @@ const qualityLabel=(q:Quality)=>q==='2K'?'2K · 1440p':q==='4K'?'4K · 2160p':q=
 export type EpisodeWait='loading'|'failed'|'none';
 // Keep track summaries to one line per category. Full names remain accessible
 // through the row's Release details disclosure, not just hover.
-function TrackLine({label,names}:{label:string;names:string[]}){
+function TrackLine({label,names,count}:{label:string;names:string[];count:number}){
   const Icon=label==='Audio'?AudioLines:Captions;
   const summary=names.slice(0,2).join(' · ')||'None';
-  return <span className="source-track-line" title={names.join(' · ')||'None'}><Icon size={15} aria-hidden="true"/><strong>{label}</strong><span className="source-track-names">{summary}</span>{names.length>2&&<small className="source-track-extra">+{names.length-2}</small>}</span>;
+  return <span className="source-track-line" title={names.join(' · ')||'None'}>
+    <Icon size={15} aria-hidden="true"/>
+    <strong>{label}{count>1&&<span>({count})</span>}</strong>
+    <span className="source-track-names">{summary}</span>
+    {names.length>2&&<small className="source-track-extra" aria-label={`${names.length-2} more languages`}>+{names.length-2}</small>}
+  </span>;
 }
 function ReleaseTracks({label,tracks}:{label:'Audio'|'Subtitles';tracks:string[]}){
   const Icon=label==='Audio'?AudioLines:Captions;
@@ -67,6 +72,14 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
   const preferences=usePlayerSettings();
   const [checks,setChecks]=useState<Record<string,string>>({});const [checkAttempt,setCheckAttempt]=useState(0);useSyncExternalStore(subscribeTrackChanges,trackRevision);
   const [chosen,setChosen]=useState<Quality>();const [sort,setSort]=useState('seeders');
+  const sheet=useRef<HTMLDivElement>(null);
+  function showFirstResult(){
+    const list=sheet.current,dialog=list?.closest('dialog');
+    if(!list||!dialog)return;
+    const header=dialog.querySelector('.dialog-bar')?.getBoundingClientRect();
+    const top=list.getBoundingClientRect().top;
+    if(header&&top<header.bottom)dialog.scrollTop-=header.bottom-top+5;
+  }
   const [releaseDetails,setReleaseDetails]=useState<Set<string>>(()=>new Set());
   const qualityGroupId=useId(),recommendedKey=recommended?playbackSourceKey(recommended):undefined;
   const engine=useEngine();const engineSeen=useRef(engine.state);
@@ -124,7 +137,9 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
         const sizes=max>0?low===high?low:`${low} – ${high}`:undefined;
         return <button key={q} type="button" className={q===recommendedQuality?'recommended':undefined} data-source-shortcut={q} onClick={()=>{setChosen(q);onChooseQuality(q);}}>
           <span className="quality-overview-copy">
-            <strong>{qualityLabel(q)}{q===recommendedQuality&&<BadgeCheck size={16} aria-label="Recommended quality"/>}</strong>
+            <strong>{qualityLabel(q)}{q===recommendedQuality&&<span className="quality-recommended" title="Recommended for automatic playback">
+              <BadgeCheck size={16} aria-label="Recommended quality"/><span aria-hidden="true">Recommended</span>
+            </span>}</strong>
             <small>{sourceCount(count)}</small>
             {sizes&&<small className="quality-size"><HardDrive size={13} aria-hidden="true"/>{sizes}</small>}
           </span>
@@ -137,31 +152,31 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
   </section>;
   if(!open&&!error&&engine.state==='ready')return null;
   return <section className="stream-picker source-redesign" data-source-palette={preferences.sourcePalette} data-custom-media={hasColors(preferences.customColors)} data-custom-row={preferences.customColors?.hover||preferences.customColors?.surface?'true':undefined} style={mediaAppearance(preferences.customColors,preferences.sourcePalette)} aria-label="Playback sources">
-    {options.length>0&&<div className="stream-picker-heading"><div><h3>{expanded?'Choose quality':'Sources'}</h3></div><button className="source-refresh" aria-label={episodes?'Reload the episode list':'Refresh stream sources'} onClick={onRetry} disabled={loading||episodes==='loading'}><RefreshCw size={16} className={loading||episodes==='loading'?'spin':''}/><span>Refresh</span></button></div>}
     {engine.state!=='ready'&&<EnginePanel engine={engine}/>}
     {episodes||!options.length?
       (episodes||engine.state==='ready'||loading)&&<SourceNotice episodes={episodes} loading={loading} error={error} onRetry={onRetry} onManage={onManage}/>
     :<>
     {open&&loading&&options.length>0&&<p className="loading" role="status"><LoaderCircle size={16} className="spin"/> Checking remaining extensions. You can play now.</p>}
     {error&&options.length>0&&engine.state==='ready'&&<p className="source-partial-error" role="status">{error}</p>}
-    {open&&<div className="source-sheet">
-      <div className="source-sheet-toolbar"><div className="source-quality-field" style={{'--quality-count':qualities.length} as CSSProperties}><div className="source-quality-group" role="group" aria-label="Quality" onKeyDown={event=>{
+    {open&&<div className="source-sheet" ref={sheet}>
+      <div className="source-sheet-toolbar" role="group" aria-label="Choose quality and sort sources"><div className="source-quality-field" style={{'--quality-count':qualities.length} as CSSProperties}><div className="source-quality-group" role="group" aria-label="Quality" onKeyDown={event=>{
         if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
         const buttons=Array.from(event.currentTarget.querySelectorAll('button')),index=buttons.indexOf(document.activeElement as HTMLButtonElement);
         if(index<0)return;event.preventDefault();event.stopPropagation();buttons[event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length]?.focus();
       }}>{qualities.map(q=>{
         const count=tiers.get(q)!.count;
         return <button type="button" key={q} aria-pressed={quality===q}
-          aria-label={`${qualityLabel(q)}, ${sourceCount(count)}`} onClick={()=>setChosen(q)}>
+          aria-label={`${qualityLabel(q)}, ${sourceCount(count)}`} onClick={()=>{showFirstResult();setChosen(q);}}>
           <span className="source-quality-mark">{quality===q&&<Check size={14} aria-hidden="true"/>}</span>
-          <span className="source-quality-label">{q==='Other'?'Original':q}</span>
-          <small title={sourceCount(count)}>{count}</small>
+          <span className="source-quality-label">{q==='Other'?'Other':q}</span>
+          <small title={sourceCount(count)} data-unit={count===1?' source':' sources'}>{count}</small>
         </button>;
       })}</div></div>
-        <div className="source-sort-field"><MediaChoiceMenu label="Sort sources" value={sort} options={[{value:'seeders',label:'Most seeders'},{value:'size',label:'Smallest file'}]} onChange={setSort}/></div>
+        <div className="source-sort-field"><MediaChoiceMenu label="Sort sources" value={sort} options={[{value:'seeders',label:'Most seeders'},{value:'size',label:'Smallest file'}]} onChange={value=>{showFirstResult();setSort(value);}}/></div>
+        <button type="button" className="source-refresh" aria-label="Refresh stream sources" title="Refresh sources" onClick={onRetry} disabled={loading}><RefreshCw size={17} className={loading?'spin':''} aria-hidden="true"/></button>
       </div>
       <div className="source-sheet-summary" role="status">
-        <strong>{sourceCount(sources.length)} · {qualityLabel(quality)}</strong>
+        <strong>{sourceCount(sources.length)} <span>·</span> {qualityLabel(quality)}</strong>
         <span>{providers.length===1?providers[0]:`${providers.length} providers`}</span>
       </div>
       {engineDown&&<div className="source-engine-down" role="alert"><p>Couldn't reach Hasimio Engine, so audio and subtitle checks stopped. You can still play a source.</p><button type="button" className="button secondary" onClick={()=>setCheckAttempt(n=>n+1)}><RefreshCw size={15}/> Retry checks</button></div>}
@@ -171,19 +186,19 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
         const identity=`${stream.infoHash||stream.url||stream.externalUrl||stream.ytId||option.filename}:${stream.fileIdx??''}:${index}`,detailsOpen=releaseDetails.has(identity),detailsId=`${qualityGroupId}-release-${index}`;
         const key=playbackSourceKey(stream),isRecommended=Boolean(recommendedKey&&key&&recommendedKey===key);
         const formatSummary=[option.release,option.codec,stream.alsoFrom?.length?`Also on ${stream.alsoFrom.join(', ')}`:undefined].filter(Boolean).join(' · ');
-        const verificationSummary=['Verified',matches.audio?'Preferred audio':undefined,matches.subtitles?'Preferred subtitles':undefined].filter(Boolean).join(' · ');
+        const verificationSummary=['Tracks verified',matches.audio?'Preferred audio':undefined,matches.subtitles?'Preferred subtitles':undefined].filter(Boolean).join(' · ');
         return <article className={'quality-source source-sheet-row'+(isRecommended?' recommended':'')} key={identity}>
           <div className="source-sheet-grid source-sheet-row-main">
             <div className="source-row-identity">
-              <div className="source-row-provider"><strong title={option.provider}>{option.provider}</strong>{isRecommended&&<small>Recommended</small>}</div>
-              <div className="source-row-formats" title={formatSummary}>
-                {option.release&&<span>{option.release}</span>}{option.codec&&<span>{option.codec}</span>}
+              <div className="source-row-provider"><strong title={option.provider}>{option.provider}</strong>{isRecommended&&<small title="Recommended for automatic playback"><BadgeCheck size={14} aria-hidden="true"/><span>Recommended</span></small>}</div>
+              <div className="source-row-formats" title={formatSummary||qualityLabel(quality)}>
+                {option.release?<span>{option.release}</span>:!option.codec&&<span>{qualityLabel(quality)}</span>}{option.codec&&<span>{option.codec}</span>}
                 {!!stream.alsoFrom?.length&&<small>+{stream.alsoFrom.length} {stream.alsoFrom.length===1?'provider':'providers'}</small>}
               </div>
               <button type="button" className="source-release-toggle" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={()=>setReleaseDetails(previous=>{const next=new Set(previous);if(next.has(identity))next.delete(identity);else next.add(identity);return next;})}>Release details <ChevronDown size={13} aria-hidden="true"/></button>
             </div>
             <div className="source-row-facts"><strong><HardDrive size={15} aria-hidden="true"/>{formatSize(option.sizeBytes)}</strong>{option.seeders!=null?<span className={option.seeders>0?'source-seeders':'source-seeders source-neutral'}><Signal size={15} aria-hidden="true"/>{option.seeders.toLocaleString()} {option.seeders===1?'seeder':'seeders'}</span>:direct&&!stream.infoHash?<small>Direct video</small>:!stream.infoHash?<small>{external?'External source':'Missing link'}</small>:<small>Seeders not reported</small>}</div>
-            <div className="source-row-tracks" title={info.detail}>{info.verified?<><TrackLine label="Audio" names={info.audioNames}/><TrackLine label="Subtitles" names={info.subtitleNames}/><small className="source-verified" title={verificationSummary}><BadgeCheck size={15} aria-hidden="true"/><span>{verificationSummary}</span></small></>:stream.infoHash&&!check&&(!queued(stream)||engineDown)?<><span className="source-track-status">Tracks not checked</span><button type="button" className="source-track-retry" onClick={()=>{checkSource(stream);setCheckAttempt(n=>n+1);}}>Check tracks</button></>:stream.infoHash?<><span className="source-track-status" role="status" title={check||'Queued for track check.'}>{!check||check===CHECKING?<><LoaderCircle size={13} aria-hidden="true" className="spin"/> {check||'Queued for track check.'}</>:check}</span>{check&&check!==CHECKING&&<button type="button" className="source-track-retry" onClick={()=>setCheckAttempt(n=>n+1)}>Retry track check</button>}</>:<span className="source-track-status">{matches.subtitles?'Preferred subtitles included':direct?'Check tracks in the player':external?'Opens in your browser':'Tracks unavailable'}</span>}</div>
+            <div className="source-row-tracks" title={info.detail}>{info.verified?<><TrackLine label="Audio" names={info.audioNames} count={info.audioCount}/><TrackLine label="Subtitles" names={info.subtitleNames} count={info.subtitleCount}/><small className="source-verified" title={verificationSummary}><BadgeCheck size={15} aria-hidden="true"/><span>{verificationSummary}</span></small></>:stream.infoHash&&!check&&(!queued(stream)||engineDown)?<><span className="source-track-status">Tracks not checked</span><button type="button" className="source-track-retry" onClick={()=>{checkSource(stream);setCheckAttempt(n=>n+1);}}>Check tracks</button></>:stream.infoHash?<><span className="source-track-status" role="status" title={check||'Queued for track check.'}>{!check||check===CHECKING?<><LoaderCircle size={13} aria-hidden="true" className="spin"/> {check||'Queued for track check.'}</>:check}</span>{check&&check!==CHECKING&&<button type="button" className="source-track-retry" onClick={()=>setCheckAttempt(n=>n+1)}>Retry track check</button>}</>:<span className="source-track-status">{matches.subtitles?'Preferred subtitles included':direct?'Check tracks in the player':external?'Opens in your browser':'Tracks unavailable'}</span>}</div>
             {direct||stream.infoHash?<button className="source-sheet-play" aria-label={`Play ${option.provider} ${quality} source ${index+1}`} onClick={()=>onPlay(stream)}><Play size={14} fill="currentColor" aria-hidden="true"/> Play</button>:external?<a className="source-sheet-play" href={external} target="_blank" rel="noreferrer">Open <ExternalLink size={14}/></a>:<span className="source-unavailable">Unavailable</span>}
           </div>
           <div className="source-release-panel" id={detailsId} hidden={!detailsOpen}>
@@ -204,7 +219,7 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
       })}</div>
       {sources.length>shown.length&&<div className="source-sheet-footer"><span>Showing {shown.length} of {sources.length} sources</span><button type="button" className="source-sheet-more" onClick={()=>setVisible(count=>count+SOURCE_PAGE)}>Show {Math.min(SOURCE_PAGE,sources.length-shown.length)} more</button></div>}
     </div>}
-    {open&&sources.length>0&&<p className="source-note">{sources.some(o=>o.stream.infoHash)?((isWebOS||mobileEngine)?'More seeders can help playback start faster. Video buffers in the TV’s bounded memory cache. ':'More seeders can help playback start faster. Torrent sources buffer locally. Public-source track checks connect to peers and read file headers. '):''}{sources.some(o=>o.codec==='HEVC'||o.codec==='AV1')?'HEVC and AV1 require a compatible browser and device.':''}</p>}
+    {open&&sources.some(o=>o.stream.infoHash||o.codec==='HEVC'||o.codec==='AV1')&&<p className="source-note">{sources.some(o=>o.stream.infoHash)?((isWebOS||mobileEngine)?'More seeders can help playback start faster. Video buffers in the TV’s bounded memory cache. ':'More seeders can help playback start faster. Torrent sources buffer locally. Public-source track checks connect to peers and read file headers. '):''}{sources.some(o=>o.codec==='HEVC'||o.codec==='AV1')?'HEVC and AV1 require a compatible browser and device.':''}</p>}
     </>}
   </section>;
 }

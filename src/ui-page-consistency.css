@@ -92,20 +92,15 @@
 :root .cal-day.cal-selected:hover{box-shadow:inset 0 0 0 2px var(--h-focus)}
 :root[data-custom-selection] .cal-day.cal-selected{box-shadow:inset 0 0 0 2px var(--user-select)}
 :root .cal-day:focus-visible{outline:2px solid var(--h-focus);outline-offset:-4px}
-:root .cal-day-count,:root .cal-event{background:var(--h-surface-elevated)}
-:root .cal-selected .cal-event{background:var(--h-surface-container)}
-:root :is(.cal-upcoming,.cal-agenda-item,.cal-tracked-title){border-radius:0;box-shadow:none;border-color:var(--h-divider)}
-:root :is(.cal-upcoming:hover,.cal-agenda-item:hover,.cal-tracked-title:has(button:hover)){background:var(--h-action-hover)}
+:root :is(.cal-agenda-item,.cal-tracked-title){border-radius:0;box-shadow:none;border-color:var(--h-divider)}
+:root :is(.cal-agenda-item:hover,.cal-tracked-title:has(button:hover)){background:var(--h-action-hover)}
 :root .cal-agenda{border-radius:var(--h-radius-card);overflow:hidden}
 .cal-agenda-list{scrollbar-gutter:stable;overscroll-behavior-y:contain;scrollbar-color:var(--h-scroll-thumb) transparent;scrollbar-width:thin}
 :root .cal-tracked-list{max-height:none;overflow:visible}
 :root .cal-agenda-heading{border-color:var(--h-divider)}
 :root .cal-agenda-heading,.watch-calendar .cal-tracking>summary{background:linear-gradient(110deg,#ffffff06,transparent)}
 .watch-calendar .cal-weekday{font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:640}
-.watch-calendar .cal-upcoming-list{padding:0 12px;border:1px solid var(--h-divider);border-radius:var(--h-panel-corner,var(--h-radius-card));background:var(--h-surface-container)}
-.watch-calendar .cal-upcoming-list .cal-upcoming{padding-inline:12px}
 .watch-calendar .cal-agenda-time{font-variant-numeric:tabular-nums}
-.watch-calendar .cal-day-count{background:var(--h-selected);color:var(--h-selected-ink);padding:2px 6px}
 @media(max-width:1150px){:root .cal-agenda-list{height:auto;max-height:none;overflow:visible;overscroll-behavior:auto;scrollbar-gutter:auto}}
 /* Progress: data panels are cards; activity entries are rows, not chips. */
 :root .progress-insights{gap:var(--h-space-4)}

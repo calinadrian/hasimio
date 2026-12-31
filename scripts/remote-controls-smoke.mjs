@@ -226,6 +226,39 @@ try{
   await p.locator('video').evaluate(v=>v.pause());
   const previous=await mute.getAttribute('aria-label');await p.keyboard.press('Space');await p.waitForFunction(label=>document.querySelector('.cinema-volume button').getAttribute('aria-label')!==label,previous);
   assert.equal(await p.locator('video').evaluate(v=>v.paused),true);ok('Space activates the focused Mute button without toggling playback');
+  if(withElectron){
+    let scans=0,playing=false;
+    const screen={id:'one',name:'Living room',model:'Chromecast'};
+    await p.route('**/api/cast**',async route=>{
+      const path=new URL(route.request().url()).pathname;
+      if(path==='/api/cast/devices'){
+        scans++;
+        if(scans===1)return route.fulfill({json:{devices:[]}});
+        await new Promise(resolve=>setTimeout(resolve,440));
+        return route.fulfill({json:{devices:[screen,{id:'two',name:'Bedroom',model:'Android TV'}]}});
+      }
+      if(path==='/api/cast/start'){
+        assert.equal(route.request().postDataJSON().deviceId,'one');
+        await new Promise(resolve=>setTimeout(resolve,550));playing=true;
+        return route.fulfill({json:{device:screen}});
+      }
+      if(path==='/api/cast/stop')playing=false;
+      return route.fulfill({json:{available:true,active:playing,device:screen}});
+    });
+    await p.reload();await p.locator('video').evaluate(v=>v.pause());
+    await p.getByRole('button',{name:'Cast to TV'}).click();
+    await p.getByText('No Cast devices found').waitFor();
+    await p.getByRole('button',{name:'Scan again'}).click();
+    await p.getByText('Looking for Cast devices…').waitFor();
+    await p.locator('.cinema-cast-device').first().waitFor();
+    await p.getByRole('button',{name:/Living room/}).click();
+    await p.locator('.cinema-cast-device[data-connecting]').waitFor();
+    assert.equal(await p.locator('.cinema-cast-device .spin').count(),1);
+    await p.locator('.cinema-casting').getByText('Casting to Living room').waitFor();
+    await p.getByRole('button',{name:'Stop casting to Living room'}).click();
+    await p.getByRole('button',{name:'Cast to TV'}).waitFor();
+    ok('Cast handles an empty scan, retries, identifies the connecting screen and stops playback');
+  }
  });
 } catch(e){pendingError=e;}finally{
  await browser.close();
