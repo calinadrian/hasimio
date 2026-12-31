@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Sauron, five-spire black and silver helmet">
+ <defs>
+  <linearGradient id="faceted-metal" x1="0" y1=".2" x2="1" y2=".8"><stop stop-color="#101116"/><stop offset=".46" stop-color="#36383c"/><stop offset=".72" stop-color="#191b20"/><stop offset="1" stop-color="#08090c"/></linearGradient>
+  <linearGradient id="blade-metal" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#0a0b0e"/><stop offset=".6" stop-color="#202329"/><stop offset="1" stop-color="#4d5053"/></linearGradient>
+ </defs>
+ <!-- Trace the characteristic tall curved outer horns, spear, and long face of the supplied reference. Slightly broader spacing helps preserve the silhouette at 26 pixels. -->
+ <g transform="translate(28 1) scale(.46 .35)">
+   <!-- Main domed helmet; the silver edge remains visible on a black player. -->
+   <path d="M217 282C166 282 130 315 127 357L118 415 103 461 91 482 112 507 123 555 132 591 136 627 174 674 190 698 211 713 223 713 244 698 260 674 298 627 302 591 311 555 322 507 343 482 331 461 316 415 307 357C304 315 268 282 217 282Z" fill="#121317" stroke="#9c9fa1" stroke-width="6" stroke-linejoin="round"/>
+   <g id="sauron-half">
+    <!-- Extremely tall, gently curved outer blade with inward taper. -->
+    <path d="M100 18C74 53 64 133 67 211L70 375Q92 370 101 465Q113 423 104 351C91 249 89 109 100 18Z" fill="url(#blade-metal)" stroke="#9da0a3" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M104 316C113 342 112 385 124 404L139 381 134 342Q119 345 104 316Z" fill="#0c0d10"/>
+    <!-- Tall inner spear transitions to the face rather than a crown badge. -->
+    <path d="M135 184C144 230 142 313 162 356Q176 382 192 369C204 357 203 312 207 282Q171 282 148 315L143 269Z" fill="url(#faceted-metal)" stroke="#b4b6b8" stroke-width="7" stroke-linejoin="round"/>
+    <!-- Side of visor: sharp narrow curves and cheekbone contour. -->
+    <path d="M125 345C127 375 117 402 111 426L130 449Q125 477 103 483L119 507 134 497C126 467 146 455 164 452L183 471 201 469Q182 409 164 390Z" fill="url(#faceted-metal)" stroke="#bfc1c2" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M131 379Q162 405 177 450L151 438 129 429Q140 412 131 379Z" fill="#17191d" stroke="#8f9295" stroke-width="7" stroke-linejoin="round"/>
+    <!-- Recessed silver-traced eye, then sculpted tapering cheek plates. -->
+    <path d="M140 433 178 452Q180 467 164 476Q145 484 141 466Z" fill="#84878a" stroke="#d5d6d7" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M147 443 169 454Q169 464 157 465 148 463 147 443Z" fill="#15171b"/>
+    <path d="M164 476 183 469 207 493C186 500 177 522 187 551L201 579 189 610Q172 571 159 550L152 518Z" fill="url(#faceted-metal)" stroke="#b9bbbc" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M135 500Q147 521 145 542L129 562 124 546 119 515Z" fill="#303239" stroke="#a9abad" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M144 543Q166 557 170 592L176 629 177 667 154 641Q153 608 141 588L135 565Z" fill="url(#faceted-metal)" stroke="#c2c3c4" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M174 558Q199 598 198 632L190 680 178 667 180 628Z" fill="#1f2227" stroke="#9fa2a5" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M140 588Q152 616 153 651L135 628 128 591Z" fill="#15171b" stroke="#95989a" stroke-width="5" stroke-linejoin="round"/>
+   </g>
+   <use href="#sauron-half" transform="translate(434 0) scale(-1 1)"/>
+   <!-- Central narrow spear and continuous elongated nose blade. -->
+   <path d="M217 94 204 282 201 347Q199 375 189 381L204 396 210 414 217 442 224 414 230 396 245 381Q235 375 233 347L230 282Z" fill="#0b0d12" stroke="#c1c3c4" stroke-width="6" stroke-linejoin="round"/>
+   <path d="M217 98V390" stroke="#e1e2e4" stroke-width="5"/>
+   <path d="M217 390Q195 410 217 451Q239 410 217 390Z" fill="#22252a" stroke="#d2d3d4" stroke-width="7"/>
+   <path d="M217 452 195 481 217 499 239 481Z" fill="#171a1f" stroke="#d6d7d8" stroke-width="8" stroke-linejoin="round"/>
+   <path d="M217 497C196 507 191 533 200 566L213 611 205 659 211 700 217 714 223 700 229 659 221 611 234 566C243 533 238 507 217 497Z" fill="#b7b9ba" stroke="#797d81" stroke-width="5"/>
+   <path d="M217 496 214 614 206 679 213 708 217 714 221 708 228 679 220 614Z" fill="#15181d"/>
+   <path d="M217 502V703" stroke="#cacbcd" stroke-width="4" stroke-linecap="round"/>
+ </g>
+</svg>

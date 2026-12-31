@@ -5,6 +5,10 @@ export function handleAndroidBack(exitField:()=>boolean,nativeFullscreen=false):
   if(nativeFullscreen&&(!fullscreen||fullscreen instanceof HTMLVideoElement))return false;
   const dialog=Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).pop();
   const layer=fullscreen??dialog??document;
+  // Card action menus are portaled within this layer, not native dialogs.
+  // Close the same accessible trigger before Back changes pages or quits.
+  const posterMenu=layer.querySelector<HTMLButtonElement>('.poster-slot.is-menu-open .poster-save[aria-expanded="true"]');
+  if(posterMenu){posterMenu.click();posterMenu.focus({preventScroll:true});return true;}
   if(exitField())return true;
   const menu=layer.querySelector<HTMLButtonElement>('.cinema-menu .cinema-menu-header button');
   if(menu){menu.click();return true;}

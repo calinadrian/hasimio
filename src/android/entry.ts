@@ -1,6 +1,8 @@
 import {handleAndroidBack} from './back';
 import {installAndroidRemote} from './remote';
 import type {UpdateState} from '../DesktopUpdates';
+import {installAbortSignalCompatibility} from '../abort-signal-compat';
+installAbortSignalCompatibility();
 document.documentElement.classList.add('hasimio-android');
 if(import.meta.env.VITE_ANDROID_ARM32==='true')document.documentElement.classList.add('hasimio-android-arm32');
 

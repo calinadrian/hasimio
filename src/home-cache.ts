@@ -9,6 +9,8 @@ import {providerMeta} from './provider-meta';
 // The copy stays on this device: device sync only reads its own keys.
 const cacheKey='hasimio:home-rows:v1';
 const DESCRIPTION_LIMIT=320;
+// Older snapshots contain unfiltered Romanian titles. Availability is profile/config scoped and never persisted.
+const isRomanian=(key:string)=>key==='org.hasimio.titles:series:romanian';
 // Catalogs return up to 50 titles a page; the first screenfuls are enough to start on, and the home
 // has about twenty rows, so keeping more would fill profile storage for titles nobody sees at launch.
 const ITEM_LIMIT=20;
@@ -30,6 +32,7 @@ export function cachedHomeRows(addons:Addon[],storage:Pick<Storage,'getItem'>=pr
     const byKey=new Map(saved.rows.filter(row=>row&&typeof row.key==='string'&&Array.isArray(row.items)).map(row=>[row.key,row]));
     return catalogSelection(addons,'','All').flatMap(({addon,catalog})=>{
       const row=byKey.get(rowKey(addon,catalog));
+      if(isRomanian(rowKey(addon,catalog)))return [];
       const items=row?.items.flatMap(raw=>{
         const meta=providerMeta(raw,catalog.type);
         return meta?[englishMeta(meta)]:[];
@@ -40,7 +43,7 @@ export function cachedHomeRows(addons:Addon[],storage:Pick<Storage,'getItem'>=pr
 }
 
 export function storeHomeRows(rows:CatalogRow[],storage:Pick<Storage,'setItem'>=profileStorage){
-  const saved:SavedRow[]=rows.map(({key,title,source,items,skip,hasMore})=>({key,title,source,items:items.slice(0,ITEM_LIMIT).map(compact),skip,hasMore}));
+  const saved:SavedRow[]=rows.filter(row=>!isRomanian(row.key)).map(({key,title,source,items,skip,hasMore})=>({key,title,source,items:items.slice(0,ITEM_LIMIT).map(compact),skip,hasMore}));
   try{storage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),rows:saved}));}catch{/* Storage is full or blocked: home simply loads as before. */}
 }
 
@@ -52,6 +55,7 @@ export function cachedRow(row:CatalogRow){return (row as CatalogRow&{cached?:boo
 export function offlineRows(keys:string[],previous:CatalogRow[],saved:CatalogRow[]){
   const rows=new Map([...saved,...previous].map(row=>[row.key,row]));
   return keys.flatMap(key=>{
+    if(isRomanian(key))return [];
     const row=rows.get(key);
     return row?.items.length?[{...row,cached:true,hasMore:false}]:[];
   });

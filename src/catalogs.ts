@@ -83,7 +83,7 @@ export function topResults(rows:{items:Meta[]}[], query:string, limit = 12, {mat
 export function removeBundledTitle(existing:Meta[]) {
   return existing.filter(meta=>!(meta.id==='tt28504410'&&meta.type==='series'));
 }
-export type CatalogRow = {key:string;title:string;source:string;items:Meta[];addon:Addon;catalog:Manifest['catalogs'][number];skip:number;hasMore:boolean};
+export type CatalogRow = {key:string;title:string;source:string;items:Meta[];addon:Addon;catalog:Manifest['catalogs'][number];skip:number;hasMore:boolean;romanian?:import('./romanian-availability').RomanianState};
 export function catalogSelection(addons: Addon[], query: string, filter: string) {
   return addons.filter(a => a.enabled && !a.builtin && Array.isArray(a.manifest.catalogs)).flatMap(addon => addon.manifest.catalogs.filter(c => {
     if (!validCatalog(c)) return false;

@@ -31,6 +31,7 @@ export function saveDebrid(value:Debrid|undefined){
   }catch{return false;}
   // Sources found with the previous setting no longer apply.
   forgetStreams();
+  if(typeof window!=='undefined')window.dispatchEvent(new Event('hasimio:debrid-change'));
   return true;
 }
 /**
@@ -44,6 +45,12 @@ export function debridHeaders(sourceUrl:string,account?:Debrid|null):Record<stri
   const debrid=account===undefined?savedDebrid():account;
   return debrid?{'X-Hasimio-Debrid':`${debrid.provider}=${debrid.key}`}:undefined;
 }
+export function subscribeDebrid(listener:()=>void){
+  const storage=(event:StorageEvent)=>{if(event.key===storageKey||event.key===null){forgetStreams();listener();}};
+  window.addEventListener('hasimio:debrid-change',listener);window.addEventListener('storage',storage);
+  return ()=>{window.removeEventListener('hasimio:debrid-change',listener);window.removeEventListener('storage',storage);};
+}
+export function debridSnapshot(){return JSON.stringify(savedDebrid()??null);}
 export function debridName(debrid=savedDebrid()){return debridProviders.find(provider=>provider.id===debrid?.provider)?.name;}
 /**
  * On the PC a debrid file plays through Hasimio Engine, like a torrent, so it

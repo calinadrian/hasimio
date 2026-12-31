@@ -34,13 +34,13 @@ html:root[data-palette] .button.primary:not(:disabled){
   background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent;box-shadow:none
 }
 html:root[data-palette] .button.primary:hover:not(:disabled){
-  background:var(--brand-hover);color:var(--brand-on-hover)
+  background:var(--brand-button-hover);color:var(--brand-on-button-hover);border-color:transparent;box-shadow:none
 }
 html:root[data-palette][data-appearance] .button.secondary:not(:disabled){
   background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent;box-shadow:none
 }
 html:root[data-palette][data-appearance] .button.secondary:hover:not(:disabled){
-  background:var(--brand-hover);color:var(--brand-on-hover)
+  background:var(--brand-button-hover);color:var(--brand-on-button-hover);border-color:transparent;box-shadow:none
 }
 html:root[data-palette] .button.secondary[aria-pressed=true]:not(:disabled){background:var(--brand-accent);color:var(--brand-on-accent)}
 html[data-palette] :is(.settings-nav,.ach-order-toggle,.ach-segmented,.progress-filters,.progress-categories,.view-tools) [aria-pressed=true] small{color:inherit}
@@ -53,13 +53,16 @@ html:root[data-palette] .desktop-layout .desktop-spotlight .button.primary:not(:
   background:var(--brand-accent);color:var(--brand-on-accent)
 }
 html:root[data-palette] .desktop-layout .desktop-spotlight .button.primary:hover:not(:disabled){
-  background:var(--brand-hover);color:var(--brand-on-hover)
+  background:var(--brand-button-hover);color:var(--brand-on-button-hover);border-color:transparent;box-shadow:none
 }
 html:root[data-palette] .wide-card .poster-open{
   background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent
 }
-html:root[data-palette] .wide-card:is(:hover,:focus-visible) .poster-open{
+html:root[data-palette] .wide-card:focus-visible .poster-open{
   background:var(--brand-hover);color:var(--brand-on-hover)
+}
+html:root[data-palette] .wide-card:hover .poster-open{
+  background:var(--brand-button-hover);color:var(--brand-on-button-hover);border-color:transparent;box-shadow:none
 }
 html:root[data-palette] .progress-genre-bar>span{background:var(--brand-accent)}
 html[data-palette] .progress-insights .is-level-0{background:var(--brand-soft)}
@@ -76,7 +79,7 @@ html:root[data-palette] .desktop-rail .top-nav .nav-item:not(.active):hover,
 html:root[data-palette] :is(.desktop-sync,.view-trigger,.profile-menu-button,.view-refresh,.view-reset,.cal-month-controls button,.cal-month-arrows button,
  .shelf-arrow,.icon-button,.profile-card,.poster-menu-item,.toast-action,.profile-menu-list button,.android-more button,.actor-filter button,.ach-inline-btn,
  .cal-tracking button,.live-tv-filter-details summary,.live-tv-favorite,.live-tv-list-footer button,.progress-refresh,.person-button,.ach-rail-arrow):hover:not(:disabled){
- background:var(--brand-hover);color:var(--brand-on-hover);border-color:transparent;box-shadow:none
+ background:var(--brand-button-hover);color:var(--brand-on-button-hover);border-color:transparent;box-shadow:none
 }
 html:root[data-palette] :is(.desktop-sync,.view-trigger,.cal-month-arrows .icon-button,.shelf-arrow,.ach-inline-btn,.ach-rail-arrow,.live-tv-favorite,.progress-refresh){
  background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent
@@ -86,7 +89,7 @@ html:root[data-palette] :is(.view-picker,.profile-menu-list,.poster-menu,.androi
 }
 html:root[data-palette] :is(.poster-menu-item,.profile-menu-list button,.person-button,.profile-menu-button):hover :is(small,strong,svg,.person-open){color:inherit}
 html:root[data-palette] .person-button{border-radius:var(--h-radius-card)}
-html:root[data-palette] .person-button:hover .person-avatar{box-shadow:0 0 0 2px var(--brand-on-hover)}
+html:root[data-palette] .person-button:hover .person-avatar{box-shadow:none}
 html:root[data-palette] :is(.poster-menu-item,.profile-menu-list button,.profile-card,.profile-manage,.android-more button,.profile-form input){
  border-color:var(--brand-line);color:var(--brand-text)
 }
@@ -122,7 +125,17 @@ html:root[data-palette] select::picker(select),html:root[data-palette] select op
 html:root[data-palette] select option:checked{background:var(--brand-accent);color:var(--brand-on-accent)}
 html:root[data-palette] select option:is(:focus,:hover){background:var(--brand-hover);color:var(--brand-on-hover)}
 html:root[data-palette] select option::checkmark{color:inherit}
-html:root[data-palette] :is(.poster-slot .poster-save,.poster-slot .poster-action):hover{background:var(--brand-hover);color:var(--brand-on-hover)}
+/* Mouse-hover styling is deliberately separate from real keyboard/TV focus.
+ * The saved-state ink is important in the older poster styles; override it
+ * only while interacting so the glyph is legible on the actual hover fill. */
+html:root[data-palette] .poster-slot .poster-action:hover:not(:disabled),
+html:root[data-palette] .poster-slot.is-menu-open .poster-save:not(:disabled){
+ background:var(--brand-button-hover);color:var(--brand-on-button-hover)!important;
+ /* Fine, adaptive separation from similarly colored poster artwork. This is
+    the existing 1px border, not an extra outline or a drop shadow. */
+ border-color:#ffffff55;border-color:color-mix(in srgb,var(--brand-on-button-hover) 36%,transparent);box-shadow:none
+}
+html:root[data-palette] .poster-slot .poster-action:hover:not(:focus-visible){outline:none}
 html[data-palette] .wide-card .poster-meta,html[data-palette] .wide-card>strong{color:var(--brand-art-text)}
 html[data-palette] .wide-card .poster-image .poster-playback-track{background:#ffffff42}
 html[data-palette] .desktop-layout .desktop-spotlight{--h-text:var(--brand-art-text);--h-text-muted:#dedbd5}

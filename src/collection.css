@@ -62,7 +62,7 @@
   grid-template-columns:repeat(var(--grid-columns),minmax(0,1fr));
   grid-auto-rows:calc(var(--poster-height) + 52px);gap:var(--grid-gap)
 }
-.paged-collection.is-list .collection-grid,.paged-collection.is-wide .collection-grid{grid-auto-rows:var(--poster-height)}
+.paged-collection.is-list .collection-grid,.paged-collection.is-wide .collection-grid,.paged-collection.no-captions .collection-grid{grid-auto-rows:var(--poster-height)}
 .paged-collection.is-wide .wide-card{
   --inset:12px;--glyph:32px;position:relative;isolation:isolate;width:100%
 }

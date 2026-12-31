@@ -7,14 +7,14 @@ import './collection.css';
 export type PagePosition={key:string;offset:number};
 type Props<T>={
   items:T[];label:string;viewKey:string;className:string;
-  size?:CardSize;wide?:boolean;list?:boolean;position?:PagePosition;
+  size?:CardSize;wide?:boolean;list?:boolean;captions?:boolean;position?:PagePosition;
   children:(item:T)=>ReactNode;
 };
-export function collectionLayout(width:number,height:number,size:CardSize,wide=false){
+export function collectionLayout(width:number,height:number,size:CardSize,wide=false,captions=true){
   const gap=width<520?10:width<950?14:18;
   const target=width<520?(size==='small'?98:size==='large'?168:138):
     wide?315:size==='small'?136:size==='large'?224:159;
-  const caption=wide?0:52;
+  const caption=wide||!captions?0:52;
   const ideal=wide?.55:1.48;
   let best={columns:1,rows:1,gap,artHeight:Math.max(96,height-caption)},cost=Infinity;
   // Favor the selected card size, then use an extra row when it avoids tall empty space.
@@ -34,7 +34,7 @@ export function collectionLayout(width:number,height:number,size:CardSize,wide=f
   }
   return best;
 }
-export default function PagedCollection<T>({items,label,viewKey,className,size='medium',wide,list,position,children}:Props<T>){
+export default function PagedCollection<T>({items,label,viewKey,className,size='medium',wide,list,captions=true,position,children}:Props<T>){
   const grid=useRef<HTMLDivElement>(null);
   const [dimensions,setDimensions]=useState({width:0,height:0});
   const [location,setLocation]=useState<PagePosition>(()=>position?{...position}:{key:viewKey,offset:0});
@@ -49,7 +49,7 @@ export default function PagedCollection<T>({items,label,viewKey,className,size='
     return ()=>observer.disconnect();
   },[]);
   const {width,height}=dimensions;
-  const layout=list?{columns:width>730?2:1,rows:Math.max(1,Math.floor(height/82)),gap:0,artHeight:82}:collectionLayout(width||750,height||400,size,wide);
+  const layout=list?{columns:width>730?2:1,rows:Math.max(1,Math.floor(height/82)),gap:0,artHeight:82}:collectionLayout(width||750,height||400,size,wide,captions);
   const count=layout.columns*layout.rows;
   const pages=Math.ceil(items.length/count);
   const page=Math.max(0,Math.min(pages-1,Math.floor(offset/count)));
@@ -63,7 +63,7 @@ export default function PagedCollection<T>({items,label,viewKey,className,size='
   const adjacent=width>=580?2:0;
   const display=Array.from(new Set([0,...Array.from({length:adjacent+1},(_,i)=>page+i-adjacent/2),pages-1]))
     .filter(n=>n>=0&&n<pages).sort((a,b)=>a-b);
-  return <div className={'paged-collection'+(wide?' is-wide':list?' is-list':'')} onKeyDown={event=>{
+  return <div className={'paged-collection'+(wide?' is-wide':list?' is-list':!captions?' no-captions':'')} onKeyDown={event=>{
     if(event.key!=='PageDown'&&event.key!=='PageUp')return;
     event.preventDefault();
     const withinGrid=grid.current?.contains(event.target as Node);

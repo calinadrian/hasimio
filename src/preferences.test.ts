@@ -55,3 +55,9 @@ describe('quality per kind of title',()=>{
     expect(validSetting('showWatchedInDiscover','hide')).toBe(false);
   });
 });
+
+it('uses clean posters for new and existing profiles unless explicitly enabled',()=>{
+  expect(defaultSettings.showTitlesBelowPosters).toBe(false);
+  for(const value of [true,false])expect(validSetting('showTitlesBelowPosters',value)).toBe(true);
+  for(const value of [null,'false',1])expect(validSetting('showTitlesBelowPosters',value)).toBe(false);
+});

@@ -180,7 +180,7 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
       if(req.method==='GET'&&url.pathname==='/api/cast')return json(res,200,{available:Boolean(castMediaOrigins)});
       if(req.method==='GET'&&url.pathname==='/api/cast/status'){
         const status=castController?.status()??{active:false};
-        return json(res,200,{available:Boolean(castMediaOrigins),...status});
+        return json(res,200,{available:Boolean(castMediaOrigins),scopedCancellation:true,...status});
       }
       if(req.method==='GET'&&url.pathname==='/api/cast/devices'){
         if(!castMediaOrigins)return json(res,503,{error:'Casting is not available in this engine.'});
@@ -192,8 +192,26 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
         const input=await body(req);
         if(typeof input.deviceId!=='string'||!input.deviceId)return json(res,400,{error:'Choose a TV first.'});
         if(typeof input.url!=='string'||!/^https?:\/\//i.test(input.url))return json(res,400,{error:'This source cannot be cast.'});
-        const position=Number(input.position);
-        return json(res,200,await cast().start({deviceId:input.deviceId,url:input.url,title:typeof input.title==='string'?input.title:undefined,subtitle:typeof input.subtitle==='string'?input.subtitle:undefined,contentType:typeof input.contentType==='string'?input.contentType:undefined,position:Number.isFinite(position)?Math.max(0,position):0}));
+        const position=Number(input.position),castId=input.castId;
+        if(castId!==undefined&&(typeof castId!=='string'||!/^[a-f\d]{32}$/.test(castId)))return json(res,400,{error:'Invalid casting request ID.'});
+        const controller=cast();
+        const cancel=()=>{if(castId&&!res.writableEnded)void controller.stop(castId).catch(()=>{});};
+        res.once?.('close',cancel);
+        if(res.destroyed){res.removeListener?.('close',cancel);return;}
+        try{
+          const result=await controller.start({deviceId:input.deviceId,url:input.url,title:typeof input.title==='string'?input.title:undefined,subtitle:typeof input.subtitle==='string'?input.subtitle:undefined,contentType:typeof input.contentType==='string'?input.contentType:undefined,position:Number.isFinite(position)?Math.max(0,position):0,castId});
+          if(!res.destroyed)return json(res,200,result);
+          if(castId)await controller.stop(castId);
+        }finally{res.removeListener?.('close',cancel);}
+        return;
+      }
+      // A separate route ensures an older engine cannot interpret an
+      // automatic scoped cancellation as a legacy global Stop.
+      if(req.method==='POST'&&url.pathname==='/api/cast/cancel'){
+        const castId=url.searchParams.get('castId');
+        if(typeof castId!=='string'||!/^[a-f\d]{32}$/.test(castId))return json(res,400,{error:'Invalid casting request ID.'});
+        if(castMediaOrigins)await cast().stop(castId);
+        return json(res,200,{stopped:true});
       }
       if(req.method==='POST'&&url.pathname==='/api/cast/stop'){
         if(castController)await castController.stop();

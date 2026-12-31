@@ -150,7 +150,7 @@ html:root[data-appearance][data-palette] .grouped-settings .theme-choice[aria-pr
 .palette-preview strong{margin-right:auto}
 .palette-preview span{background:var(--brand-surface);color:var(--brand-on-surface);border-radius:7px;display:inline-flex;align-items:center;gap:8px;font-weight:600;padding:10px 14px}
 .palette-preview span:first-of-type{background:var(--brand-accent);color:var(--brand-on-accent)}
-.palette-preview span:last-of-type{background:var(--brand-hover);color:var(--brand-on-hover)}
+.palette-preview span:last-of-type{background:var(--brand-button-hover);color:var(--brand-on-button-hover)}
 @container(max-width:640px){
  .palette-fields{grid-template-columns:1fr}
  .palette-field{grid-template-columns:46px minmax(0,1fr) 102px;grid-template-rows:auto auto;gap:1px 12px;align-items:center}

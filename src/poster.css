@@ -83,16 +83,24 @@
 }
 @container(max-width:90px){.poster-card .poster-tag>svg{display:none}}
 .poster-actions-left{position:absolute;top:8px;left:8px;z-index:2;display:flex;gap:6px}
-.poster-action{width:32px;height:32px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
+.poster-action{box-sizing:border-box;width:32px;height:32px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
 .poster-save{position:absolute;top:8px;right:8px;z-index:2}
 :root[data-card-size=small] .poster-action{width:30px;height:30px}
 .poster-save.is-saved{background:#e0e0e0;color:#141414!important;border-color:#e0e0e0}
 .poster-slot:hover .poster-action,.poster-slot:focus-within .poster-action,.poster-slot.is-menu-open .poster-action{opacity:1}
 .poster-slot.is-menu-open .poster-action{transition:none}
-.poster-slot:hover .saved-mark,.poster-slot:focus-within .saved-mark,.poster-slot.is-menu-open .saved-mark{opacity:0}
-.poster-action:hover,.poster-slot.is-menu-open .poster-save{background:#e0e0e0;color:#141414!important;border-color:#e0e0e0}
+/* The same 30/32px control is both the Saved badge and the menu trigger.
+   Keep the check visible until the control itself is interacted with. */
+.poster-save.pinned-saved-action{opacity:1;background:var(--brand-accent,var(--accent));color:var(--brand-on-accent,#191919)!important;border-color:color-mix(in srgb,currentColor 36%,transparent)}
+.pinned-saved-action .poster-menu-glyph{display:none}
+.pinned-saved-action:is(:hover,:focus-visible,[aria-expanded=true]) .poster-saved-glyph{display:none}
+.pinned-saved-action:is(:hover,:focus-visible,[aria-expanded=true]) .poster-menu-glyph{display:block}
+.poster-action:hover,.poster-slot.is-menu-open .poster-save{background:#e0e0e0;color:#141414;border-color:#e0e0e0}
 .poster-save.is-saved:hover{background:#fff;color:#141414!important}
-@media(hover:none){.poster-remove,.poster-info{opacity:1}.poster-save{display:none}}
+@media(hover:none){
+ .poster-remove,.poster-info{opacity:1}.poster-save{display:none}
+ .poster-save.pinned-saved-action{display:inline-flex}
+}
 
 /* Card dropdown menu (Library / Watch later), portaled to avoid clipping inside horizontal shelves. */
 .poster-menu{position:fixed;z-index:1000;width:min(236px,calc(100vw - 20px));padding:6px;display:grid;gap:2px;background:var(--h-surface-elevated);border:1px solid #ffffff24;border-radius:var(--h-radius-card);box-shadow:0 16px 42px #000b;color:var(--h-text)}
@@ -166,8 +174,7 @@
 }
 @media(hover:none) and (max-width:760px){
   .media-shelf .poster-slot .poster-action{opacity:1;display:inline-flex;width:36px;height:36px}
-  .media-shelf .poster-slot:has(.poster-save) .saved-mark{display:none}
-  .media-shelf .poster-save[aria-haspopup=menu]{background:#141414c9;color:#fff!important;border-color:#ffffff40}
+  .media-shelf .poster-save[aria-haspopup=menu]:not(.pinned-saved-action){background:#141414c9;color:#fff!important;border-color:#ffffff40}
 }
 @media(max-width:440px){
   :root:not(.hasimio-tv,.hasimio-android-tv) .media-shelf .wide-card{--glyph:32px;--inset:11px}

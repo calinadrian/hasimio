@@ -9,19 +9,11 @@ import {startTelemetry} from './telemetry';
 import {disposableProfileKeys,logicalStorageKey} from '../profile-storage';
 import {pickTarget,type Direction} from './spatial';
 import './tv.css';
+import {installAbortSignalCompatibility} from '../abort-signal-compat';
 
 // Vite handles syntax for Chromium 79. These newer web APIs need runtime
 // fallbacks too; merely lowering the JavaScript build target is insufficient.
-if(!AbortSignal.timeout)AbortSignal.timeout=milliseconds=>{
-  const controller=new AbortController();setTimeout(()=>{try{controller.abort(new DOMException('The operation timed out.','TimeoutError'));}catch{controller.abort();}},milliseconds);return controller.signal;
-};
-if(!AbortSignal.any)AbortSignal.any=signals=>{
-  const controller=new AbortController();
-  const abort=()=>{signals.forEach(signal=>signal.removeEventListener('abort',abort));controller.abort();};
-  signals.forEach(signal=>signal.addEventListener('abort',abort,{once:true}));
-  if(signals.some(signal=>signal.aborted))abort();
-  return controller.signal;
-};
+installAbortSignalCompatibility();
 if(!crypto.randomUUID)crypto.randomUUID=()=>{
   const data=crypto.getRandomValues(new Uint8Array(16));data[6]=data[6]&15|64;data[8]=data[8]&63|128;
   const hex=Array.from(data,value=>value.toString(16).padStart(2,'0')).join('');

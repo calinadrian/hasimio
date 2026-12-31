@@ -38,3 +38,9 @@ html:not(.hasimio-tv) .media-shelf:first-of-type,html:not(.hasimio-tv) .shelf-gr
   .media-shelf .shelf-controls{margin-left:auto;gap:3px}
   .media-shelf .shelf-status:not(:empty){font-size:0}
 }
+
+.romanian-availability-note{margin:8px 0 12px;color:var(--text-muted,inherit);font-size:14px;line-height:1.45}
+
+/* Use the ordinary next arrow even on touch/TV when a sparse or empty
+   availability shelf has no poster to swipe or focus. */
+@media(hover:none){.media-shelf.availability-shelf .shelf-controls{display:flex}}

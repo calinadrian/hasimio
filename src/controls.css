@@ -39,6 +39,11 @@
 ::-webkit-scrollbar{width:var(--h-scroll-width);height:var(--h-scroll-width)}
 ::-webkit-scrollbar-thumb{background:var(--h-scroll-thumb);border:2px solid transparent;background-clip:padding-box;border-radius:var(--h-radius-pill)}
 ::-webkit-scrollbar-track{background:transparent}
+/* Hide only the application's outer viewport rail, not overflow itself or
+   scrollbars inside dialogs, menus, and lists. Native wheel, touch and keyboard
+   scrolling still work, without changing the usable page width. */
+:root,body{scrollbar-width:none;scrollbar-gutter:auto}
+:root::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
 
 /* Native form semantics remain intact, including labels, type-ahead, arrows,
    Escape, change events and fullscreen/top-layer behavior. */

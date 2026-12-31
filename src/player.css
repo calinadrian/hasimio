@@ -1,4 +1,5 @@
-:root:has(dialog.playback-dialog[open]){overflow:hidden}
+/* Keep the detail view's gutter out of the video viewport while playback is open. */
+:root:has(dialog.playback-dialog[open]){overflow:hidden;scrollbar-gutter:auto}
 .detail-dialog.playback-dialog{width:min(1440px,calc(100vw - 48px));max-width:none;padding:0;overflow:hidden;max-height:calc(100dvh - 32px);background:#000000}
 .detail-dialog.playback-dialog>.close-dialog{display:none}
 .cinema-player{--player-ink:#ededed;--player-muted:#bcbcbc;--player-accent:#e0e0e0;position:relative;isolation:isolate;width:100%;aspect-ratio:16/9;min-height:min(420px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);overflow:hidden;background:#000000;color:var(--player-ink);font:16px/1.5 'DM Sans Variable','DM Sans',sans-serif;border-radius:8px;outline-offset:-3px}
@@ -422,3 +423,29 @@ body.hasimio-desktop-chrome:not(.hasimio-pip) .playback-dialog .torrent-bufferin
   .cinema-menu .cinema-menu-divider{margin:15px 0}
   .cinema-menu .cinema-shortcuts{font-size:13px}
 }
+
+/* The native 13px (webOS 14px) thumb still owns the range and its hit target.
+   Only its paint is hidden for a recognized collection. The decorative crest
+   follows exactly the same centre travel without handling a single event. */
+html:root .cinema-seek[data-seek-marker] input::-webkit-slider-thumb{
+  background:transparent!important;box-shadow:none!important;border-color:transparent
+}
+html:root .cinema-seek[data-seek-marker] input::-moz-range-thumb{
+  background:transparent!important;box-shadow:none!important;border-color:transparent
+}
+.cinema-seek-crest{
+  position:absolute;z-index:2;pointer-events:none;top:50%;
+  left:calc(var(--seek-crest-percent) + var(--seek-crest-offset));
+  transform:translate(-50%,-50%);width:26px;height:26px;
+  display:grid;place-items:center
+}
+.cinema-seek-crest img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 1.5px #0009)}
+
+/* Exact approved circular display of the original artwork: transparent outside
+ * the circle, precise head crop and no layer added to the native hit target. */
+.cinema-seek-crest:is([data-crest-art=harry-potter],[data-crest-art=star-wars]){border-radius:50%;overflow:hidden}
+.cinema-seek-crest[data-crest-art=harry-potter]{background:#e43b3f}
+.cinema-seek-crest[data-crest-art=harry-potter] img{position:absolute;width:96%;height:auto;left:2%;top:1.6%;filter:none}
+.cinema-seek-crest[data-crest-art=star-wars]{background:#e1faff}
+.cinema-seek-crest[data-crest-art=star-wars] img{object-fit:contain;object-position:center;filter:none}
+.cinema-seek-crest[data-crest-art=lotr] img{filter:none}

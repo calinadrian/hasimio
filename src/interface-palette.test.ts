@@ -11,6 +11,29 @@ describe('Crimson theme',()=>{
       .toEqual(['#b5122a','#111111','#f5f0e6','#343434','#800020']);
     expect(tokens['--brand-on-accent']).toEqual('#f5f0e6');
   });
+  it('derives vivid action hover colors per active theme and selects the strongest readable ink',()=>{
+    const crimson=paletteTokens(paletteDefaults);
+    expect(crimson['--brand-button-hover']).toBe('#e12642');
+    expect(crimson['--brand-on-button-hover']).toBe('#ffffff');
+    for(const theme of ['crimson','cinema','oled'] as const){
+      const base=themeDefaults[theme];
+      for(const palette of [base,...['#000000','#082016','#141414','#fefefe','#ffff80','#3a2e8c','#0da472'].map(accent=>({...base,accent})),{...base,hover:'#15408d'},{...base,hover:'#eefaff'}]){
+        const t=paletteTokens(palette,theme),fill=t['--brand-button-hover'],fg=t['--brand-on-button-hover'];
+        expect(t['--brand-accent']).toBe(palette.accent);
+        expect(t['--brand-hover']).toBe(palette.hover);
+        expect(fill.toLowerCase()).not.toBe(palette.accent.toLowerCase());
+        expect(contrast(fill,fg)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(fill,fg)).toBeGreaterThanOrEqual(contrast(fill,fg==='#ffffff'?'#000000':'#ffffff'));
+        expect(contrast(fill,'#141414')).toBeGreaterThanOrEqual(2.5);
+      }
+    }
+    const cinema=paletteTokens(themeDefaults.cinema,'cinema');
+    const oled=paletteTokens(themeDefaults.oled,'oled');
+    expect(cinema['--brand-button-hover']).not.toBe(crimson['--brand-button-hover']);
+    expect(oled['--brand-button-hover']).not.toBe(cinema['--brand-button-hover']);
+    expect(paletteTokens({...paletteDefaults,accent:'#fffafa'})['--brand-on-button-hover']).toBe('#000000');
+    expect(paletteTokens({...paletteDefaults,accent:'#060018'})['--brand-on-button-hover']).toBe('#ffffff');
+  });
   it('only accepts complete profile palettes with valid hex colors',()=>{
     expect(validSetting('interfaceTheme','crimson')).toBe(true);
     expect(validSetting('interfaceTheme','classic')).toBe(true);
@@ -51,6 +74,16 @@ describe('single-screen title grids',()=>{
         expect(rows*(artHeight+(wide?0:52))+(rows-1)*gap).toBeLessThanOrEqual(h);
       }
     }
+  });
+  it('uses the entire compact poster row when captions are inside artwork',()=>{
+    for(const [w,h] of [[288,154],[356,385],[720,422],[1085,470],[1600,790]]){
+      const {columns,rows,gap,artHeight}=collectionLayout(w,h,'small',false,false);
+      expect(columns).toBeGreaterThan(0);
+      expect(rows*artHeight+(rows-1)*gap).toBeLessThanOrEqual(h);
+    }
+    const without=collectionLayout(1085,470,'small',false,false);
+    const withCaption=collectionLayout(1085,470,'small',false,true);
+    expect(without.artHeight*without.rows+without.gap*(without.rows-1)).toBeGreaterThan(withCaption.artHeight*withCaption.rows+withCaption.gap*(withCaption.rows-1));
   });
   it('uses more of a large library on the small poster setting',()=>{
     const capacity=(size:'large'|'small')=>{const {columns,rows}=collectionLayout(1085,470,size);return columns*rows;};

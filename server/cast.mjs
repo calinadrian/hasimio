@@ -162,7 +162,7 @@ class CastConnection {
   }
   _wait(test,timeout,description){
     return new Promise((resolve,reject)=>{
-      const waiter={test,resolve};
+      const waiter={test,resolve,reject};
       waiter.timer=setTimeout(()=>{this.waiters.delete(waiter);reject(new Error(description));},timeout);
       waiter.timer.unref?.();
       this.waiters.add(waiter);
@@ -211,6 +211,14 @@ class CastConnection {
   status(){
     return {playerState:this.media?.playerState,currentTime:this.media?.currentTime,duration:this.media?.media?.duration,mediaSessionId:this.media?.mediaSessionId};
   }
+  // Scoped owner cleanup must not terminate a receiver or a different media session.
+  async stopOwnedMedia(mediaSessionId){
+    if(!this.closed&&this.app?.transportId&&Number.isSafeInteger(mediaSessionId)){
+      try {this.send(NAMESPACES.media,{type:'STOP',requestId:++this.requestId,mediaSessionId},this.app.transportId);}catch{/**/}
+      await new Promise(resolve=>setTimeout(resolve,120));
+    }
+    this.close();
+  }
   async stopSession(){
     if(this.closed)return;
     try {this.send(NAMESPACES.media,{type:'STOP',requestId:++this.requestId},this.app?.transportId||'receiver-0');} catch {/**/}
@@ -232,40 +240,81 @@ class CastConnection {
   }
 }
 
-export function createCastController({fetchImpl=fetch,mediaOrigins,discoverMs=DISCOVER_MS}={}){
-  let cached;let connection;let device;
+export function createCastController({fetchImpl=fetch,mediaOrigins,discoverMs=DISCOVER_MS,discover=discoverDevices,connectionFactory=(target,options)=>new CastConnection(target,options)}={}){
+  let cached;let connection;let device;let owner;let ownedMediaId;
+  // Serialize changes to the physical receiver. Mark cancellations immediately so
+  // a queued or in-flight start cannot resurrect playback after its player closes.
+  let operations=Promise.resolve();
+  const pending=new Set(),cancelled=new Map();
+  const enqueue=task=>{const work=operations.then(task);operations=work.catch(()=>{});return work;};
+  const prune=()=>{for(const [id,expires] of cancelled)if(expires<=Date.now())cancelled.delete(id);};
+  function tombstone(id){
+    if(!id)return;
+    prune();cancelled.delete(id);cancelled.set(id,Date.now()+120000);
+    if(cancelled.size>256)cancelled.delete(cancelled.keys().next().value);
+  }
   async function listDevices({refresh=false}={}){
     const now=Date.now();
     if(!refresh&&cached&&now-cached.at<(cached.devices.length?60000:10000))return cached.devices;
-    const devices=await discoverDevices({fetchImpl,timeout:discoverMs});
+    const devices=await discover({fetchImpl,timeout:discoverMs});
     cached={at:now,devices};
     return devices;
   }
-  async function start({deviceId,url,title,subtitle,contentType,position=0}={}){
-    if(!url)throw new Error('This source cannot be cast.');
-    if(!mediaOrigins)throw new Error('Casting from the engine is not available.');
-    const devices=await listDevices();
-    const target=devices.find(item=>item.id===deviceId);
-    if(!target)throw new Error('That TV is no longer available. Scan again.');
-    const origins=await mediaOrigins(target.host);
-    const mediaUrl=castMediaUrlFor(url,origins,target.host);
-    await stop();
-    const client=new CastConnection(target,{onClose:()=>{if(connection===client){connection=undefined;device=undefined;}}});
-    connection=client;device=target;
-    try {
-      await client.connect();
-      await client.launch();
-      await client.load({url:mediaUrl,contentType:contentType||castContentType(mediaUrl),title,subtitle,position});
-    } catch(error){
-      if(connection===client){connection=undefined;device=undefined;}
-      client.close();
-      throw error;
+  async function disconnect(scope,ownedOnly){
+    if(scope!==undefined&&owner?.castId!==scope)return;
+    const client=connection,mediaId=ownedMediaId;
+    connection=undefined;device=undefined;owner=undefined;ownedMediaId=undefined;
+    if(client){
+      if(ownedOnly)await client.stopOwnedMedia(mediaId);
+      else await client.stopSession();
     }
-    return {device:target};
   }
-  async function stop(){
-    const client=connection;connection=undefined;device=undefined;
-    if(client)await client.stopSession();
+  function start({deviceId,url,title,subtitle,contentType,position=0,castId}={}){
+    prune();
+    const ticket={castId,cancelled:castId!==undefined&&cancelled.has(castId)};
+    const check=()=>{if(ticket.cancelled)throw new Error('Casting was cancelled.');};
+    pending.add(ticket);
+    return enqueue(async()=>{
+      let client,mediaId;
+      try {
+        check();
+        if(!url)throw new Error('This source cannot be cast.');
+        if(!mediaOrigins)throw new Error('Casting from the engine is not available.');
+        const devices=await listDevices();check();
+        const target=devices.find(item=>item.id===deviceId);
+        if(!target)throw new Error('That TV is no longer available. Scan again.');
+        const origins=await mediaOrigins(target.host);check();
+        const mediaUrl=castMediaUrlFor(url,origins,target.host);
+        // An explicit new start may replace the old Hasimio cast. No later
+        // scoped cancellation can touch this new connection's ownership.
+        await disconnect(undefined,false);check();
+        client=connectionFactory(target,{onClose:()=>{if(connection===client){connection=undefined;device=undefined;owner=undefined;ownedMediaId=undefined;}}});
+        connection=client;device=target;owner=ticket;
+        await client.connect();check();
+        await client.launch();check();
+        const media=await client.load({url:mediaUrl,contentType:contentType||castContentType(mediaUrl),title,subtitle,position});
+        mediaId=media?.mediaSessionId;
+        if(connection===client)ownedMediaId=mediaId;
+        check();
+        return {device:target};
+      }catch(error){
+        if(client){
+          if(connection===client){connection=undefined;device=undefined;owner=undefined;ownedMediaId=undefined;}
+          // If this LOAD completed, stop only its exact media ID. Before LOAD
+          // there may be a pre-existing receiver; disconnect without STOP.
+          if(ticket.cancelled&&Number.isSafeInteger(mediaId))await client.stopOwnedMedia(mediaId);
+          else client.close();
+        }
+        throw error;
+      }finally{pending.delete(ticket);}
+    });
+  }
+  function stop(castId){
+    // Legacy/user-requested Stop is global; teardown from a closing player
+    // always supplies its own opaque ID, even if the request has not arrived.
+    tombstone(castId);
+    for(const ticket of pending)if(castId===undefined||ticket.castId===castId)ticket.cancelled=true;
+    return enqueue(()=>disconnect(castId,castId!==undefined));
   }
   function status(){
     return {active:Boolean(connection),device,cast:connection?.status()};

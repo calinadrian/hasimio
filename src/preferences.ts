@@ -21,8 +21,8 @@ export const captionPresets:{id:string;label:string;style:CaptionStyle}[]=[
 export const captionColors=['#ffffff','#fff8e7','#ffe14d','#7fe3ff','#a8ff9e','#ffb3c7'];
 export type SourcePalette='graphite'|'mineral';
 export type PanelCorners='square'|'rounded';
-export type PlayerSettings={interfaceTheme?:'crimson'|'classic';interfacePalette?:InterfacePalette;cinemaPalette?:InterfacePalette;oledPalette?:InterfacePalette;panelCorners:PanelCorners;customColors?:CustomColors;appearance:'cinema'|'oled';sourcePalette:SourcePalette;volume:number;muted:boolean;rate:number;captionSize:number;captionDelay:number;captionPosition:number;audioLanguage:string;subtitleLanguage:string;autoSubtitles:boolean;autoPlayNext:boolean;directPlay:boolean;showWatchedInDiscover:boolean;preferredQuality:PreferredQuality;movieQuality?:PreferredQuality;seriesQuality?:PreferredQuality;animeQuality?:PreferredQuality}&CaptionStyle;
-export const defaultSettings:PlayerSettings={panelCorners:'rounded',appearance:'oled',sourcePalette:'graphite',volume:0.8,muted:false,rate:1,captionSize:100,captionDelay:0,captionPosition:8,audioLanguage:'',subtitleLanguage:'eng',autoSubtitles:true,autoPlayNext:true,directPlay:true,showWatchedInDiscover:false,preferredQuality:'Auto',...captionPresets[0].style};
+export type PlayerSettings={interfaceTheme?:'crimson'|'classic';interfacePalette?:InterfacePalette;cinemaPalette?:InterfacePalette;oledPalette?:InterfacePalette;panelCorners:PanelCorners;customColors?:CustomColors;appearance:'cinema'|'oled';sourcePalette:SourcePalette;volume:number;muted:boolean;rate:number;captionSize:number;captionDelay:number;captionPosition:number;audioLanguage:string;subtitleLanguage:string;autoSubtitles:boolean;autoPlayNext:boolean;directPlay:boolean;showTitlesBelowPosters:boolean;showWatchedInDiscover:boolean;preferredQuality:PreferredQuality;movieQuality?:PreferredQuality;seriesQuality?:PreferredQuality;animeQuality?:PreferredQuality}&CaptionStyle;
+export const defaultSettings:PlayerSettings={panelCorners:'rounded',appearance:'oled',sourcePalette:'graphite',volume:0.8,muted:false,rate:1,captionSize:100,captionDelay:0,captionPosition:8,audioLanguage:'',subtitleLanguage:'eng',autoSubtitles:true,autoPlayNext:true,directPlay:true,showTitlesBelowPosters:false,showWatchedInDiscover:false,preferredQuality:'Auto',...captionPresets[0].style};
 export function validSetting(key:string,value:unknown){
   if(key==='interfaceTheme')return value==='crimson'||value==='classic';
   if(key==='interfacePalette'||key==='cinemaPalette'||key==='oledPalette')return validPalette(value);
@@ -31,7 +31,7 @@ export function validSetting(key:string,value:unknown){
   if(key==='customColors')return validColors(value);
   if(key==='sourcePalette')return value==='graphite'||value==='mineral';
   if(key==='preferredQuality'||key==='movieQuality'||key==='seriesQuality'||key==='animeQuality')return typeof value==='string'&&preferredQualities.includes(value as PreferredQuality);
-  if(key==='muted'||key==='captionBold'||key==='autoSubtitles'||key==='autoPlayNext'||key==='directPlay'||key==='showWatchedInDiscover')return typeof value==='boolean';
+  if(key==='muted'||key==='captionBold'||key==='autoSubtitles'||key==='autoPlayNext'||key==='directPlay'||key==='showTitlesBelowPosters'||key==='showWatchedInDiscover')return typeof value==='boolean';
   if(key==='captionFont')return typeof value==='string'&&Object.hasOwn(captionFonts,value);
   if(key==='captionEdge')return typeof value==='string'&&Object.hasOwn(captionEdges,value);
   if(key==='captionColor')return typeof value==='string'&&/^#[\da-f]{6}$/i.test(value);

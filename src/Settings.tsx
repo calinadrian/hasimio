@@ -107,6 +107,7 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
           {!crimson&&settings.appearance===appearance&&<Check size={18}/>}
         </button>)}
       </div>
+      <label className="settings-toggle"><input type="checkbox" checked={settings.showTitlesBelowPosters} onChange={event=>update({showTitlesBelowPosters:event.target.checked})}/>Show titles below posters</label>
       <label className="settings-field playback-palette-field">Playback palette
         <select value={settings.sourcePalette} onChange={event=>update({sourcePalette:event.target.value==='mineral'?'mineral':'graphite'})}>
           <option value="graphite">Graphite</option><option value="mineral">Mineral</option>
@@ -144,7 +145,7 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
       <label className="settings-field">Play and Continue watching<select value={settings.directPlay?'direct':'details'} onChange={event=>update({directPlay:event.target.value==='direct'})}><option value="direct">Play directly</option><option value="details">Open details first</option></select></label>
       <label className="settings-toggle"><input type="checkbox" checked={settings.autoPlayNext} onChange={event=>update({autoPlayNext:event.target.checked})}/>Play the next episode automatically</label>
       <details className="settings-help"><summary>How Hasimio chooses a source</summary>
-        <p>Automatic playback looks for your audio language first, then favors cached debrid files, matching subtitles and your preferred quality. If that quality is unavailable, it tries the closest lower one. You can always pick a source in title details.</p>
+        <p>Automatic playback tries your preferred audio language first, then other playable sources if the matching ones fail. It also favors cached debrid files, matching subtitles and your preferred quality. If that quality is unavailable, it tries the closest lower one. You can always pick a source in title details.</p>
       </details>
     </div>
     </div>

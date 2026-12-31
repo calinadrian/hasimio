@@ -38,6 +38,14 @@ describe('home rows from the last visit',()=>{
     expect(item.description!.endsWith('…')).toBe(true);
   });
 
+  it('never restores Romanian titles from a previous profile configuration',()=>{
+    const storage=memory(),romanian=rowFor(titles,titles.manifest.catalogs.findIndex(c=>c.id==='romanian'),[meta('tt123',{type:'series'})]);
+    storeHomeRows([romanian],storage);
+    expect(cachedHomeRows([titles],storage)).toEqual([]);
+    storage.setItem('hasimio:home-rows:v1',JSON.stringify({rows:[romanian]}));
+    expect(cachedHomeRows([titles],storage)).toEqual([]);
+    expect(offlineRows([romanian.key],[romanian],[])).toEqual([]);
+  });
   it('ignores a missing or damaged copy',()=>{
     expect(cachedHomeRows([titles],memory())).toEqual([]);
     const storage=memory();storage.setItem('hasimio:home-rows:v1','{not json');

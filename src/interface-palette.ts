@@ -26,7 +26,7 @@ export function themeColors(settings:PlayerSettings,theme=selectedTheme(settings
 export function applyInterfaceTheme(settings:PlayerSettings){
   const root=document.documentElement;
   const theme=selectedTheme(settings);
-  const tokens=paletteTokens(themeColors(settings,theme));
+  const tokens=paletteTokens(themeColors(settings,theme),theme);
   root.dataset.appearance=theme==='crimson'?'oled':theme;
   root.dataset.palette=theme;
   for(const [key,value] of Object.entries(tokens))root.style.setProperty(key,value);
@@ -41,8 +41,21 @@ export function validPalette(value:unknown):value is InterfacePalette{
   return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===paletteKeys.length&&
     paletteKeys.every(k=>isHex((value as InterfacePalette)[k]));
 }
-export function paletteTokens({accent,background,text,surface,hover}:InterfacePalette){
+/** A brighter action fill in the active color family, independent of selected
+ *  rows and media panels. Lift the channels proportionally, then add a small
+ *  tint; very pale colors are shaded instead so hover is still visible.
+ *  An explicitly edited Hover color retains its own hue. */
+export function buttonHoverFill(accent:string,hover:string,theme:InterfaceTheme='crimson'){
+  const base=hover.toLowerCase()===themeDefaults[theme].hover?accent:hover;
+  let fill='#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(base.slice(i,i+2),16)*1.15+17.25)).toString(16).padStart(2,'0')).join('');
+  if(contrast(base,fill)<1.17)fill=mix(base,'#000000',.16);
+  // A nearly black custom theme still needs a visible change on dark artwork.
+  for(let i=1;i<=20&&contrast(fill,'#141414')<2.5;i++)fill=mix(fill,'#ffffff',.035);
+  return fill;
+}
+export function paletteTokens({accent,background,text,surface,hover}:InterfacePalette,theme:InterfaceTheme='crimson'){
   const on=(color:string)=>contrast(text,color)>=4.5?text:ink(color);
+  const buttonHover=buttonHoverFill(accent,hover,theme);
   const fg=on(background),panel=mix(background,surface,.38);
   // A custom surface may be much lighter than its canvas. Keep one readable foreground across both.
   const readable=(color:string)=>contrast(fg,color)>=4.5?color:background;
@@ -52,6 +65,7 @@ export function paletteTokens({accent,background,text,surface,hover}:InterfacePa
   const muted=mix(background,fg,.74);
   return {
     '--brand-accent':accent,'--brand-on-accent':on(accent),'--brand-hover':hover,'--brand-on-hover':on(hover),
+    '--brand-button-hover':buttonHover,'--brand-on-button-hover':ink(buttonHover),
     '--brand-bg':background,'--brand-text':fg,'--brand-panel':base,'--brand-raised':raised,
     '--brand-surface':surface,'--brand-on-surface':on(surface),
     '--brand-muted':surfaces.every(bg=>contrast(muted,bg)>=4.5)?muted:fg,

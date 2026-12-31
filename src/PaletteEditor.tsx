@@ -17,7 +17,7 @@ export default function PaletteEditor({theme,value,onSave}:{theme:InterfaceTheme
   for(const key of paletteKeys)preview[key]=normalizeHex(draft[key])??value[key];
   const invalid=paletteKeys.some(key=>!normalizeHex(draft[key]));
   const dirty=paletteKeys.some(key=>preview[key]!==value[key]);
-  const tokens=paletteTokens(preview);
+  const tokens=paletteTokens(preview,theme);
   return <section className="settings-card palette-editor" aria-label="Interface palette">
     <h2>Interface colors</h2>
     <div className="palette-fields">

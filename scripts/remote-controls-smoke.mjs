@@ -51,7 +51,7 @@ import '/src/styles.css';import '/src/live-tv.css';import '/src/controls.css';
 const tv=window.HasimioAndroid.isTelevision();const remote=installAndroidRemote(()=>tv);
 window.hasimioAndroidBack=full=>handleAndroidBack(remote.exitField,full);
 createRoot(document.querySelector('#stage')).render(React.createElement(LiveVideo,{url:location.origin+'/local-hls/channel.m3u8',onLoading(){},onError(){window.liveFixtureError=true}}));`;
-async function testPlatform(android,fn){
+async function testPlatform(android,fn,desktopElectron=withElectron){
  const server=await createServer({root,configFile:false,plugins:[react(),{name:'mock-player-transport',
  configureServer(s){s.middlewares.use((req,res,next)=>{
    if(segments.has(req.url)){res.setHeader('content-type',req.url.endsWith('.m3u8')?'application/vnd.apple.mpegurl':'video/mp2t');res.end(segments.get(req.url));return;}
@@ -69,7 +69,7 @@ async function testPlatform(android,fn){
  let context,electron;
  try{
   await server.listen();const origin='http://127.0.0.1:'+server.httpServer.address().port;
-  if(!android&&withElectron){
+  if(!android&&desktopElectron){
    // An actual native renderer/preload, but a hidden disposable window with no
    // production engine, profile, updater, or credentials.
    const main=path.join(temp,'ui-check.cjs');
@@ -106,7 +106,7 @@ const focused=(p,s)=>p.evaluate(sel=>document.activeElement?.matches(sel)??false
 async function waitFocus(p,s){await p.waitForFunction(sel=>document.activeElement?.matches(sel),s);}
 let pendingError;
 try{
- await testPlatform(true,async(p,origin)=>{
+ if(!process.argv.includes('--desktop-only'))await testPlatform(true,async(p,origin)=>{
   await p.goto(origin+'/android.html');const search=p.locator('.search input');await search.waitFor();
   await p.locator('nav button.active:visible').first().focus();await search.focus();await search.fill('fjord');
   await p.keyboard.press('End');await p.keyboard.press('ArrowLeft');assert.equal(await search.evaluate(el=>el.selectionStart),4);
@@ -212,6 +212,38 @@ try{
  });
  await testPlatform(false,async(p,origin)=>{
   await p.goto(origin+'/');const button=p.getByRole('button',{name:/settings and profiles/i});await button.waitFor();await button.focus();
+  if(withElectron&&process.platform==='win32'){
+    // The real Discover app has enough native page content to scroll, even with local metadata.
+    await p.locator('.poster-card:visible').first().waitFor();
+    await p.waitForFunction(()=>document.scrollingElement.scrollHeight>innerHeight+100);
+    const outer=()=>p.evaluate(()=>{const root=document.documentElement;
+      return {viewport:innerWidth,client:root.clientWidth,width:root.getBoundingClientRect().width,gutter:getComputedStyle(root).scrollbarGutter,scrollbar:getComputedStyle(root).scrollbarWidth,scrollY:window.scrollY,extent:root.scrollHeight};});
+    const edge=async mode=>{const box=await outer();console.log(mode+' geometry '+JSON.stringify(box));
+      assert.equal(box.scrollbar,'none',mode+' still has a visible outer scrollbar');
+      assert.equal(box.gutter,'auto',mode+' still reserves a gutter');
+      assert.ok(Math.abs(box.client-box.viewport)<=1&&Math.abs(box.width-box.viewport)<=1,mode+' must use the full width');return box;};
+    await edge('Discover');
+    await p.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0)});
+    await p.mouse.move(1100,650);
+    await p.mouse.wheel(0,420);await p.waitForFunction(()=>window.scrollY>100);
+    const wheel=(await edge('Discover after wheel')).scrollY;
+    assert.ok(wheel>0);await p.mouse.wheel(0,-420);await p.waitForFunction(()=>window.scrollY===0);
+    // Title dialog still owns its own scrolling, never the outer viewport.
+    await p.locator('.poster-card:visible').first().click();const detail=p.locator('dialog.detail-dialog[open]');await detail.waitFor();
+    const modal=await detail.evaluate(el=>({overflow:getComputedStyle(el).overflowY,outer:getComputedStyle(document.documentElement).overflowY,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,scrollbar:el.classList.contains('hasimio-overlay-scrollbar')||el.classList.contains('hasimio-native-scrollbar')}));
+    assert.equal(modal.outer,'hidden');assert.equal(modal.overflow,'auto');assert.ok(modal.scrollbar);
+    await edge('Title details');
+    if(modal.scrollHeight>modal.clientHeight+10){await detail.hover();await p.mouse.wheel(0,300);await p.waitForFunction(()=>document.querySelector('dialog.detail-dialog').scrollTop>0);}
+    await detail.locator('.close-dialog').click();await detail.waitFor({state:'hidden'});await edge('Discover after details');
+    await p.locator('nav button[aria-label="Library"]:visible').first().click();
+    await p.locator('nav button[aria-label="Library"][aria-current="page"]:visible').first().waitFor();
+    await p.waitForFunction(()=>!document.querySelector('main[aria-busy="true"]'));
+    await edge('Library');
+    await p.locator('nav button[aria-label="Discover"]:visible').first().click();
+    await p.locator('nav button[aria-label="Discover"][aria-current="page"]:visible').first().waitFor();
+    await p.getByRole('button',{name:/settings and profiles/i}).focus();
+    ok('Outer scrollbar is invisible without disabling Discover wheel scrolling or title-detail scrolling');
+  }
   await p.keyboard.press('ArrowDown');await waitFocus(p,'[role=menuitem]:first-child');await p.keyboard.press('End');await waitFocus(p,'[role=menuitem]:last-of-type');
   await p.keyboard.press('ArrowDown');await waitFocus(p,'[role=menuitem]:first-child');await p.keyboard.press('Escape');await waitFocus(p,'.profile-menu-button');
   assert.equal(await button.getAttribute('aria-expanded'),'false');await p.keyboard.press('ArrowUp');await waitFocus(p,'[role=menuitem]:last-of-type');
@@ -224,6 +256,25 @@ try{
   await p.goto(origin+'/qa-player.html');const mute=p.locator('.cinema-volume button');await mute.waitFor();await p.keyboard.press('Tab');await mute.focus();
   await p.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
   await p.locator('video').evaluate(v=>v.pause());
+  // Match the document lock from DetailDialog and the native Windows titlebar.
+  // Playback must release the page's reserved gutter without changing title-detail scrolling.
+  if(withElectron&&process.platform==='win32'){
+    await p.evaluate(()=>{document.documentElement.classList.add('hasimio-detail-open');document.body.classList.add('hasimio-desktop-chrome');});
+    const geometry=()=>p.evaluate(()=>{const root=document.documentElement,player=document.querySelector('.cinema-player'),r=player.getBoundingClientRect();
+      return {gutter:getComputedStyle(root).scrollbarGutter,rootWidth:root.getBoundingClientRect().width,viewport:innerWidth,right:r.right};});
+    const check=async mode=>{const box=await geometry();
+      console.log(mode+' geometry '+JSON.stringify(box));
+      assert.equal(box.gutter,'auto',mode+' reserves a document scrollbar gutter');
+      assert.ok(Math.abs(box.rootWidth-box.viewport)<=1&&Math.abs(box.right-box.viewport)<=1,mode+' must reach the right edge');};
+    await check('Desktop player');
+    await p.getByRole('button',{name:'Enter fullscreen'}).click();await p.waitForFunction(()=>!!document.fullscreenElement);
+    await check('Fullscreen player');
+    await p.evaluate(()=>document.exitFullscreen());
+    const detailGutter=await p.evaluate(()=>{const d=document.querySelector('dialog');d.classList.remove('playback-dialog');
+      const gutter=getComputedStyle(document.documentElement).scrollbarGutter;d.classList.add('playback-dialog');return gutter;});
+    assert.equal(detailGutter,'auto','regular details should not restore the outer gutter');
+    await mute.focus();ok('Desktop and fullscreen playback fill the viewport without stealing detail-view scrolling');
+  }
   const previous=await mute.getAttribute('aria-label');await p.keyboard.press('Space');await p.waitForFunction(label=>document.querySelector('.cinema-volume button').getAttribute('aria-label')!==label,previous);
   assert.equal(await p.locator('video').evaluate(v=>v.paused),true);ok('Space activates the focused Mute button without toggling playback');
   if(withElectron){
@@ -260,6 +311,15 @@ try{
     ok('Cast handles an empty scan, retries, identifies the connecting screen and stops playback');
   }
  });
+ if(withElectron)await testPlatform(false,async(p,origin)=>{
+   await p.goto(origin+'/');await p.locator('.poster-card:visible').first().waitFor();
+   await p.waitForFunction(()=>document.scrollingElement.scrollHeight>innerHeight+100);
+   assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).scrollbarWidth),'none');
+   await p.evaluate(()=>{window.scrollTo(0,0);const main=document.querySelector('main');main.tabIndex=-1;main.focus({preventScroll:true});});
+   await p.keyboard.press('PageDown');await p.waitForFunction(()=>window.scrollY>100);
+   await p.keyboard.press('PageUp');await p.waitForFunction(()=>window.scrollY===0);
+   ok('Headless Chromium verifies PageDown and PageUp still scroll the same app with its outer rail hidden');
+ },false);
 } catch(e){pendingError=e;}finally{
  await browser.close();
  const target=await realpath(temp),parent=await realpath(tmpdir());

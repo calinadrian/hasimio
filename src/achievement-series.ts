@@ -29,7 +29,7 @@ export type SeriesEntry={
   year:number;
   /** Per-movie runtime or average per-episode runtime for a TV series (minutes). */
   runtimeMinutes:number;
-  /** Total released episodes for a TV series (used as fallback before episode metadata loads). */
+  /** Released episodes at catalogue audit time, used only until live episode metadata loads. */
   episodes?:number;
   imdbRating:string;
   genres:string[];
@@ -134,7 +134,7 @@ const tvSeries=(
 
 export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
   // ===========================================================================
-  // 1. MARVEL CINEMATIC UNIVERSE (64 titles)
+  // 1. MARVEL CINEMATIC UNIVERSE (66 titles)
   // ===========================================================================
   {
     id:'avengers',
@@ -182,6 +182,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt4154796','Avengers: Endgame','Endgame',2019,181,'8.4',['Action','Adventure','Science Fiction'],254,30),
       tvSeries('tt9140554','Loki','Loki',2021,50,12,'8.2',['Action','Adventure','Fantasy'],148,34),
       tvSeries('tt10168312','What If...?','What If...?',2021,32,26,'7.3',['Action','Adventure','Animation'],248,36),
+      tvSeries('tt16027014','Marvel Zombies','Marvel Zombies',2025,31,4,'7.0',['Action','Adventure','Animation'],154,62),
       tvSeries('tt16027074','Your Friendly Neighborhood Spider-Man','Friendly Neighborhood Spider-Man',2025,33,13,'7.5',['Action','Adventure','Animation'],356,55),
       tvSeries('tt9140560','WandaVision','WandaVision',2021,40,9,'7.9',['Action','Comedy','Drama'],344,32),
       tvSeries('tt9208876','The Falcon and the Winter Soldier','Falcon & Winter Soldier',2021,50,6,'7.1',['Action','Adventure','Drama'],214,33),
@@ -208,14 +209,15 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt14513804','Captain America: Brave New World','Brave New World',2025,118,'5.6',['Action','Adventure','Science Fiction'],214,56),
       movie('tt20969586','Thunderbolts*','Thunderbolts*',2025,127,'7.1',['Action','Adventure','Crime'],204,58),
       movie('tt10676052','The Fantastic Four: First Steps','Fantastic Four: First Steps',2025,115,'6.8',['Action','Adventure','Science Fiction'],208,60),
-      tvSeries('tt21066182','Wonder Man','Wonder Man',2026,30,8,'7.4',['Action','Adventure','Comedy'],354,62),
-      movie('tt22084616','Spider-Man: Brand New Day','Spider-Man: Brand New Day',2026,145,'7.9',['Action','Adventure'],358,63),
-      tvSeries('tt23112594','VisionQuest','VisionQuest',2026,50,8,'7.8',['Action','Adventure','Science Fiction'],186,64),
+      tvSeries('tt21066182','Wonder Man','Wonder Man',2026,30,8,'7.4',['Action','Adventure','Comedy'],354,63),
+      movie('tt22084616','Spider-Man: Brand New Day','Spider-Man: Brand New Day',2026,145,'7.9',['Action','Adventure'],358,64),
+      tvSeries('tt23112594','VisionQuest','VisionQuest',2026,50,8,'7.8',['Action','Adventure','Science Fiction'],186,65),
+      movie('tt21357150','Avengers: Doomsday','Avengers: Doomsday',2026,150,'6.7',['Action','Adventure','Science Fiction'],282,66),
     ],
   },
 
   // ===========================================================================
-  // 2. WIZARDING WORLD (13 titles)
+  // 2. WIZARDING WORLD (14 titles)
   // ===========================================================================
   {
     id:'harry-potter',
@@ -223,8 +225,8 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
     crest:'harry-potter',
     title:'Wizarding World',
     achievementName:'Master of Death',
-    subtitle:'Fantastic Beasts, all 8 Harry Potter films, and Wizarding World series in order',
-    era:'2001 – 2024',
+    subtitle:'Fantastic Beasts, all 8 Harry Potter films, the HBO retelling and Wizarding World series',
+    era:'2001 – 2026',
     supportsOrderToggle:true,
     orderLabels:{story:'Chronological',release:'Release order'},
     items:[
@@ -241,11 +243,12 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1201607','Harry Potter and the Deathly Hallows: Part 2','Deathly Hallows Pt. 2',2011,130,'8.1',['Adventure','Fantasy'],26,8),
       tvSeries('tt15431326','Harry Potter: Hogwarts Tournament of Houses','Tournament of Houses',2021,45,4,'4.9',['Adventure','Game-Show'],28,11),
       tvSeries('tt32374361','Harry Potter: Wizards of Baking','Wizards of Baking',2024,45,13,'7.3',['Game-Show','Reality-TV'],34,13),
+      tvSeries('tt13918446','Harry Potter','Harry Potter (HBO)',2026,64,2,'8.1',['Adventure','Family','Fantasy'],26,14),
     ],
   },
 
   // ===========================================================================
-  // 3. STAR WARS (29 titles)
+  // 3. STAR WARS (30 titles)
   // ===========================================================================
   {
     id:'star-wars',
@@ -279,7 +282,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0086190','Star Wars: Episode VI - Return of the Jedi','VI · Return of the Jedi',1983,131,'8.3',['Action','Science Fiction'],148,3),
       tvSeries('tt8111088','The Mandalorian','The Mandalorian',2019,40,24,'8.6',['Action','Adventure','Fantasy'],26,15),
       tvSeries('tt13668894','The Book of Boba Fett','Book of Boba Fett',2021,50,7,'7.1',['Action','Adventure','Science Fiction'],32,19),
-      tvSeries('tt13622776','Ahsoka','Ahsoka',2023,50,16,'7.4',['Action','Adventure','Fantasy'],212,23),
+      tvSeries('tt13622776','Ahsoka','Ahsoka',2023,50,8,'7.4',['Action','Adventure','Fantasy'],212,23),
       tvSeries('tt20600980','Skeleton Crew','Skeleton Crew',2024,40,8,'7.0',['Action','Adventure','Science Fiction'],218,26),
       movie('tt30825738','Star Wars: The Mandalorian and Grogu','Mandalorian & Grogu',2026,132,'6.7',['Action','Adventure','Family'],30,29),
       tvSeries('tt8336340','Star Wars: Resistance','Star Wars: Resistance',2018,30,38,'5.3',['Action','Adventure','Animation'],20,14),
@@ -287,6 +290,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2527336','Star Wars: Episode VIII - The Last Jedi','VIII · The Last Jedi',2017,152,'6.9',['Action','Science Fiction'],354,12),
       movie('tt2527338','Star Wars: Episode IX - The Rise of Skywalker','IX · Rise of Skywalker',2019,141,'6.4',['Action','Science Fiction'],228,16),
       tvSeries('tt13622982','Star Wars: Visions','Star Wars: Visions',2021,22,27,'7.0',['Action','Adventure','Animation'],356,18),
+      tvSeries('tt43337681','Star Wars: Visions Presents - The Ninth Jedi','The Ninth Jedi',2026,27,8,'6.8',['Action','Adventure','Animation'],210,30),
     ],
   },
 
@@ -356,7 +360,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
   },
 
   // ===========================================================================
-  // 7. BATMAN & DC UNIVERSE (10 titles)
+  // 7. BATMAN & DC UNIVERSE (11 titles)
   // ===========================================================================
   {
     id:'dc-batman',
@@ -379,11 +383,12 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       tvSeries('tt13146488','Peacemaker','Peacemaker',2022,40,16,'8.2',['Action','Adventure','Comedy'],354,4),
       movie('tt8814476','Supergirl','Supergirl',2026,108,'5.8',['Action','Adventure','Science Fiction'],224,9),
       tvSeries('tt26545992','Lanterns','Lanterns',2026,60,8,'7.7',['Action','Crime','Drama'],144,10),
+      movie('tt34890576','Clayface','Clayface',2026,108,'7.3',['Horror','Science Fiction','Thriller'],28,11),
     ],
   },
 
   // ===========================================================================
-  // 8. SPIDER-MAN MULTIVERSE (12 titles)
+  // 8. SPIDER-MAN MULTIVERSE (13 titles)
   // ===========================================================================
   {
     id:'spider-verse',
@@ -391,7 +396,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
     crest:'spider',
     title:'Spider-Man Multiverse',
     achievementName:'Web of Destiny',
-    subtitle:'Raimi, Amazing Spider-Man, Spider-Verse, and MCU Spider-Man together',
+    subtitle:'Raimi, Amazing Spider-Man, Spider-Verse, Spider-Noir and MCU Spider-Man together',
     era:'2002 – 2026',
     supportsOrderToggle:true,
     orderLabels:{story:'By Universe',release:'Release order'},
@@ -403,11 +408,12 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1872181','The Amazing Spider-Man 2','Amazing Spider-Man 2',2014,142,'6.6',['Action','Adventure','Science Fiction'],208,5),
       movie('tt4633694','Spider-Man: Into the Spider-Verse','Into the Spider-Verse',2018,117,'8.4',['Action','Adventure','Animation'],336,7),
       movie('tt9362722','Spider-Man: Across the Spider-Verse','Across the Spider-Verse',2023,140,'8.5',['Action','Adventure','Animation'],344,10),
+      tvSeries('tt30460310','Spider-Noir','Spider-Noir',2026,46,8,'7.6',['Action','Adventure','Crime'],210,12),
       movie('tt2250912','Spider-Man: Homecoming','Homecoming',2017,133,'7.4',['Action','Adventure','Science Fiction'],358,6),
       tvSeries('tt16027074','Your Friendly Neighborhood Spider-Man','Friendly Neighborhood',2025,33,13,'7.5',['Action','Adventure','Animation'],356,11),
       movie('tt6320628','Spider-Man: Far from Home','Far from Home',2019,129,'7.3',['Action','Adventure','Comedy'],354,8),
       movie('tt10872600','Spider-Man: No Way Home','No Way Home',2021,148,'8.1',['Action','Adventure','Fantasy'],286,9),
-      movie('tt22084616','Spider-Man: Brand New Day','Brand New Day',2026,145,'7.9',['Action','Adventure'],358,12),
+      movie('tt22084616','Spider-Man: Brand New Day','Brand New Day',2026,145,'7.9',['Action','Adventure'],358,13),
     ],
   },
 
@@ -517,7 +523,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
   },
 
   // ===========================================================================
-  // 13. DUNE (3 titles)
+  // 13. DUNE (4 titles)
   // ===========================================================================
   {
     id:'dune',
@@ -526,13 +532,14 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
     title:'Dune',
     achievementName:'Lisan al Gaib',
     subtitle:'Dune: Prophecy and Denis Villeneuve’s Arrakis epic in chronological order',
-    era:'2021 – 2024',
+    era:'2021 – 2026',
     supportsOrderToggle:true,
     orderLabels:{story:'Chronological',release:'Release order'},
     items:[
-      tvSeries('tt10466872','Dune: Prophecy','Dune: Prophecy',2024,60,14,'7.3',['Action','Adventure','Drama'],32,3),
+      tvSeries('tt10466872','Dune: Prophecy','Dune: Prophecy',2024,60,6,'7.3',['Action','Adventure','Drama'],32,3),
       movie('tt1160419','Dune','Dune: Part One',2021,155,'8.0',['Action','Adventure','Drama'],34,1),
       movie('tt15239678','Dune: Part Two','Dune: Part Two',2024,166,'8.4',['Action','Adventure','Drama'],26,2),
+      movie('tt31378509','Dune: Part Three','Dune: Part Three',2026,150,'7.8',['Action','Adventure','Drama'],28,4),
     ],
   },
 
@@ -587,7 +594,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
   },
 
   // ===========================================================================
-  // 16. THE WALKING DEAD UNIVERSE (6 series)
+  // 16. THE WALKING DEAD UNIVERSE (7 series)
   // ===========================================================================
   {
     id:'walking-dead',
@@ -601,6 +608,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       tvSeries('tt1520211','The Walking Dead','The Walking Dead',2010,45,177,'8.1',['Drama','Horror','Thriller'],34),
       tvSeries('tt3743822','Fear the Walking Dead','Fear the Walking Dead',2015,44,113,'6.7',['Drama','Horror','Science Fiction'],24),
       tvSeries('tt10148174','The Walking Dead: World Beyond','World Beyond',2020,45,20,'4.6',['Drama','Horror'],168),
+      tvSeries('tt15669534','Tales of the Walking Dead','Tales of the Walking Dead',2022,45,6,'5.9',['Drama','Fantasy','Horror'],34),
       tvSeries('tt18546730','The Walking Dead: Dead City','Dead City',2023,46,22,'7.0',['Action','Adventure','Drama'],212),
       tvSeries('tt13062500','The Walking Dead: Daryl Dixon','Daryl Dixon',2023,47,27,'7.5',['Drama','Horror'],206),
       tvSeries('tt9859436','The Walking Dead: The Ones Who Live','The Ones Who Live',2024,60,6,'7.7',['Drama','Horror','Thriller'],356),
@@ -626,7 +634,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
   },
 
   // ===========================================================================
-  // 18. YELLOWSTONE UNIVERSE (3 series)
+  // 18. YELLOWSTONE UNIVERSE (5 series)
   // ===========================================================================
   {
     id:'yellowstone',
@@ -634,14 +642,16 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
     crest:'ranch',
     title:'Yellowstone Universe',
     achievementName:'Dutton Ranch',
-    subtitle:'Generations of the Dutton family from the 1883 trail through 1923 and modern Montana',
-    era:'2018 – 2025',
+    subtitle:'Generations of the Dutton family from 1883 and 1923 through Yellowstone and its modern-day sequels',
+    era:'2018 – 2026',
     supportsOrderToggle:true,
     orderLabels:{story:'Chronological',release:'Release order'},
     items:[
       tvSeries('tt13991232','1883','1883',2021,60,10,'8.6',['Drama','Western'],34,2),
       tvSeries('tt18335752','1923','1923',2022,60,15,'8.3',['Drama','Western'],28,3),
       tvSeries('tt4236770','Yellowstone','Yellowstone',2018,60,53,'8.6',['Drama','Western'],40,1),
+      tvSeries('tt36849871','Marshals','Marshals',2026,43,22,'6.2',['Action','Crime','Drama'],32,4),
+      tvSeries('tt34991493','Dutton Ranch','Dutton Ranch',2026,48,9,'8.2',['Drama','Western'],28,5),
     ],
   },
 
@@ -692,7 +702,7 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
   },
 
   // ===========================================================================
-  // 21. THE HUNGER GAMES (5 films)
+  // 21. THE HUNGER GAMES (6 films)
   // ===========================================================================
   {
     id:'hunger-games',
@@ -700,12 +710,13 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
     crest:'mockingjay',
     title:'The Hunger Games',
     achievementName:'The Mockingjay',
-    subtitle:'The Ballad of Songbirds & Snakes and Katniss Everdeen’s complete Panem rebellion',
-    era:'2012 – 2023',
+    subtitle:'Both Panem prequels and Katniss Everdeen’s complete rebellion',
+    era:'2012 – 2026',
     supportsOrderToggle:true,
     orderLabels:{story:'Chronological',release:'Release order'},
     items:[
       movie('tt10545296','The Hunger Games: The Ballad of Songbirds & Snakes','Songbirds & Snakes',2023,157,'6.6',['Action','Adventure','Science Fiction'],42,5),
+      movie('tt32558705','The Hunger Games: Sunrise on the Reaping','Sunrise on the Reaping',2026,158,'7.4',['Action','Adventure','Fantasy'],28,6),
       movie('tt1392170','The Hunger Games','The Hunger Games',2012,142,'7.2',['Action','Adventure','Science Fiction'],28,1),
       movie('tt1951264','The Hunger Games: Catching Fire','Catching Fire',2013,146,'7.5',['Action','Adventure','Romance'],20,2),
       movie('tt1951265','The Hunger Games: Mockingjay - Part 1','Mockingjay Part 1',2014,123,'6.6',['Action','Adventure','Science Fiction'],14,3),

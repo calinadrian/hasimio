@@ -15,11 +15,16 @@ const MEDIA_TYPES:[RegExp,string][]=[
   [/\.avi$/i,'video/x-msvideo'],
 ];
 
-type CastSession={loadMedia(request:unknown):Promise<void>;getCastDevice():{friendlyName?:string}|undefined};
+type CastMedia={media?:{customData?:{hasimioCastId?:string}};mediaSessionId:number;stop(request:unknown,success:()=>void,error:()=>void):void};
+type CastSession={loadMedia(request:unknown):Promise<void>;getCastDevice():{friendlyName?:string}|undefined;
+  getMediaSession?():CastMedia|null;
+  addEventListener?(event:string,callback:()=>void):void;
+  removeEventListener?(event:string,callback:()=>void):void;
+};
 type CastError={code?:string;description?:string};
 type CastContext={
   setOptions(options:Record<string,unknown>):void;
-  requestSession():Promise<CastSession>;
+  requestSession():Promise<unknown>;
   getCurrentSession():CastSession|undefined;
   endCurrentSession(stopCasting:boolean):void;
   addEventListener(type:string,handler:(event:{castState?:string;session?:CastSession})=>void):void;
@@ -36,6 +41,7 @@ type CastApi={
       MetadataType:{GENERIC:string};
       StreamType:{BUFFERED:string};
       LoadRequest:new(mediaInfo:unknown)=>any;
+      StopRequest:new()=>unknown;
     };
   };
 };
@@ -51,7 +57,7 @@ declare global {
 export type CastBackend='sdk'|'native'|'none';
 export type CastDevice={id:string;name:string;model?:string};
 export type CastStart={ok:boolean;device?:string;error?:string};
-type NativeStatus={available?:boolean;active?:boolean;device?:CastDevice;cast?:{playerState?:string;currentTime?:number;duration?:number}};
+type NativeStatus={available?:boolean;scopedCancellation?:boolean;active?:boolean;device?:CastDevice;cast?:{playerState?:string;currentTime?:number;duration?:number}};
 
 let sdkPromise:Promise<CastApi>|undefined;
 let lanCache:{at:number;origins:string[]}|undefined;
@@ -136,6 +142,42 @@ async function nativeRequest<T>(path:string,options?:RequestInit):Promise<T>{
   return body as T;
 }
 
+type CastAttempt={kind:'native'|'sdk';id:string;cancelled:boolean;session?:CastSession;castApi?:CastApi;loadSent?:boolean;sdkStopSent?:boolean;cancelWatch?:()=>void};
+let newestSdkAttempt:CastAttempt|undefined;
+function newAttempt(kind:CastAttempt['kind']):CastAttempt{
+  const bytes=new Uint8Array(16);globalThis.crypto.getRandomValues(bytes);
+  return {kind,id:Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),cancelled:false};
+}
+function stopNative(attempt:CastAttempt){
+  // Never send an unscoped Stop from automatic teardown.
+  void fetch(engineUrl('/api/cast/cancel?castId='+attempt.id),{method:'POST',keepalive:true}).catch(()=>{});
+}
+function stopSdk(attempt:CastAttempt){
+  const session=attempt.session,api=attempt.castApi;
+  if(!session||!api||!attempt.loadSent||attempt.sdkStopSent||attempt.cancelWatch)return;
+  // Google Cast may deliver the media_session event after loadMedia resolves.
+  // Wait briefly for this exact marker; never end a joined/shared receiver.
+  let timer:ReturnType<typeof setTimeout>;
+  const clear=()=>{clearTimeout(timer);session.removeEventListener?.('media_session',check);attempt.cancelWatch=undefined;};
+  const check=()=>{
+    const media=session.getMediaSession?.();
+    if(media?.media?.customData?.hasimioCastId!==attempt.id||!Number.isSafeInteger(media.mediaSessionId))return;
+    clear();attempt.sdkStopSent=true;
+    try {media.stop(new api.chrome.media.StopRequest(),()=>{},()=>{});}catch{/* Ownership proved, receiver may already have stopped. */}
+  };
+  attempt.cancelWatch=clear;
+  timer=setTimeout(clear,15000);
+  session.addEventListener?.('media_session',check);
+  check();
+}
+function cancelAttempt(attempt?:CastAttempt){
+  if(!attempt||attempt.cancelled)return;
+  attempt.cancelled=true;
+  if(newestSdkAttempt===attempt)newestSdkAttempt=undefined;
+  if(attempt.kind==='native')stopNative(attempt);
+  else stopSdk(attempt);
+}
+
 export function useChromecast({url,title,subtitle,position}:{url?:string;title:string;subtitle?:string;position:number}) {
   const [backend,setBackend]=useState<CastBackend>('none');
   const [status,setStatus]=useState<'loading'|'unavailable'|'ready'|'connecting'|'connected'>('loading');
@@ -145,7 +187,7 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
   const [scanError,setScanError]=useState('');
   const context=useRef<CastContext|undefined>(undefined);
   const api=useRef<CastApi|undefined>(undefined);
-  const startedHere=useRef(false);
+  const ownedAttempt=useRef<CastAttempt|undefined>(undefined);
   const mounted=useRef(true);
   const current=useRef({url,title,subtitle,position});
   current.current={url,title,subtitle,position};
@@ -153,29 +195,33 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
   useEffect(()=>{
     mounted.current=true;
     let live=true;
-    let poll:ReturnType<typeof setInterval>|undefined;
+    let poll:ReturnType<typeof setTimeout>|undefined;
+    const lifecycle=new AbortController();
+    const healthRequest=<T,>(path:string)=>nativeRequest<T>(path,{signal:AbortSignal.any([lifecycle.signal,AbortSignal.timeout(4000)])});
     let onCastState:(event:{castState?:string;session?:CastSession})=>void=()=>{};
     let onSession:(event:{castState?:string;session?:CastSession})=>void=()=>{};
 
     async function refreshNative() {
       try {
-        const body=await nativeRequest<NativeStatus>('/api/cast/status');
+        const body=await healthRequest<NativeStatus>('/api/cast/status');
         if(!live)return;
-        if(body.available===false){setBackend('none');setStatus('unavailable');return;}
+        if(body.available===false||body.scopedCancellation!==true){setBackend('none');setStatus('unavailable');return;}
+        setBackend('native');
         if(body.active){setStatus('connected');setDevice(body.device?.name||'your TV');}
         else setStatus(previous=>previous==='connecting'?'connecting':'ready');
       } catch {
         if(live){setBackend('none');setStatus('unavailable');}
+      }finally{
+        // Schedule after completion; a stalled check cannot pile up a new one.
+        if(live)poll=setTimeout(()=>void refreshNative(),5000);
       }
     }
     async function useNative() {
       try {
-        const body=await nativeRequest<{available?:boolean}>('/api/cast');
+        const body=await healthRequest<{available?:boolean}>('/api/cast');
         if(!live)return;
         if(!body.available){setBackend('none');setStatus('unavailable');return;}
-        setBackend('native');setStatus('ready');
         await refreshNative();
-        if(live)poll=setInterval(()=>void refreshNative(),5000);
       } catch {
         if(live){setBackend('none');setStatus('unavailable');}
       }
@@ -202,7 +248,7 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
         };
         onSession=event=>{
           if(event.session){setStatus('connected');setDevice(deviceName(event.session));}
-          else{startedHere.current=false;setStatus('ready');setDevice('');}
+          else{setStatus('ready');setDevice('');}
         };
         castContext.addEventListener('caststatechanged',onCastState);
         castContext.addEventListener('sessionstatechanged',onSession);
@@ -211,15 +257,12 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
 
     return()=>{
       live=false;mounted.current=false;
-      if(poll)clearInterval(poll);
+      lifecycle.abort();clearTimeout(poll);
       if(context.current){
         context.current.removeEventListener('caststatechanged',onCastState);
         context.current.removeEventListener('sessionstatechanged',onSession);
-        // Closing the player stops a cast started here; a session joined from another tab keeps running.
-        if(startedHere.current&&context.current.getCurrentSession())context.current.endCurrentSession(true);
       }
-      // Native casts do not belong to a browser session, so stop them explicitly when this player started them.
-      if(startedHere.current&&!context.current)void fetch(engineUrl('/api/cast/stop'),{method:'POST',keepalive:true}).catch(()=>{});
+      cancelAttempt(ownedAttempt.current);ownedAttempt.current=undefined;
     };
   },[]);
 
@@ -228,25 +271,38 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
     if(!media.url)return {ok:false,error:'This source cannot be cast.'};
     if(backend==='native'){
       if(!deviceId)return {ok:false,error:'Choose a TV first.'};
+      cancelAttempt(ownedAttempt.current);
+      const attempt=newAttempt('native');ownedAttempt.current=attempt;
       setStatus('connecting');
       try {
-        const result=await nativeRequest<{device?:CastDevice}>('/api/cast/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({deviceId,url:media.url,title:media.title,subtitle:media.subtitle,contentType:castContentType(media.url),position:Math.max(0,media.position||0)})});
-        if(!mounted.current)return {ok:true,device:result.device?.name};
-        startedHere.current=true;setStatus('connected');
+        const result=await nativeRequest<{device?:CastDevice}>('/api/cast/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({castId:attempt.id,deviceId,url:media.url,title:media.title,subtitle:media.subtitle,contentType:castContentType(media.url),position:Math.max(0,media.position||0)})});
+        if(attempt.cancelled||!mounted.current||ownedAttempt.current!==attempt){stopNative(attempt);return {ok:false};}
+        setStatus('connected');
         const name=result.device?.name||'your TV';setDevice(name);
         return {ok:true,device:name};
       } catch(error) {
-        if(mounted.current)setStatus('ready');
-        return {ok:false,error:castErrorMessage(error)};
+        const wasCancelled=attempt.cancelled;cancelAttempt(attempt);
+        if(mounted.current&&ownedAttempt.current===attempt){ownedAttempt.current=undefined;setStatus('ready');}
+        return {ok:false,error:wasCancelled?undefined:castErrorMessage(error)};
       }
     }
     const castContext=context.current,castApi=api.current;
     if(!castContext||!castApi)return {ok:false,error:'Casting is still loading. Try again in a moment.'};
+    cancelAttempt(ownedAttempt.current);
+    cancelAttempt(newestSdkAttempt);
+    const attempt=newAttempt('sdk');ownedAttempt.current=attempt;newestSdkAttempt=attempt;
+    attempt.castApi=castApi;
     setStatus('connecting');
     try{
       const target=await castMediaUrl(media.url);
-      const session=castContext.getCurrentSession()??await castContext.requestSession();
+      if(attempt.cancelled)return {ok:false};
+      if(!castContext.getCurrentSession())await castContext.requestSession();
+      if(attempt.cancelled)return {ok:false};
+      const session=castContext.getCurrentSession();
+      if(!session)throw new Error('No Cast session was opened.');
+      attempt.session=session;
       const mediaInfo=new castApi.chrome.media.MediaInfo(target,castContentType(target));
+      mediaInfo.customData={hasimioCastId:attempt.id};
       const metadata=new castApi.chrome.media.GenericMediaMetadata();
       metadata.metadataType=castApi.chrome.media.MetadataType.GENERIC;
       metadata.title=media.title;
@@ -255,17 +311,17 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
       mediaInfo.streamType=castApi.chrome.media.StreamType.BUFFERED;
       const request=new castApi.chrome.media.LoadRequest(mediaInfo);
       request.currentTime=Math.max(0,media.position||0);
+      attempt.loadSent=true;
       await session.loadMedia(request);
-      if(!mounted.current)return {ok:true,device:session.getCastDevice()?.friendlyName||'your TV'};
-      startedHere.current=true;
+      if(attempt.cancelled||!mounted.current||ownedAttempt.current!==attempt){stopSdk(attempt);return {ok:false};}
       setStatus('connected');
       const name=session.getCastDevice()?.friendlyName||'your TV';
       setDevice(name);
       return {ok:true,device:name};
     }catch(error){
-      const message=castErrorMessage(error);
-      if(mounted.current)setStatus(castContext.getCurrentSession()?'connected':'ready');
-      return {ok:false,error:message||undefined};
+      const message=castErrorMessage(error),wasCancelled=attempt.cancelled;cancelAttempt(attempt);
+      if(mounted.current&&ownedAttempt.current===attempt){ownedAttempt.current=undefined;setStatus(castContext.getCurrentSession()?'connected':'ready');}
+      return {ok:false,error:wasCancelled?undefined:message||undefined};
     }
   }
 
@@ -285,7 +341,9 @@ export function useChromecast({url,title,subtitle,position}:{url?:string;title:s
   }
 
   function stop(){
-    startedHere.current=false;
+    const attempt=ownedAttempt.current;ownedAttempt.current=undefined;
+    if(attempt){cancelAttempt(attempt);setStatus('ready');setDevice('');return;}
+    // An explicit Stop with no owned attempt still lets the user control a joined cast.
     if(backend==='native'){
       setStatus('ready');setDevice('');
       void fetch(engineUrl('/api/cast/stop'),{method:'POST'}).catch(()=>{});

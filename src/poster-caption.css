@@ -1,0 +1,27 @@
+/* Captions sit inside the artwork; revealing one must never move its shelf.
+   Keep the original ranking, progress track, quick actions and TV focus ring. */
+.poster-card.overlay-caption .poster-caption-overlay {
+  text-align: start;
+  background: linear-gradient(0deg,rgba(8,8,11,.97),rgba(8,8,11,.85) 64%,transparent);
+}
+.poster-caption-overlay > strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.poster-caption-overlay .poster-caption-kind { color: #f1f1f1; }
+.poster-caption-overlay .is-progress > b { margin-inline-end: .4em; }
+.poster-card.overlay-caption:focus .poster-caption-overlay,
+.poster-slot:focus-within .poster-card.overlay-caption .poster-caption-overlay {
+  opacity: 1;
+  transform: none;
+}
+.poster-card.overlay-caption .poster-open { display: none; }
+@media (hover:hover) {
+  .poster-slot:hover .poster-card.overlay-caption .poster-caption-overlay,
+  .poster-card.overlay-caption:hover .poster-caption-overlay { opacity: 1; transform: none; }
+}

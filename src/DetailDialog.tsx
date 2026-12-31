@@ -9,15 +9,15 @@ import {type Addon,type Meta,type Stream,defaultEpisode,demoStreams,episodeLabel
 import {imdbAnimeCandidate,sameTitle} from './anime-series';
 import {completeMetadata,findImdbAnime,kitsu,loadMetadata,needsMetadata} from './catalogs';
 import {searchStreams,SOURCE_TIMEOUT_MS} from './stream-search';
-import {playsThroughEngine} from './debrid';
-import {cachedStreams,forgetStreams,storeStreams,streamCacheKey} from './stream-cache';
+import {playsThroughEngine,debridSnapshot,subscribeDebrid} from './debrid';
+import {cachedStreams,forgetStreams,storeStreams,streamCacheKey,isCurrentStreamCacheKey} from './stream-cache';
 import {backdropSources,posterSources,useImage} from './poster-artwork';
 import {preferredQualityFor,qualityKind} from './preferences';
 import {type CardProgress,type ProgressMap,type WatchTarget,episodesBefore,nextEpisodeToWatch,playbackHistory,progressKey,restoreProgress,savedProgress,setWatched} from './playback-progress';
 import {rankSources,usableSource} from './stream-options';
 import {subscribeTrackChanges,trackRevision} from './playback-tracks';
 import {useQuickTrackInspection} from './source-inspection';
-import {QUICK_PLAY_GRACE_MS,type PlaybackAttempt,type PlaybackStartup,playbackSourceKey,quickPlayDecision,recoverPlayback} from './quick-play';
+import {QUICK_PLAY_GRACE_MS,type PlaybackAttempt,type PlaybackStartup,playbackSourceKey,quickPlayDecision,recoverPlayback,nextRecoveryCandidate,beginPlayback,playbackStartupEvent,seederWaitBudget,type SeederWait} from './quick-play';
 import {adjacentEpisodes} from './next-episode';
 import {similarSource,similarTitles} from './recommendations';
 import {isWebOS} from './webos/platform';
@@ -106,9 +106,14 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const moreLikeCache=useRef(new Map<string,Meta[]>());
   const detailRequest=useRef(0);
   const provisionalEpisode=useRef<string>(undefined);
+  const pinnedEpisode=useRef<string>(undefined);
   const streamRequest=useRef(0);
   const queuedSince=useRef<{id:string;at:number}>(undefined);
+  const swarmWait=useRef<SeederWait|undefined>(undefined);
   const prefetched=useRef('');
+  const prefetchWork=useRef<{controller:AbortController;timer:ReturnType<typeof setTimeout>}|undefined>(undefined);
+  const sourceAccount=useSyncExternalStore(subscribeDebrid,debridSnapshot);
+  const cancelPrefetch=useCallback(()=>{const work=prefetchWork.current;if(work){work.controller.abort();clearTimeout(work.timer);prefetchWork.current=undefined;}prefetched.current='';},[]);
 
   // Keep latest props in a ref so the imperative open() always sees fresh data without stale closures.
   const latest=useRef({addons,library,history,keepImdbTitle,onUpdateMeta,getBrowseRow});
@@ -116,7 +121,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
 
   const playing=playback?.stream;
 
-  const retryStreams=useCallback(()=>{forgetStreams();setStreamRefresh(n=>n+1);},[]);
+  const retryStreams=useCallback(()=>{cancelPrefetch();forgetStreams();setStreamRefresh(n=>n+1);},[cancelPrefetch]);
 
   // Open/close synchronously before paint so clicking a card shows the modal on the very first frame.
   useLayoutEffect(()=>{
@@ -142,7 +147,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   },[selectedKey]);
 
   const closeDetail=useCallback(()=>{
-    detailAbort.current?.abort();
+    cancelPrefetch();detailAbort.current?.abort();
     detailRequest.current++;
     streamRequest.current++;
     setSelected(undefined);
@@ -164,7 +169,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     const {videoId,play=false,rowKey}=options??{};
     if(options&&'rowKey' in options)setBrowseRow(rowKey);
     const {addons:currentAddons,library:currentLibrary,history:currentHistory,keepImdbTitle:keepImdb,onUpdateMeta:updateMeta}=latest.current;
-    const request=++detailRequest.current;provisionalEpisode.current=undefined;
+    cancelPrefetch();const request=++detailRequest.current;provisionalEpisode.current=undefined;pinnedEpisode.current=undefined;
     if(!dialog.current?.open)opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
     detailAbort.current?.abort();
     const controller=new AbortController();detailAbort.current=controller;
@@ -173,8 +178,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     const cached=detailCache.current.get(cacheKey);
     const initial=cached??(savedMeta&&(!needsMetadata(savedMeta)||(savedMeta.videos?.length??0)>(meta.videos?.length??0))?savedMeta:meta);
     const initialEpisode=(videoId&&initial.videos?.some(v=>v.id===videoId)?videoId:undefined)??nextEpisodeToWatch(initial,currentHistory)??defaultEpisode(initial)?.id;
-    setSelected(initial);setEpisode(initialEpisode);setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(undefined);sourceReturnScroll.current=0;sourceWasOpen.current=false;setSourcesOpen(false);
-    playOnly.current=play;
+    setSelected(initial);setEpisode(initialEpisode);setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(undefined);queuedSince.current=undefined;sourceReturnScroll.current=0;sourceWasOpen.current=false;setSourcesOpen(false);
+    playOnly.current=play;if(play)pinnedEpisode.current=initialEpisode;
     const known=initial.type==='movie'||!!initialEpisode;
     if(play&&known)setQuickPlay(initialEpisode??initial.id);
     if(dialog.current){dialog.current.scrollTop=0;dialog.current.classList.remove('scrolled');}
@@ -203,9 +208,14 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
         if(detailCache.current.size>(isWebOS||isAndroidArm32?10:50))detailCache.current.delete(detailCache.current.keys().next().value!);
       }
       setSelected(updated);
-      setEpisode(current=>current&&current!==provisionalEpisode.current&&updated.videos?.some(v=>v.id===current)?current:nextEpisodeToWatch(updated,latest.current.history)??defaultEpisode(updated)?.id);
-      // The episode to resume is known only now that the episode list arrived.
-      if(first&&play&&!known){const chosen=nextEpisodeToWatch(updated,latest.current.history)??defaultEpisode(updated)?.id;if(chosen)setQuickPlay(chosen);}
+      // A person may have chosen an episode from the partial list while the
+      // complete metadata was in flight. Never replace or auto-start over it.
+      const suggested=nextEpisodeToWatch(updated,latest.current.history)??defaultEpisode(updated)?.id;
+      const autoResume=first&&play&&!known&&pinnedEpisode.current===undefined?suggested:undefined;
+      if(autoResume)pinnedEpisode.current=autoResume;
+      const pinned=pinnedEpisode.current,provisional=provisionalEpisode.current;
+      setEpisode(current=>pinned??(current&&current!==provisional&&updated.videos?.some(v=>v.id===current)?current:suggested));
+      if(autoResume)setQuickPlay(autoResume);
       updateMeta(meta,updated);
     };
     try{
@@ -244,7 +254,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     if(known){setStreams(known);setStreamLoading(false);return;}
     const controller=new AbortController();
     void searchStreams(sources,selected.type,id,controller.signal,state=>{
-      if(request!==streamRequest.current)return;
+      if(request!==streamRequest.current||!isCurrentStreamCacheKey(cacheKey))return;
       setStreams(state.streams);setStreamLoading(state.pending>0);
       if(state.pending===0&&!state.failed.length)storeStreams(cacheKey,state.streams);
       setStreamError(state.pending===0&&state.failed.length?`Couldn’t load sources from ${state.failed.join(', ')}.`:'');
@@ -253,7 +263,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     // Keyed by what is searched: when an anime's seasons merge, the title's ID can change while the episode
     // (and any playback already started from these sources) stays the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[selected?.type,episode||selected?.id,addons,streamRefresh]);
+  },[selected?.type,episode||selected?.id,addons,streamRefresh,sourceAccount]);
 
   const videoId=episode||selected?.id||'';
   const automatic=!!selected&&!playing&&(quickPlay===videoId||!!queuedEpisode&&queuedEpisode===episode);
@@ -283,21 +293,34 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const qualityFor=qualityKind(selected);
   const sourcePreferences=useMemo(()=>({...preferences,preferredQuality:preferredQualityFor(preferences,qualityFor)}),[preferences,qualityFor]);
   const rankedSources=useMemo(()=>rankSources(liveCounts?withLiveSeeders(streams,liveSwarm.counts):streams,sourcePreferences,videoId),[streams,sourcePreferences,videoId,trackCacheRevision,liveSwarm.counts,liveCounts]);
-  const quickSource=rankedSources[0];
-  // Capture the attempt in each callback. Late media events from a closed player
-  // or a previous episode cannot start another source.
+  const quickSource=rankedSources.find(stream=>stream.debrid!=='uncached');
+  // A generation identifies the actual player, rather than a mutable ranked
+  // list. A provider finishing, a track inspection and a late error from a
+  // destroyed player cannot replay the same failed callback or change episodes.
+  const attemptId=playback?.attemptId,attemptKind=playback?.kind;
+  // While another provider is still answering, or an untried playable source
+  // exists, keep the start screen instead of flashing a terminal error.
+  const waitingForAlternatives=!!playback&&(!playback.failed||streamLoading||streamsFor!==videoId||!!nextRecoveryCandidate(playback,rankedSources));
   const startup=useMemo<PlaybackStartup|undefined>(()=>{
-    if(!playback||playback.kind==='started')return;
+    if(!attemptId||attemptKind==='started')return;
     return {
-      switched:playback.kind==='fallback',
-      started:()=>setPlayback(current=>current===playback?{...current,kind:'started'}:current),
-      failed:()=>setPlayback(current=>current===playback?recoverPlayback(current,rankedSources):current),
+      switched:attemptKind==='fallback',waitingForAlternatives,
+      started:()=>setPlayback(current=>playbackStartupEvent(current,attemptId,'started')),
+      failed:()=>setPlayback(current=>playbackStartupEvent(current,attemptId,'failed')),
+      retrying:()=>setPlayback(current=>playbackStartupEvent(current,attemptId,'retrying')),
     };
-  },[playback,rankedSources]);
+  },[attemptId,attemptKind,waitingForAlternatives]);
+  useEffect(()=>{
+    // Recover only from a failed, not-yet-started attempt using the same
+    // episode's candidates. Late providers may still supply a genuinely new
+    // source, but a failed candidate is never counted a second time.
+    if(!playback?.failed||playback.kind==='started'||playback.videoId!==videoId||streamsFor!==videoId)return;
+    setPlayback(current=>current===playback?recoverPlayback(current,rankedSources,!streamLoading):current);
+  },[playback,rankedSources,streamsFor,videoId,streamLoading]);
   const inspecting=useQuickTrackInspection(videoId,automatic&&engine.state==='ready'&&
     !!(preferences.audioLanguage||preferences.autoSubtitles),rankedSources.filter(usableSource));
   useEffect(()=>{
-    if(!automatic)return;
+    if(!automatic){swarmWait.current=undefined;return;}
     // Until the source search for this episode has begun, the list on screen is
     // the previous title's (or empty): starting from it could play the wrong
     // title, or give up with "No playable source".
@@ -307,13 +330,14 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     const waitedMs=queuedSince.current?Date.now()-queuedSince.current.at:0;
     const remaining=QUICK_PLAY_GRACE_MS-waitedMs;
     // Wait briefly for live seeder counts so Play does not start on a dead swarm.
-    if(liveSwarm.pending&&waitedMs<6000){const timer=setTimeout(()=>setQueueTick(value=>value+1),300);return()=>clearTimeout(timer);}
+    const swarm=seederWaitBudget(swarmWait.current,videoId);swarmWait.current=swarm.state;
+    if(liveSwarm.pending&&swarm.remainingMs>0){const timer=setTimeout(()=>setQueueTick(value=>value+1),Math.min(300,swarm.remainingMs));return()=>clearTimeout(timer);}
     const decision=quickPlayDecision({loading:streamLoading&&!(quickPlay&&remaining<=0),found:!!quickSource,usable,waitedMs});
     const retryInMs=remaining>0&&inspecting?remaining:decision.action==='wait'?(decision.retryInMs??(quickPlay&&remaining>0?remaining:undefined)):undefined;
     if(retryInMs!==undefined){const timer=setTimeout(()=>setQueueTick(value=>value+1),retryInMs);return()=>clearTimeout(timer);}
     if(decision.action==='wait')return;
     setQueuedEpisode(undefined);setQuickPlay(undefined);queuedSince.current=undefined;
-    if(decision.action==='play'&&quickSource)setPlayback({stream:quickSource,kind:'automatic'});
+    if(decision.action==='play'&&quickSource){confirmEpisode();setPlayback(beginPlayback(quickSource,'automatic',videoId));}
     else notify('No playable source was found. Choose another source.',undefined,'warning');
   },[automatic,videoId,streamsFor,quickPlay,quickSource,streamLoading,inspecting,queueTick,liveSwarm.pending]);
 
@@ -365,15 +389,15 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     }
   }
 
-  function leavePlayback(){if(playOnly.current)closeDetail();else setPlayback(undefined);}
+  function leavePlayback(){cancelPrefetch();if(playOnly.current)closeDetail();else setPlayback(undefined);}
   function openSourceSheet(quality?:string){
     if(!sourcesOpen)sourceReturnScroll.current=dialog.current?.scrollTop??0;
     sourceReturnQuality.current=quality;
     setSourcesOpen(true);
   }
-  function chooseOtherSource(){playOnly.current=false;sourceReturnScroll.current=0;setSourcesOpen(true);setPlayback(undefined);}
-  function confirmEpisode(){provisionalEpisode.current=undefined;}
-  function chooseEpisode(id:string){confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setEpisode(id);}
+  function chooseOtherSource(){cancelPrefetch();playOnly.current=false;sourceReturnScroll.current=0;setSourcesOpen(true);setPlayback(undefined);}
+  function confirmEpisode(id=episode){provisionalEpisode.current=undefined;pinnedEpisode.current=id;}
+  function chooseEpisode(id:string){confirmEpisode(id);setQueuedEpisode(undefined);setQuickPlay(undefined);setEpisode(id);}
   function watchTarget(id?:string):WatchTarget|undefined{if(!selected)return;const video=id?selected.videos?.find(v=>v.id===id):undefined;return {key:progressKey(selected.type,id||selected.id),titleKey:progressKey(selected.type,selected.id),videoId:id||selected.id,episodeLabel:video?episodeLabel(selected,video):undefined};}
   function toggleWatched(id:string|undefined,watched:boolean){
     if(!selected)return;
@@ -404,8 +428,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     changeEpisodesWatched(episodes,watched,label);
   }
 
-  function startPlayback(stream:Stream){confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback({stream,kind:'manual'});}
-  function playEpisode(id:string){if(!selected||id===episode)return;confirmEpisode();queuedSince.current=undefined;setQuickPlay(undefined);streamRequest.current++;setQueuedEpisode(id);setPlayback(undefined);setStreams([]);setStreamError('');setStreamLoading(true);setEpisode(id);}
+  function startPlayback(stream:Stream){if(streamsFor!==videoId)return;confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(beginPlayback(stream,'manual',videoId));}
+  function playEpisode(id:string){if(!selected||id===episode)return;cancelPrefetch();confirmEpisode(id);queuedSince.current=undefined;setQuickPlay(undefined);streamRequest.current++;setQueuedEpisode(id);setPlayback(undefined);setStreams([]);setStreamError('');setStreamLoading(true);setEpisode(id);}
 
   const currentProgress=selected&&history[progressKey(selected.type,episode||selected.id)];
   const currentVideo=selected?.videos?.find(v=>v.id===episode);
@@ -416,19 +440,26 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const startArtwork=selected?detailBackdrop.src??posterSources(selected)[0]:undefined;
   const {previous:prior,next:upcoming}=useMemo(()=>adjacentEpisodes(selected,episode),[selected,episode]);
   const previousEpisode=selected&&prior?{label:episodeLabel(selected,prior),onPlay:()=>playEpisode(prior.id)}:undefined;
+  useEffect(()=>cancelPrefetch,[cancelPrefetch,selectedKey,episode,sourceAccount,addons]);
   const prefetchEpisode=useCallback(()=>{
-    if(!selected||!upcoming||prefetched.current===upcoming.id)return;
-    const id=upcoming.id,type=selected.type;prefetched.current=id;
+    if(!selected||!upcoming)return;
+    const id=upcoming.id,type=selected.type;
     const sources=addons.filter(a=>!a.builtin&&supports(a,'stream',type,id));
     const key=streamCacheKey(type,id,sources);
+    if(prefetched.current===key)return;
+    cancelPrefetch();prefetched.current=key;
     const known=cachedStreams(key);if(known){void prefetchLiveSeeders(known);return;}
-    const controller=new AbortController();setTimeout(()=>controller.abort(),SOURCE_TIMEOUT_MS+5000);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),SOURCE_TIMEOUT_MS+5000);
+    prefetchWork.current={controller,timer};
     void searchStreams(sources,type,id,controller.signal,state=>{
-      if(state.pending>0)return;
+      if(state.pending>0||controller.signal.aborted||!isCurrentStreamCacheKey(key))return;
       if(!state.failed.length)storeStreams(key,state.streams);
       void prefetchLiveSeeders(state.streams);
+    }).catch(()=>{}).finally(()=>{
+      clearTimeout(timer);
+      if(prefetchWork.current?.controller===controller)prefetchWork.current=undefined;
     });
-  },[selected,upcoming,addons]);
+  },[selected,upcoming,addons,cancelPrefetch]);
   const nextUp=selected&&upcoming?{label:episodeLabel(selected,upcoming),title:upcoming.title||upcoming.name,thumbnail:upcoming.thumbnail||detailBackdrop.src,onPlay:()=>playEpisode(upcoming.id)}:undefined;
   const playerEpisodes=useMemo<PlayerEpisode[]>(()=>{
     if(!selected||selected.type==='movie'||!selected.videos?.length)return [];

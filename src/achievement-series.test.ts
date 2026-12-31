@@ -1,4 +1,5 @@
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
+import type {Meta} from './media';
 import {
   MOVIE_SERIES_ACHIEVEMENTS,
   achievementTitleMetas,
@@ -146,5 +147,53 @@ describe('collection achievements',()=>{
     expect(newlyUnlockedAchievements(history,['tt14824600']).map(u=>({id:u.id,isGrand:u.isGrand}))).toEqual([
       {id:'lotr',isGrand:true},
     ]);
+  });
+});
+// Dec 31, 2026 franchise refresh: added titles are stable IMDb parent/title IDs,
+// cross-collection watch history is not migrated or rewritten.
+describe('released franchise catalogue refresh',()=>{
+  it('places each new title in its intended collection and release/story ordering',()=>{
+    const expected:Record<string,string[]>={avengers:['tt16027014','tt21357150'],'harry-potter':['tt13918446'],'star-wars':['tt43337681'],'dc-batman':['tt34890576'],'spider-verse':['tt30460310'],dune:['tt31378509'],'walking-dead':['tt15669534'],yellowstone:['tt36849871','tt34991493'],'hunger-games':['tt32558705']};
+    for(const [collectionId,ids] of Object.entries(expected)){
+      const collection=MOVIE_SERIES_ACHIEVEMENTS.find(u=>u.id===collectionId)!;
+      for(const id of ids){
+        expect(collection.items.some(entry=>entry.id===id)).toBe(true);
+        expect(achievementTitleMetas.filter(meta=>meta.id===id)).toHaveLength(1);
+      }
+    }
+    const hunger=MOVIE_SERIES_ACHIEVEMENTS.find(u=>u.id==='hunger-games')!;
+    expect(hunger.items.slice(0,3).map(e=>e.id)).toEqual(['tt10545296','tt32558705','tt1392170']);
+    expect(orderedSeriesEntries(hunger,'release').at(-1)?.id).toBe('tt32558705');
+    const dune=MOVIE_SERIES_ACHIEVEMENTS.find(u=>u.id==='dune')!;
+    expect(orderedSeriesEntries(dune,'release').map(e=>e.id)).toEqual(['tt1160419','tt15239678','tt10466872','tt31378509']);
+    expect(dune.items[0].episodes).toBe(6);
+    const star=MOVIE_SERIES_ACHIEVEMENTS.find(u=>u.id==='star-wars')!;
+    expect(star.items.find(e=>e.id==='tt13622776')?.episodes).toBe(8);
+  });
+  it('retains the watched Dune entries and reopens only the new-film completion requirement',()=>{
+    const history=Object.fromEntries([watchedMovie('tt1160419'),watchedMovie('tt15239678'),...Array.from({length:6},(_,i)=>watchedEpisode('tt10466872',1,i+1))]);
+    const before=JSON.stringify(history);
+    const summary=achievementsSummary(history).items.find(u=>u.series.id==='dune')!;
+    expect(summary).toMatchObject({watchedCount:3,totalCount:4,unlocked:false,status:'in-progress',nextEntry:{entry:{id:'tt31378509'}}});
+    expect(JSON.stringify(history)).toBe(before);
+    expect(achievementsSummary({...history,...Object.fromEntries([watchedMovie('tt31378509')])}).items.find(u=>u.series.id==='dune')).toMatchObject({watchedCount:4,totalCount:4,unlocked:true});
+    expect(newlyUnlockedAchievements(history,['tt31378509']).some(n=>n.id==='dune'&&n.isGrand)).toBe(true);
+  });
+  it('counts only the two HBO Harry Potter episodes released at the cutoff, then follows updated episode dates rather than locking to two',()=>{
+    vi.useFakeTimers();
+    try{
+      const history=Object.fromEntries([watchedEpisode('tt13918446',1,1),watchedEpisode('tt13918446',1,2)]);
+      const meta={id:'tt13918446',type:'series',name:'Harry Potter',videos:[
+        {id:'tt13918446:1:1',season:1,episode:1,released:'2026-12-25'},
+        {id:'tt13918446:1:2',season:1,episode:2,released:'2026-12-25'},
+        {id:'tt13918446:1:3',season:1,episode:3,released:'2027-01-03'}
+      ]};
+      const entry=(titles:Meta[]=[])=>achievementsSummary(history,titles).items.find(u=>u.series.id==='harry-potter')!.entries.find(e=>e.entry.id==='tt13918446');
+      vi.setSystemTime(new Date('2026-12-31T12:00:00Z'));
+      expect(entry()).toMatchObject({watched:true,episodesWatched:2,episodesTotal:2});
+      expect(entry([meta])).toMatchObject({watched:true,episodesWatched:2,episodesTotal:2});
+      vi.setSystemTime(new Date('2027-01-04T12:00:00Z'));
+      expect(entry([meta])).toMatchObject({watched:false,episodesWatched:2,episodesTotal:3});
+    }finally{vi.useRealTimers();}
   });
 });

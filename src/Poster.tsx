@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactElement} from 'react';
+import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactElement} from 'react';
 import {createPortal} from 'react-dom';
 import {Check,CircleCheck,Clock,Ellipsis,Info,Play,Plus,X} from 'lucide-react';
 import {type Meta,releaseLabel,safeHttp} from './media';
@@ -9,6 +9,10 @@ import {type CardProgress,isFinishedProgress} from './playback-progress';
 import {playbackTime} from './player-utils';
 import {isWebOS} from './webos/platform';
 import './poster.css';
+import './poster-caption.css';
+
+// One subscription in App; individual cards need not read profile storage.
+export const PosterTitlesBelow=createContext(false);
 
 /** "51m left", "1h 39m left": readable at a glance, unlike 1:39:26. */
 export function timeLeft(seconds:number){
@@ -53,10 +57,14 @@ export function peekLine(meta:Pick<Meta,'imdbRating'|'genres'>){
   const rating=Number.parseFloat(String(meta.imdbRating??''));
   return {rating:Number.isFinite(rating)&&rating>0?rating.toFixed(1):undefined,genres:(meta.genres??[]).slice(0,2)};
 }
-function Peek({meta}:{meta:Meta}){
+function Peek({meta,caption,progressLine,showFacts=true}:{meta:Meta;caption?:boolean;progressLine?:ReactElement;showFacts?:boolean}){
   const {rating,genres}=peekLine(meta);
-  if(!rating&&!genres.length)return null;
-  return <span className="poster-peek" aria-hidden="true">{rating&&<b>★ {rating}</b>}{genres.length>0&&<span>{genres.join(' · ')}</span>}</span>;
+  if(!caption&&(!showFacts||(!rating&&!genres.length)))return null;
+  return <span className={'poster-peek'+(caption?' poster-caption-overlay':'')} aria-hidden="true">
+    {caption&&<><strong>{meta.name}</strong><span className="poster-caption-kind">{mediaKind(meta)} · {releaseLabel(meta.releaseInfo)||'Year unavailable'}</span>{progressLine}</>}
+    {showFacts&&rating&&<b>★ {rating}</b>}
+    {showFacts&&genres.length>0&&<span>{genres.join(' · ')}</span>}
+  </span>;
 }
 
 function ProgressTrack({meta,progress}:{meta:Meta;progress:CardProgress}){
@@ -80,7 +88,7 @@ export function cardMenuPosition(trigger:{top:number;bottom:number;right:number}
 /** Card quick actions sit beside the card button, since HTML buttons cannot be nested. */
 export type Removable={onRemove?:()=>void;removeLabel?:string;onInfo?:()=>void;onToggleSave?:()=>void;onToggleWatched?:()=>void};
 
-function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement;actions:Removable;saved:boolean;watched:boolean}){
+function CardSlot({meta,card,actions,saved,watched,pinSavedAction=false}:{meta:Meta;card:ReactElement;actions:Removable;saved:boolean;watched:boolean;pinSavedAction?:boolean}){
   const {onRemove,removeLabel,onInfo,onToggleSave,onToggleWatched}=actions;
   const menuHandlers=[onToggleSave,onToggleWatched].filter(Boolean);
   const showMenuButton=!isWebOS&&menuHandlers.length>0;
@@ -141,7 +149,8 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
 
   if(!onRemove&&!onInfo&&!showMenuButton)return card;
 
-  const triggerIcon=saved?<Check size={16} strokeWidth={2.75}/>:<Plus size={16}/>;
+  const triggerIcon=(onToggleSave?saved:watched)?<Check size={16} strokeWidth={2.75}/>:<Plus size={16}/>;
+  const saveActionClass=`poster-action poster-save${saved?' is-saved':''}${pinSavedAction?' pinned-saved-action':''}`;
   const portalTarget=menuOpen?(triggerRef.current?.closest('dialog')??document.body):null;
 
   return <div className={`poster-slot${menuOpen?' is-menu-open':''}`}>
@@ -154,11 +163,11 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
       ?<button
         ref={triggerRef}
         type="button"
-        className={`poster-action poster-save${saved?' is-saved':''}`}
+        className={saveActionClass}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        aria-label={`Actions for ${meta.name}`}
-        title={menuOpen?undefined:'Title actions'}
+        aria-label={`Actions for ${meta.name}${pinSavedAction?' (In Watch later)':''}`}
+        title={menuOpen?undefined:pinSavedAction?'In Watch later · Title actions':'Title actions'}
         onKeyDown={event=>{
           if(!menuOpen&&(event.key==='ArrowDown'||event.key==='ArrowUp')){
             event.preventDefault();
@@ -171,11 +180,12 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
           keyboardTarget.current=event.detail===0?'first':undefined;
           setMenuOpen(value=>!value);
         }}>
-        <Ellipsis size={19} aria-hidden="true"/>
+        {pinSavedAction&&<Check className="poster-saved-glyph" size={17} strokeWidth={2.75} aria-hidden="true"/>}
+        <Ellipsis className="poster-menu-glyph" size={pinSavedAction?17:19} aria-hidden="true"/>
       </button>
       :<button
         type="button"
-        className={`poster-action poster-save${saved?' is-saved':''}`}
+        className={saveActionClass}
         aria-label={onToggleSave?(saved?`Remove ${meta.name} from Watch later`:`Add ${meta.name} to Watch later`):(watched?`Mark ${meta.name} as unwatched`:`Mark ${meta.name} as watched`)}
         title={onToggleSave?(saved?'Remove from Watch later':'Add to Watch later'):(watched?'Mark as unwatched':'Mark as watched')}
         onClick={onToggleSave??onToggleWatched}>
@@ -209,31 +219,35 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
  * `plays` marks cards whose click starts playback (Continue watching): they keep the Play glyph on
  * hover. Every other card opens details, so hovering it shows the rating and genres instead.
  */
-export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,rank,plays=false,...removable}:{meta:Meta;onClick:()=>void;saved:boolean;hideSavedMark?:boolean;progress?:CardProgress;rank?:number;plays?:boolean}&Removable){
+export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,rank,plays=false,keepCaption=false,...removable}:{meta:Meta;onClick:()=>void;saved:boolean;hideSavedMark?:boolean;progress?:CardProgress;rank?:number;plays?:boolean;keepCaption?:boolean}&Removable){
   // The TV moves by focus, not pointer, and keeps its own focus treatment.
+  const showTitlesBelow=useContext(PosterTitlesBelow);
+  // The actual action is the Saved indicator; avoid swapping two differently
+  // sized DOM elements. TV and passive cards keep their simple status badge.
+  const pinSavedAction=saved&&!hideSavedMark&&!isWebOS&&!!removable.onToggleSave;
+  const overlay=!showTitlesBelow&&!keepCaption&&!plays;
   const peek=!plays&&!isWebOS;
   const label=mediaKind(meta);
   const status=progress?.status??(progress?.completed?'Watched':progress?.episode??'Continue');
   const accessibleLabel=[rank?`Number ${rank}`:'',meta.name,releaseLabel(meta.releaseInfo)||'Year unavailable',label,saved?'In Watch later':'',progress?status:''].filter(Boolean).join(', ');
   const watching=!!progress&&!progress.completed;
   const episode=watching?shortEpisode(progress.episode):undefined;
-  const card=<button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card'+(watching?' is-watching':'')+(rank?' ranked':'')+(peek?' has-peek':'')} aria-label={accessibleLabel} onClick={onClick}>
+  const progressLine=watching?<span className="poster-meta is-progress" title={status}>{episode&&<><b>{episode}</b><i aria-hidden="true"/></>}{timeLeft(progress.duration-progress.position)}</span>:undefined;
+  const card=<button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card'+(overlay?' overlay-caption':'')+(watching?' is-watching':'')+(rank?' ranked':'')+(peek?' has-peek':'')} aria-label={accessibleLabel} onClick={onClick}>
     {rank!==undefined&&<span className="rank-number" aria-hidden="true">{rank}</span>}
     <div className="poster-image">
       <PosterImage meta={meta}/>
       <TitleCard meta={meta}/>
-      {saved&&!hideSavedMark&&<span className="saved-mark" title="In Watch later" aria-hidden="true"><Check size={14} strokeWidth={3}/></span>}
+      {saved&&!hideSavedMark&&!pinSavedAction&&<span className="saved-mark" title="In Watch later" aria-hidden="true"><Check size={14} strokeWidth={3}/></span>}
       <span className="poster-open" aria-hidden="true"><Play size={28} fill="currentColor" aria-hidden="true"/></span>
-      {peek&&<Peek meta={meta}/>}
+      {(peek||overlay)&&<Peek meta={meta} caption={overlay} progressLine={progressLine} showFacts={peek}/>}
       {progress?.completed&&<span className="poster-tag" title={status}><Check size={12} strokeWidth={3} aria-hidden="true"/><span className="poster-tag-label">{finishedTag(status)}</span></span>}
       {watching&&<ProgressTrack meta={meta} progress={progress}/>}
     </div>
-    <strong title={meta.name}>{meta.name}</strong>
-    {watching
-      ?<span className="poster-meta is-progress" title={status}>{episode&&<><b>{episode}</b><i aria-hidden="true"/></>}{timeLeft(progress.duration-progress.position)}</span>
-      :<span className="poster-meta">{releaseLabel(meta.releaseInfo)||'Year unavailable'}<i aria-hidden="true"/>{label}</span>}
+    {!overlay&&<><strong title={meta.name}>{meta.name}</strong>
+      {progressLine??<span className="poster-meta">{releaseLabel(meta.releaseInfo)||'Year unavailable'}<i aria-hidden="true"/>{label}</span>}</>}
   </button>;
-  return <CardSlot meta={meta} card={card} actions={removable} saved={saved} watched={isFinishedProgress(progress)}/>;
+  return <CardSlot meta={meta} card={card} actions={removable} saved={saved} watched={isFinishedProgress(progress)} pinSavedAction={pinSavedAction}/>;
 }
 
 /**

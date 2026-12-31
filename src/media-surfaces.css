@@ -564,7 +564,7 @@ html.hasimio-tv .source-redesign .source-release-toggle{min-height:42px}
 
 /* Avoid a second page scrollbar behind the dedicated source dialog. The modal
    keeps its own stable native gutter and the underlying page position is retained. */
-html.hasimio-detail-open{overflow:hidden;scrollbar-gutter:stable}
+html.hasimio-detail-open{overflow:hidden;scrollbar-gutter:auto}
 html.hasimio-detail-open body{overflow:hidden}
 
 /* Consistent round header controls; mobile/remote hit targets stay comfortable. */

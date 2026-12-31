@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import {version as appVersion} from '../package.json';
 
 import { Compass, Bookmark, CalendarDays, Puzzle, Plus, ChevronRight, ArrowUp, ArrowUpRight, Film, ExternalLink, Trash2, LoaderCircle, MonitorSmartphone, BarChart3, Trophy, Tv, Settings as SettingsIcon } from 'lucide-react';
-import { type Meta, type Addon, demo, openFilms, getJson, manifestUrl, validateManifest, supports, safeHttp, datedVideos, releaseTime, episodeLabel, releasedEpisodes } from './media';
+import { type Meta, type Addon, demo, openFilms, getJson, manifestUrl, validateManifest, supports, safeHttp, datedVideos, releaseTime, episodeLabel } from './media';
 import {groupAnimeSeries, mergeImdbAnime, sameTitle, updateTitle} from './anime-series';
 import {cachedHomeRows,cachedRow,mergeRows,offlineRows,storeHomeRows} from './home-cache';
 import {removeBundledTitle, topResults, defaultAddons, migrateAnimeSource, addDefaultCatalogs, updatePlaybackAddon, type CatalogRow, catalogSelection, loadCatalog, loadMetadata, completeMetadata, refreshInBatches, needsMetadata, titles, replaceCinemeta, sourceMigrations} from './catalogs';
@@ -14,6 +14,7 @@ import {BrandMark,DesktopRail} from './TopNavigation';
 import {ActorSearch,ActorTitles,type Person} from './People';
 import {cachedProgressTitles,storeProgressTitles,progressTitleSeeds,unknownTitleName} from './progress-titles';
 import {usePlayerSettings} from './use-player-settings';
+import {seriesCardWatchPlan} from './episode-watch';
 import DesktopTitleBar from './DesktopTitleBar';
 import {runtimeSeconds} from './watch-time';
 import { useEngine } from './EngineStatus';
@@ -29,8 +30,8 @@ const LiveTV = React.lazy(() => import('./LiveTV'));
 const Settings = React.lazy(() => import('./Settings'));
 const SyncDevices = React.lazy(() => import('./SyncDevices'));
 import './shell.css';
-import {indexHistory,canonicalHistory,upgradeCreditsBookmarks,progressKey,subscribeProgress,progressSnapshot,playbackHistory,titleProgress,isFinishedProgress,continueWatching,continueHidden,hideFromContinue,saveContinueHidden,savedProgress,setWatched,restoreProgress,episodeOrder,type WatchTarget} from './playback-progress';
-import Poster,{mediaKind as mediaLabel,WideCard} from './Poster';
+import {indexHistory,canonicalHistory,upgradeCreditsBookmarks,progressKey,subscribeProgress,progressSnapshot,playbackHistory,titleProgress,isFinishedProgress,continueWatching,continueHidden,hideFromContinue,saveContinueHidden,savedProgress,setWatched,restoreProgress,type WatchTarget} from './playback-progress';
+import Poster,{mediaKind as mediaLabel,PosterTitlesBelow,WideCard} from './Poster';
 import Hero from './Hero';
 import SearchKeyboard from './webos/SearchKeyboard';
 import MediaShelf from './MediaShelf';
@@ -56,6 +57,9 @@ import './desktop.css';
 import {applyInterfaceTheme} from './interface-palette';
 
 import {useAddons,useLibrary} from './use-saved-list';
+import {createRomanianScope,isRomanianRow,prepareRomanianRow,scanRomanianRow} from './romanian-availability';
+import {debridSnapshot,subscribeDebrid} from './debrid';
+import {engineBase} from './engine';
 
 function titleKeySet(list:Meta[]) {
   const keys = new Set<string>();
@@ -127,8 +131,22 @@ export default function App() {
   const [storedLibrary,setLibrary,libraryIssue,retryLibrary] = useLibrary();
   const library=useMemo(()=>storedLibrary.map(englishMeta),[storedLibrary]);
   useEffect(() => {setAddons(previous => updatePlaybackAddon(migrateAnimeSource(previous)));},[setAddons]);
-  const [catalogs,setCatalogs] = useState<CatalogRow[]>(()=>cachedHomeRows(addons)); const [loading,setLoading] = useState(true); const [settledQuery,setSettledQuery] = useState(''); const [catalogError,setCatalogError] = useState(''); const [refresh,setRefresh] = useState(0); const [catalogsStale,setCatalogsStale] = useState(false);
+  const [catalogRows,setCatalogs] = useState<CatalogRow[]>(()=>cachedHomeRows(addons)); const [loading,setLoading] = useState(true); const [settledQuery,setSettledQuery] = useState(''); const [catalogError,setCatalogError] = useState(''); const [refresh,setRefresh] = useState(0); const [catalogsStale,setCatalogsStale] = useState(false);
   const [calendarLoading,setCalendarLoading] = useState(false); const [calendarRefresh,setCalendarRefresh] = useState(0); const [clockTick,setClockTick] = useState(0);
+  // An availability result is valid only for this exact profile, extension
+  // configuration, local engine and account. A fresh scope rechecks after
+  // 30 minutes; no private URLs, account keys or results are saved to disk.
+  const sourceAccount=useSyncExternalStore(subscribeDebrid,debridSnapshot);
+  const scopeProfile=currentProfile()?.id??'default',scopeEngine=engineBase();
+  const scopeEpoch=Math.floor(Date.now()/(30*60_000));
+  const scopeConfig=JSON.stringify(addons);
+  const romanianScope=useMemo(()=>createRomanianScope(),[scopeProfile,scopeEngine,scopeConfig,sourceAccount,scopeEpoch]);
+  const catalogs=useMemo(()=>catalogRows.filter(row=>!isRomanianRow(row)||row.romanian?.scope===romanianScope.id),[catalogRows,romanianScope]);
+  const romanianLifecycle=useRef<AbortController|undefined>(undefined);
+  useEffect(()=>{
+    const controller=new AbortController();romanianLifecycle.current=controller;
+    return ()=>controller.abort();
+  },[page,romanianScope]);
   const progressRefreshApplied=useRef(0);
   const [progressMetadata,setProgressMetadata]=useState<Meta[]>(cachedProgressTitles);const history=useMemo(()=>canonicalHistory(storedHistory,[...progressMetadata,...library]),[storedHistory,progressMetadata,library]);const [progressLoading,setProgressLoading]=useState(false);const [progressRefresh,setProgressRefresh]=useState(0);
   // TV: OK on the search bar opens Hasimio's own keyboard (webos/SearchKeyboard.tsx).
@@ -224,7 +242,8 @@ export default function App() {
     };
     const scheduleFlush = () => { if (!flush) flush = setTimeout(commitRows, searching ? 40 : 80); };
     const timer = setTimeout(async () => { const results = await Promise.allSettled(selection.map(async ({addon,catalog}) => {
-      const row = await loadCatalog(addon,catalog,query.trim(),0,controller.signal);
+      const raw = await loadCatalog(addon,catalog,query.trim(),0,controller.signal);
+      const row = !searching&&isRomanianRow(raw)?prepareRomanianRow(raw,romanianScope,addons):raw;
       if (live) { fresh.push(row); if (!searching) answered.set(row.key,row); scheduleFlush(); }
     })); if (!live) return; if (flush) { clearTimeout(flush); flush = undefined; } current();
       // Nothing answered (offline, or the TV service still starting): keep last visit's rows rather than an empty home.
@@ -244,7 +263,7 @@ export default function App() {
       setLoading(false); setSettledQuery(query.trim()); },searching ? 180 : 0);
     let retry: ReturnType<typeof setTimeout> | undefined;
     return () => { live = false; controller.abort(); clearTimeout(timer); clearTimeout(flush); clearTimeout(retry); clearTimeout(store); };
-  },[addons,catalogQuery,catalogFilter,refresh]);
+  },[addons,catalogQuery,catalogFilter,refresh,romanianScope]);
 
   const searchText=page==='Live TV'?liveQuery:page==='Progress'?progressQuery:page==='Achievements'?achievementsQuery:query;
   function changeSearch(value:string){
@@ -306,7 +325,7 @@ export default function App() {
   async function importFile(file?: File) { if (!file) return; try { if (file.size > 10*1024*1024) throw new Error('Choose a Hasimio library export smaller than 10 MB.'); const parsed = parseLibrary(await file.text()); const incomingTitles = mergeTitleList(parsed.library,parsed.watchLater).items; const merged = mergeLibrary({library,addons},{library:incomingTitles,addons:parsed.addons}); setLibrary(previous => mergeLibrary({library:previous,addons:[]},{library:merged.library,addons:[]}).library); setAddons(previous => mergeLibrary({library:[],addons:previous},{library:[],addons:merged.addons}).addons); notify(`Imported ${merged.added.titles} title${merged.added.titles === 1 ? '' : 's'} and ${merged.added.addons} extension${merged.added.addons === 1 ? '' : 's'}`); } catch (e) { notify(e instanceof Error ? e.message : 'Could not import this library.'); } }
   function refreshCalendar() {setCalendarRefresh(Date.now());}
   // A page for rows that have since been replaced is dropped as "nothing new", not as a failed load.
-  const more=useCallback(async (row:CatalogRow)=>{
+  const more=useCallback(async (row:CatalogRow,browseSignal?:AbortSignal)=>{
     if(staleRows.current||cachedRow(row))return [];
     const request=catalogRequest.current;
     const pending=request+':'+row.key;
@@ -314,6 +333,17 @@ export default function App() {
     morePending.current.add(pending);
     const signal=catalogSignal.current;
     try{
+      if(isRomanianRow(row)&&row.romanian){
+        const lifecycle=romanianLifecycle.current;
+        if(!signal||!lifecycle||lifecycle.signal.aborted||row.romanian.scope!==romanianScope.id)return [];
+        const bounded=AbortSignal.any([signal,lifecycle.signal,...(browseSignal?[browseSignal]:[])]);
+        const next=await scanRomanianRow(row,romanianScope,addons,bounded);
+        if(bounded.aborted||request!==catalogRequest.current)return [];
+        const known=new Set(row.items.map(item=>item.id));
+        const added=next.items.filter(item=>!known.has(item.id));
+        setCatalogs(previous=>previous.map(current=>current===row?next:current));
+        return added;
+      }
       const next=await loadCatalog(row.addon,row.catalog,catalogQuery,row.skip,signal);
       if(signal?.aborted||request!==catalogRequest.current)return [];
       const known=new Set(row.items.map(item=>progressKey(item.type,item.id)));
@@ -330,7 +360,7 @@ export default function App() {
     }finally{
       morePending.current.delete(pending);
     }
-  },[catalogQuery]);
+  },[catalogQuery,addons,romanianScope]);
   // IMDb numbers anime differently, so a saved or started IMDb entry stays as it is rather than losing that progress.
   const startedTitles=useMemo(()=>new Set(Object.entries(history).map(([key,entry])=>entry.titleKey??key)),[history]);
   const savedKeys=useMemo(()=>titleKeySet(library),[library]);
@@ -395,14 +425,13 @@ export default function App() {
         }
       }catch{/* Fall back to a title-level watched mark when metadata is unavailable. */}
     }
-    const episodes=(full.videos??[]).filter(v=>v.episode!=null);
-    const regular=episodes.filter(v=>v.season!==0);
-    const pool=regular.length?regular:episodes;
-    const released=releasedEpisodes([...pool].sort(episodeOrder),Date.now(),full.metadataPartial);
-    const list=released.length?released:pool;
+    const plan=seriesCardWatchPlan(full);
+    if(plan.kind==='unreleased'){
+      notify('No released episodes are known for '+meta.name+'. Try again when an episode is available.',undefined,'info');return;
+    }
     const current=playbackHistory();
-    const targets:WatchTarget[]=list.length
-      ?list.map(v=>({key:progressKey(full.type,v.id),titleKey:progressKey(full.type,full.id),videoId:v.id,episodeLabel:episodeLabel(full,v)})).filter(target=>!current[target.key]?.completed)
+    const targets:WatchTarget[]=plan.kind==='episodes'
+      ?plan.episodes.map(v=>({key:progressKey(full.type,v.id),titleKey:progressKey(full.type,full.id),videoId:v.id,episodeLabel:episodeLabel(full,v)})).filter(target=>!current[target.key]?.completed)
       :[{key,titleKey:key,videoId:meta.id}];
     if(!targets.length)return;
     const before=Object.fromEntries(targets.map(target=>[target.key,current[target.key]]));
@@ -573,10 +602,10 @@ export default function App() {
         (!(popularMovies && row.key === popularMovies.key && !collectionRow) || !topTenKeys.has(m.type+':'+m.id)) &&
         (!hideWatchedInDiscover || row.key === 'continue' || row.key === 'watch-later' || !isFinishedProgress(cardProgress(m)))
       ),[filtered,popularMovies,collectionRow,topTenKeys,hideWatchedInDiscover,cardProgress,showHero,shelfTitles]);
-  const keepRepeats = useCallback(({row}:{row:DiscoverRow}) => row.key === 'top-10' || row.key === 'continue' || page !== 'Discover' || !!query.trim() || !!collectionRow,[page,query,collectionRow]);
+  const keepRepeats = useCallback(({row}:{row:DiscoverRow}) => row.key === 'top-10' || row.key === 'continue' || isRomanianRow(row) || page !== 'Discover' || !!query.trim() || !!collectionRow,[page,query,collectionRow]);
   const ignoreRepeats = useCallback(({row}:{row:DiscoverRow}) => row.key === 'watch-later',[]);
   const browsing=page==='Library'||page==='Discover';
-  const shownRows = useMemo(() => !browsing?[]:withoutRepeats(rows.map(row => ({row,ranked:row.key === 'top-10',items:rowItems(row)})),{keep:keepRepeats,ignore:ignoreRepeats}).filter(({items}) => items.length),[browsing,rows,rowItems,keepRepeats,ignoreRepeats]);
+  const shownRows = useMemo(() => !browsing?[]:withoutRepeats(rows.map(row => ({row,ranked:row.key === 'top-10',items:rowItems(row)})),{keep:keepRepeats,ignore:ignoreRepeats}).filter(({row,items}) => items.length || (page==='Discover'&&!query.trim()&&isRomanianRow(row))),[browsing,rows,rowItems,keepRepeats,ignoreRepeats,page,query]);
   const browseContext=useRef({shownRows,catalogs,more,keepRepeats,rowItems});
   browseContext.current={shownRows,catalogs,more,keepRepeats,rowItems};
   const getBrowseRow=useCallback((rowKey:string|undefined):BrowseRowState|undefined => {
@@ -630,7 +659,7 @@ export default function App() {
       onSort:setLibrarySort,onStatus:(status:LibraryStatus)=>{setResumeOnly(false);setLibraryStatus(status);},onExport:exportFile,onImport:importFile,
     }:undefined,
   };
-  return <div className={`app-shell${topNavigation ? ' top-nav-layout' : ''}${billboard ? ' has-billboard' : ''}${desktop?' desktop-layout':''}${desktop&&collapsed?' rail-compact':''}`}><DesktopTitleBar/>
+  return <PosterTitlesBelow.Provider value={preferences.showTitlesBelowPosters}><div className={`app-shell${topNavigation ? ' top-nav-layout' : ''}${billboard ? ' has-billboard' : ''}${desktop?' desktop-layout':''}${desktop&&collapsed?' rail-compact':''}`}><DesktopTitleBar/>
     <MobileNavigation page={page} onNavigate={navigate}/>
     {desktop&&<DesktopRail count={library.length} page={page} collapsed={collapsed} onToggle={toggleRail}
       onNavigate={navigate} syncLabel={syncLabel} syncState={sync.state} version={appVersion}/>}
@@ -669,7 +698,7 @@ export default function App() {
               <option value="name">Title A–Z</option><option value="year">Release year</option>
             </select>}
         </div>}
-        {libraryView.length>0?<PagedCollection items={libraryView} position={libraryPosition.current} size={cardSize} wide={resuming}
+        {libraryView.length>0?<PagedCollection items={libraryView} position={libraryPosition.current} size={cardSize} wide={resuming} captions={preferences.showTitlesBelowPosters}
           label="titles" className="shelf-grid" viewKey={JSON.stringify([resuming,query,filter,genre,librarySort,libraryStatus])}>
           {meta=>resuming
             ?<WideCard key={meta.type+':'+meta.id} meta={meta} saved plays={preferences.directPlay} progress={cardProgress(meta)} still={episodeStill(meta)}
@@ -687,10 +716,14 @@ export default function App() {
         const wide = row.key === 'continue' && !wrap;
         const canBrowse = !collectionRow && !ranked && page === 'Discover';
         const choose = (meta:Meta) => {detailRef.current?.open(meta,{rowKey:row.key||row.title,play:row.key==='continue'&&preferences.directPlay});};
-        return <React.Fragment key={row.key || row.title}>{section && <div className="discover-section"><h2>{section.title}</h2>{section.tab && <button onClick={() => {browseTools.onFilter(section.tab!);}}>All {section.title.toLowerCase()}<ChevronRight size={16}/></button>}</div>}<MediaShelf initialCount={row.key==='library'?visibleCounts.current.libraryGrid:undefined} onExpand={row.key==='library'?count=>{visibleCounts.current.libraryGrid=count;}:undefined} title={row.title} source={row.source===titles.manifest.name?undefined:row.source} expanded={!!collectionRow} variant={wide?'wide':ranked?'ranked':undefined} onBrowse={canBrowse?()=>{collectionScroll.current=window.scrollY;setCollectionKey(row.key||row.title);window.scrollTo({top:0,behavior:'instant'});}:undefined} onBack={collectionRow?()=>{setCollectionKey(undefined);requestAnimationFrame(()=>window.scrollTo({top:collectionScroll.current,behavior:'instant'}));}:undefined} backLabel={page==='Library'?'Back to Library':'Back to Discover'} wrap={wrap} hasMore={row.hasMore&&!catalogsStale} onMore={async()=>{const catalog=catalogs.find(c=>c.key===row.key);return catalog?!!await more(catalog):false;}}>
+        const romanian=isRomanianRow(row)?catalogs.find(c=>c.key===row.key)?.romanian:undefined;
+        return <React.Fragment key={row.key || row.title}>{section && <div className="discover-section"><h2>{section.title}</h2>{section.tab && <button onClick={() => {browseTools.onFilter(section.tab!);}}>All {section.title.toLowerCase()}<ChevronRight size={16}/></button>}</div>}<MediaShelf key={romanian?romanian.scope:undefined} initialCount={row.key==='library'?visibleCounts.current.libraryGrid:undefined} onExpand={row.key==='library'?count=>{visibleCounts.current.libraryGrid=count;}:undefined} title={row.title} source={row.source===titles.manifest.name?undefined:row.source} expanded={!!collectionRow} variant={wide?'wide':ranked?'ranked':undefined} onBrowse={canBrowse?()=>{collectionScroll.current=window.scrollY;setCollectionKey(row.key||row.title);window.scrollTo({top:0,behavior:'instant'});}:undefined} onBack={collectionRow?()=>{setCollectionKey(undefined);requestAnimationFrame(()=>window.scrollTo({top:collectionScroll.current,behavior:'instant'}));}:undefined} backLabel={page==='Library'?'Back to Library':'Back to Discover'} wrap={wrap} hasMore={row.hasMore&&!catalogsStale} availabilityMode={!!romanian}
+          initialScan={!!romanian&&!catalogsStale&&romanian.checked===0}
+          emptyMessage={romanian?!romanian.hasProviders?'No series sources enabled. Enable a series extension to check availability.':romanian.checked===0?(row.hasMore?'Checking which titles have sources.':'No titles currently available.'):romanian.unknown?(row.hasMore?'No sources found yet; some checks were unavailable.':'No sources found. Some checks were unavailable; refresh to try again.'):row.hasMore?'No sources found yet.':'No sources found for the titles checked. Try refreshing later.':undefined}
+          onMore={async signal=>{const catalog=catalogs.find(c=>c.key===row.key);return catalog?!!await more(catalog,signal):false;}}>
           {items.map((meta,index) => wide
             ? <WideCard plays={preferences.directPlay} key={meta.type+':'+meta.id} meta={meta} saved={saved(meta)} progress={cardProgress(meta)} still={episodeStill(meta)} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>
-            : <Poster key={meta.type+':'+meta.id} rank={ranked ? index+1 : undefined} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} hideSavedMark={row.key === 'library' || row.key === 'watch-later'} plays={row.key === 'continue' && preferences.directPlay} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>)}
+            : <Poster key={meta.type+':'+meta.id} rank={ranked ? index+1 : undefined} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} hideSavedMark={row.key === 'library' || row.key === 'watch-later'} keepCaption={row.key === 'continue'} plays={row.key === 'continue' && preferences.directPlay} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>)}
         </MediaShelf>{row.key === 'top' && page === 'Discover' && !collectionRow && <ActorSearch query={query.trim()} onSelect={openActor}/>}</React.Fragment>;
       }}
       </ProgressiveList>}
@@ -729,5 +762,5 @@ export default function App() {
       getBrowseRow={getBrowseRow}
     />
     <ToastHost/>
-  </div>;
+  </div></PosterTitlesBelow.Provider>;
 }
