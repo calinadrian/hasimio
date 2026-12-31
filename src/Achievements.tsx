@@ -1,5 +1,5 @@
-import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
-import {Check,ChevronLeft,ChevronRight,Crown,Film,LayoutGrid,ListVideo,Play,Rows3,Search,Sparkles,Trophy,X} from 'lucide-react';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {Check,ChevronLeft,ChevronRight,Crown,Film,LayoutGrid,ListVideo,Play,Rows3,Search,Trophy,X} from 'lucide-react';
 import {episodeLabel,releasedEpisodes,type Meta} from './media';
 import PosterImage,{ArtImage} from './PosterImage';
 import {backdropSources,posterSources} from './poster-artwork';
@@ -515,9 +515,8 @@ function Medallion({
 }){
   const stateClass=status==='unlocked'?'is-unlocked':status==='in-progress'?'is-progress':'is-locked';
   return <span className={`ach-medallion ${stateClass}${size?' is-'+size:''}${grand?' is-grand':''}${justUnlocked?' just-unlocked':''}`} aria-hidden="true">
-    <span className="ach-medallion-shine"/>
     <CrestIcon crest={crest}/>
-    {grand&&<span className="ach-grand-crown"><Crown size={11} strokeWidth={2.5}/></span>}
+
   </span>;
 }
 
@@ -592,7 +591,7 @@ function FilmTile({
 
     <div className="ach-film-card">
       <button type="button" className="ach-poster-btn" onClick={()=>onOpen(item.meta)} aria-label={`Open #${item.orderNumber} ${item.entry.title} (${item.entry.year})`}>
-        <span className="ach-poster-art" style={{'--tint':item.entry.tint} as CSSProperties}>
+        <span className="ach-poster-art">
           <PosterImage meta={item.meta}/>
           <span className="ach-poster-fallback" aria-hidden="true">
             <Film size={20}/>
@@ -604,17 +603,6 @@ function FilmTile({
         {item.entry.type==='series'&&<span className="ach-type-tag">Series</span>}
         {item.isNext&&!item.watched&&<span className="ach-next-badge">Next</span>}
         {item.inProgressPercent!==undefined&&<span className="ach-poster-progress" aria-hidden="true"><span style={{width:`${item.inProgressPercent}%`}}/></span>}
-      </button>
-
-      <button
-        type="button"
-        className={`ach-poster-check${item.watched?' is-watched':''}`}
-        aria-pressed={item.watched}
-        aria-label={item.watched?`Mark ${item.entry.title} as unwatched`:`Mark ${item.entry.title} as watched`}
-        title={item.watched?'Mark unwatched':'Mark watched'}
-        onClick={()=>onToggleWatched(item)}
-      >
-        <Check size={14} strokeWidth={3} aria-hidden="true"/>
       </button>
 
       <div className="ach-film-caption">
@@ -644,7 +632,7 @@ function TimelineUniverseCard({
 }){
   const railRef=useRef<HTMLDivElement>(null);
   const [selectedSubId,setSelectedSubId]=useState<string>();
-  const {series,entries,subAchievements,unlockedSubCount,totalSubCount,watchedCount,totalCount,percent,status,unlocked,unlockedAt,nextEntry,watchedSeconds,totalSeconds,backdropMeta}=item;
+  const {series,entries,subAchievements,unlockedSubCount,totalSubCount,watchedCount,totalCount,percent,status,unlocked,unlockedAt,nextEntry,watchedSeconds,totalSeconds}=item;
 
   const selectedSub=useMemo(
     ()=>selectedSubId?subAchievements.find(sub=>sub.definition.id===selectedSubId):undefined,
@@ -662,10 +650,6 @@ function TimelineUniverseCard({
   };
 
   return <article className={`ach-card is-${status}`}>
-    <div className="ach-card-backdrop" aria-hidden="true">
-      <ArtImage sources={[...backdropSources(backdropMeta,'medium'),...posterSources(backdropMeta)]}/>
-    </div>
-
     <div className="ach-card-inner">
       <div className="ach-card-head">
         <div className="ach-card-identity">
@@ -673,15 +657,15 @@ function TimelineUniverseCard({
           <div className="ach-card-titles">
             <div className="ach-grand-kicker">
               <Crown size={12} aria-hidden="true"/>
-              Grand Achievement · {series.achievementName}
+              {series.achievementName}
             </div>
             <div className="ach-card-title-row">
               <h2>{series.title}</h2>
               {unlocked
-                ?<span className="ach-pill is-grand-unlocked"><Crown size={12} strokeWidth={2.5} aria-hidden="true"/>Grand Unlocked{unlockedAt?` · ${formatShortDate(unlockedAt)}`:''}</span>
+                ?<span className="ach-pill is-grand-unlocked"><Crown size={12} strokeWidth={2.5} aria-hidden="true"/>Unlocked{unlockedAt?` · ${formatShortDate(unlockedAt)}`:''}</span>
                 :watchedCount>0
-                  ?<span className="ach-pill is-progress">{totalSubCount?`${unlockedSubCount}/${totalSubCount} crests · `:''}{remaining} {remaining===1?'title':'titles'} left</span>
-                  :<span className="ach-pill is-locked">{totalSubCount?`0/${totalSubCount} crests`:`${totalCount} titles`}</span>}
+                  ?<span className="ach-pill is-progress">{totalSubCount?`${unlockedSubCount}/${totalSubCount} milestones · `:''}{remaining} {remaining===1?'title':'titles'} left</span>
+                  :<span className="ach-pill is-locked">{totalSubCount?`0/${totalSubCount} milestones`:`${totalCount} titles`}</span>}
             </div>
             <div className="ach-card-meta">
               <span>{series.era}</span>
@@ -703,10 +687,7 @@ function TimelineUniverseCard({
               <Play size={15} fill="currentColor" aria-hidden="true"/>
               {railNext.orderNumber===1&&!(selectedSub?selectedSub.watchedCount:watchedCount)?'Start #1':`Watch #${railNext.orderNumber}`}
             </button>
-            :<button type="button" className="button secondary ach-action-secondary" onClick={()=>onInspect(selectedSub?.definition.id)}>
-              <Trophy size={15} aria-hidden="true"/>
-              View achievement
-            </button>}
+            :null}
           <button type="button" className="button secondary ach-action-secondary" onClick={()=>onInspect(selectedSub?.definition.id)} aria-label={`Open ${selectedSub?selectedSub.definition.title:series.title} checklist`}>
             <ListVideo size={15} aria-hidden="true"/>
             Checklist
@@ -724,23 +705,8 @@ function TimelineUniverseCard({
         <span className="ach-meter-label">{watchedCount} of {totalCount} · {percent}%</span>
       </div>
 
-      {subAchievements.length>0&&<div className="ach-milestones">
-        <div className="ach-milestones-head">
-          <div className="ach-milestones-label">
-            <h3>Milestones</h3>
-            <span>{unlockedSubCount} of {totalSubCount} unlocked · select a crest to focus its timeline</span>
-          </div>
-          {selectedSub&&<div className="ach-milestones-controls">
-            <button type="button" className="ach-inline-btn" onClick={()=>onInspect(selectedSub.definition.id)}>
-              <ListVideo size={13} aria-hidden="true"/>
-              {selectedSub.definition.title} checklist
-            </button>
-            <button type="button" className="ach-inline-btn is-accent" onClick={()=>setSelectedSubId(undefined)}>
-              Full timeline ({totalCount})
-            </button>
-          </div>}
-        </div>
-
+      {subAchievements.length>0&&<details className="ach-milestones">
+        <summary>Milestones <span>{unlockedSubCount} of {totalSubCount} unlocked</span></summary>
         <div className="ach-milestones-grid">
           {subAchievements.map(sub=>{
             const active=selectedSubId===sub.definition.id;
@@ -766,7 +732,7 @@ function TimelineUniverseCard({
             </button>;
           })}
         </div>
-      </div>}
+      </details>}
 
       {selectedSub&&<div className="ach-rail-banner">
         <div className="ach-rail-banner-text">
@@ -805,79 +771,41 @@ function TimelineUniverseCard({
 }
 
 function CompactUniverseCard({
-  item,
-  justUnlockedIds,
-  onOpenTitle,
-  onInspect,
+  item,justUnlockedIds,onOpenTitle,onInspect,
 }:{
   item:SeriesAchievementProgress;
   justUnlockedIds:Set<string>;
   onOpenTitle:(meta:Meta)=>void;
   onInspect:(subId?:string)=>void;
 }){
-  const {series,subAchievements,unlockedSubCount,totalSubCount,watchedCount,totalCount,percent,status,unlocked,unlockedAt,nextEntry,totalSeconds,backdropMeta}=item;
+  const {series,subAchievements,unlockedSubCount,watchedCount,totalCount,percent,status,unlocked,unlockedAt,nextEntry}=item;
   return <article className={`ach-card is-compact is-${status}`}>
-    <div className="ach-card-backdrop" aria-hidden="true">
-      <ArtImage sources={[...backdropSources(backdropMeta,'small'),...posterSources(backdropMeta)]}/>
+    <div className="ach-compact-head">
+      <Medallion crest={series.crest} status={status} size="sm" grand justUnlocked={justUnlockedIds.has(series.id)}/>
+      <div>
+        <h2>{series.title}</h2>
+        <p>{unlocked?'Unlocked':status==='in-progress'?'In progress':'Not started'} · {watchedCount} of {totalCount} finished</p>
+      </div>
+      <strong aria-label={percent+'% completed'}>{percent}%</strong>
     </div>
-
-    <div className="ach-card-inner">
-      <div className="ach-compact-head">
-        <Medallion crest={series.crest} status={status} size="sm" grand justUnlocked={justUnlockedIds.has(series.id)}/>
-        <div className="ach-card-titles" style={{flex:1}}>
-          <div className="ach-grand-kicker"><Crown size={11} aria-hidden="true"/>{series.achievementName}</div>
-          <div className="ach-card-title-row" style={{justifyContent:'space-between'}}>
-            <h2>{series.title}</h2>
-            {unlocked
-              ?<span className="ach-pill is-grand-unlocked"><Crown size={11} strokeWidth={2.5} aria-hidden="true"/>Grand Unlocked</span>
-              :<span className="ach-pill is-progress">{totalSubCount?`${unlockedSubCount}/${totalSubCount} crests`:`${watchedCount}/${totalCount}`}</span>}
-          </div>
-          <div className="ach-card-meta">
-            <span>{series.era}</span>
-            <span aria-hidden="true">·</span>
-            <span>{watchedCount}/{totalCount} titles</span>
-            <span aria-hidden="true">·</span>
-            <span>{formatWatchTime(totalSeconds)}</span>
-          </div>
-        </div>
-      </div>
-
-      {subAchievements.length>0&&<div className="ach-compact-pills">
-        {subAchievements.map(sub=><button
-          key={sub.definition.id}
-          type="button"
-          className={`ach-compact-pill${sub.unlocked?' is-unlocked':''}`}
-          onClick={()=>onInspect(sub.definition.id)}
-          title={`${sub.definition.title} — ${sub.definition.achievementName} (${sub.watchedCount}/${sub.totalCount})`}
-        >
-          {sub.unlocked&&<Check size={11} strokeWidth={3} aria-hidden="true"/>}
-          {sub.definition.title}
-          <span>{sub.watchedCount}/{sub.totalCount}</span>
-        </button>)}
-      </div>}
-
-      <div className="ach-compact-stepper">
-        <div className="ach-meter-track" role="progressbar" aria-label={`${series.title} completion`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-          <span style={{width:`${percent}%`}}/>
-        </div>
-        <div className="ach-stepper-caption">
-          <span>{nextEntry?`Next in order: #${nextEntry.orderNumber} ${nextEntry.entry.shortTitle}`:`All ${totalCount} titles watched`}</span>
-          <b>{percent}%</b>
-        </div>
-      </div>
-
-      <div className="ach-compact-footer">
-        {nextEntry
-          ?<button type="button" className="button primary ach-action-primary" onClick={()=>onOpenTitle(nextEntry.meta)}>
-            <Play size={14} fill="currentColor" aria-hidden="true"/>
-            {watchedCount===0?'Start #1':`Watch #${nextEntry.orderNumber}`}
-          </button>
-          :<span className="ach-compact-done">{unlockedAt?`Completed ${formatShortDate(unlockedAt)}`:'Grand Achievement unlocked'}</span>}
-        <button type="button" className="button secondary ach-action-secondary" onClick={()=>onInspect(undefined)}>
-          Full order
-          <ChevronRight size={15} aria-hidden="true"/>
-        </button>
-      </div>
+    <div className="ach-meter-track" role="progressbar" aria-label={series.title+' completion'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <span style={{width:percent+'%'}}/>
+    </div>
+    {nextEntry?<button type="button" className="ach-next-title" onClick={()=>onOpenTitle(nextEntry.meta)}>
+      <Play size={15} fill="currentColor" aria-hidden="true"/>
+      <span>{watchedCount||status==='in-progress'?'Next':'Start with'}</span>
+      <strong>{nextEntry.entry.title}</strong>
+    </button>:<p className="ach-compact-done"><Trophy size={16}/> {series.achievementName}{unlockedAt&&' · '+formatShortDate(unlockedAt)}</p>}
+    <div className="ach-compact-footer">
+      <button type="button" className="button secondary" onClick={()=>onInspect()} aria-label={'Open '+series.title+' checklist'}>
+        <ListVideo size={17}/> Checklist
+      </button>
+      {subAchievements.length>0&&<select aria-label={series.title+' milestones'} value="" onChange={event=>onInspect(event.target.value)}>
+        <option value="" disabled>Milestones ({unlockedSubCount}/{subAchievements.length})</option>
+        {subAchievements.map(sub=><option key={sub.definition.id} value={sub.definition.id}>
+          {sub.definition.title} · {sub.watchedCount}/{sub.totalCount}
+        </option>)}
+      </select>}
     </div>
   </article>;
 }
@@ -903,6 +831,8 @@ function SeriesChecklistDialog({
 }){
   const dialogRef=useRef<HTMLDialogElement>(null);
   const open=Boolean(universe);
+  const [bulk,setBulk]=useState(false);
+  useEffect(()=>{setBulk(false);},[open,orderMode]);
 
   useEffect(()=>{
     const dialog=dialogRef.current;
@@ -957,7 +887,7 @@ function SeriesChecklistDialog({
       <div className="ach-dialog-banner-row">
         <Medallion crest={crest} status={status} size="lg" grand={isGrand}/>
         <div className="ach-dialog-banner-info">
-          <div className="ach-dialog-kicker">{isGrand?'Grand Achievement':`${universe.series.title} · Milestone`}</div>
+          <div className="ach-dialog-kicker">{isGrand?'Collection achievement':`${universe.series.title} · Milestone`}</div>
           <h2>{achievementName}</h2>
           <p>{subtitle}</p>
         </div>
@@ -968,15 +898,18 @@ function SeriesChecklistDialog({
       </div>
 
       <div className="ach-dialog-progress" aria-hidden="true"><span style={{width:percent+'%'}}/></div>
-      {universe.series.supportsOrderToggle&&<div className="ach-dialog-order-row">
-        <span>Viewing order</span>
+      <div className="ach-dialog-order-row">
+        {universe.series.supportsOrderToggle&&<>
         <OrderToggle
           label={`${title} viewing order`}
           labels={universe.series.orderLabels??{story:'Chronological',release:'Release order'}}
           mode={orderMode}
           onChange={onOrderChange}
-        />
-      </div>}
+        /></>}
+        {totalCount-watchedCount>1&&<button type="button" aria-pressed={bulk} className="button secondary ach-bulk" onClick={()=>setBulk(!bulk)}>
+          {bulk?'Done':'Mark multiple'}
+        </button>}
+      </div>
     </div>
 
     <div className="ach-checklist">
@@ -1004,10 +937,10 @@ function SeriesChecklistDialog({
           </div>
 
           <div className="ach-check-actions">
-            {!entry.watched&&unwatchedBefore&&<button
+            {bulk&&!entry.watched&&unwatchedBefore&&<button
               type="button"
               className="ach-catchup-btn"
-              onClick={()=>onCatchUp(title,entries,index)}
+              onClick={()=>{onCatchUp(title,entries,index);setBulk(false);}}
             >
               Mark 1–{entry.orderNumber}
             </button>}
@@ -1019,6 +952,7 @@ function SeriesChecklistDialog({
               className="ach-toggle-btn"
               aria-pressed={entry.watched}
               aria-label={`Mark ${entry.entry.title} as ${entry.watched?'unwatched':'watched'}`}
+              title={entry.watched?'Mark unwatched':'Mark watched'}
               onClick={()=>onToggleWatched(entry)}
             >
               <span className="ach-toggle-circle" aria-hidden="true">
@@ -1049,7 +983,6 @@ export default function Achievements({
   searchQuery?:string;
   onSearchChange?:(value:string)=>void;
 }){
-  const shelfRef=useRef<HTMLDivElement>(null);
   const [prefs,setPrefs]=useState(loadAchievementPrefs);
   const [sort,setSort]=useState('progress');
   const [category,setCategory]=useState<CategoryFilter>('all');
@@ -1184,10 +1117,7 @@ export default function Achievements({
   const goal=useMemo(()=>nextAchievement(visible),[visible]);
   const heroBackdrop=goal?.next.meta??summary.lastWatched?.entry.meta;
   const goalName=goal?.sub?.achievementName??goal?.item.series.achievementName;
-  const ringRadius=22;
-  const ringCircumference=2*Math.PI*ringRadius;
-  const ringOffset=ringCircumference*(1-summary.overallPercent/100);
-
+  const collections=useMemo(()=>[...summary.items].sort((a,b)=>a.series.title.localeCompare(b.series.title)),[summary]);
   const universeCount=summary.items.filter(i=>i.series.category==='universe').length;
   const sagaCount=summary.items.filter(i=>i.series.category==='saga').length;
   const scopedInProgress=categoryScoped.filter(i=>i.status==='in-progress').length;
@@ -1195,23 +1125,22 @@ export default function Achievements({
   const scopedLocked=categoryScoped.filter(i=>i.status==='locked').length;
 
   const categoryButtons:{id:CategoryFilter;label:string;count:number}[]=[
-    {id:'all',label:'All',count:summary.totalSeries},
+    {id:'all',label:'All collections',count:summary.totalSeries},
     {id:'universe',label:'Universes',count:universeCount},
     {id:'saga',label:'Sagas',count:sagaCount},
   ];
   const filterButtons:{id:FilterKind;label:string;count:number}[]=[
-    {id:'all',label:'Any status',count:categoryScoped.length},
+    {id:'all',label:'All',count:categoryScoped.length},
     {id:'in-progress',label:'In progress',count:scopedInProgress},
     {id:'unlocked',label:'Unlocked',count:scopedUnlocked},
     {id:'locked',label:'Not started',count:scopedLocked},
   ];
 
-  const scrollShelf=(direction:-1|1)=>{shelfRef.current?.scrollBy({left:direction*640,behavior:'smooth'});};
-
   return <section className="achievements-page">
     <div className="achievements-header">
       <div className="section-intro">
         <h1>Achievements</h1>
+        <span className="count-label">{summary.totalUnlockedCrests} of {summary.totalCrests} unlocked</span>
       </div>
       <select aria-label="Sort achievements" value={sort} onChange={event=>setSort(event.target.value)}>
         <option value="progress">In progress first</option>
@@ -1220,15 +1149,14 @@ export default function Achievements({
         <option value="original">Collection order</option>
       </select>
     </div>
-
-    <section className="ach-hero" aria-label="Achievements overview">
+    {!query&&<section className="ach-hero" aria-label="Achievements overview">
       {heroBackdrop&&<div className="ach-hero-art" aria-hidden="true">
         <ArtImage sources={[...backdropSources(heroBackdrop,'medium'),...posterSources(heroBackdrop)]} loading="eager"/>
       </div>}
       <div className="ach-hero-lead">
-        <span><Sparkles size={15} aria-hidden="true"/>{goal?(goal.active?'Next milestone':'Start a collection'):'Trophy collection'}</span>
-        {goal?<><h2>{goalName}</h2>
-          <p>{goal.sub?.title??goal.item.series.title} · {goal.remaining} {goal.remaining===1?'title':'titles'} left</p>
+        {goal?<><span><Trophy size={16} aria-hidden="true"/>{goal.active?'Next achievement':'Start a collection'}</span>
+          <h2>{goal.sub?.title??goal.item.series.title}</h2>
+          <p>{goal.remaining} {goal.remaining===1?'title':'titles'} left to unlock <strong>{goalName}</strong></p>
           <div className="ach-goal-actions">
             <button type="button" className="button primary" onClick={()=>onOpen(goal.next.meta)}>
               <Play size={16} fill="currentColor"/><span>{goal.next.entry.title}</span>
@@ -1236,118 +1164,50 @@ export default function Achievements({
             <button type="button" className="button secondary" onClick={()=>setChecklistTarget({universeId:goal.item.series.id,subId:goal.sub?.id})}>
               <ListVideo size={17}/>Checklist
             </button>
-          </div></>:<h2>{summary.totalUnlockedCrests===summary.totalCrests?'All achievements unlocked':summary.totalUnlockedCrests+' of '+summary.totalCrests+' crests unlocked'}</h2>}
+          </div></>:<>
+          <span><Trophy size={16}/>Collection progress</span>
+          <h2>{summary.totalUnlockedCrests===summary.totalCrests?'All achievements unlocked':summary.unlockedCount+' collections completed'}</h2>
+          <p>Finish a collection or one of its milestones to unlock an achievement.</p>
+        </>}
       </div>
-      <div className="ach-hero-ring">
-        <div className="ach-ring-wrap">
-          <svg viewBox="0 0 56 56" aria-hidden="true">
-            <circle className="ach-ring-track" cx="28" cy="28" r={ringRadius}/>
-            <circle className="ach-ring-fill" cx="28" cy="28" r={ringRadius} stroke="currentColor" strokeDasharray={ringCircumference} strokeDashoffset={ringOffset}/>
-          </svg>
-          <span>{summary.overallPercent}%</span>
-        </div>
-        <div className="ach-ring-meta">
-          <strong>{summary.totalUnlockedCrests} of {summary.totalCrests} crests</strong>
-          <span>{summary.watchedEntries} of {summary.totalEntries} titles watched</span>
-        </div>
-      </div>
-
-      <div className="ach-hero-stats">
-        <article className={`ach-stat${summary.unlockedCount>0?' is-gold':''}`}>
-          <span><Crown size={14} aria-hidden="true"/>Grand achievements</span>
-          <strong>{summary.unlockedCount}<small>/ {summary.totalSeries}</small></strong>
-        </article>
-        <article className={`ach-stat${summary.unlockedMilestones>0?' is-gold':''}`}>
-          <span><Trophy size={14} aria-hidden="true"/>Milestone crests</span>
-          <strong>{summary.unlockedMilestones}<small>/ {summary.totalMilestones}</small></strong>
-        </article>
-        <article className="ach-stat">
-          <span>In progress</span>
-          <strong>{summary.inProgressCount}</strong>
-        </article>
-        <article className="ach-stat">
-          <span>Watch time</span>
-          <strong>{summary.watchedSeconds?formatWatchTime(summary.watchedSeconds):'0m'}</strong>
-        </article>
-      </div>
-    </section>
-
-    <div className="ach-shelf-wrap">
-      <button type="button" className="ach-shelf-arrow is-left" aria-label="Scroll trophy shelf left" onClick={()=>scrollShelf(-1)}>
-        <ChevronLeft size={18}/>
-      </button>
-      <button type="button" className="ach-shelf-arrow is-right" aria-label="Scroll trophy shelf right" onClick={()=>scrollShelf(1)}>
-        <ChevronRight size={18}/>
-      </button>
-      <div className="ach-shelf" ref={shelfRef} role="group" aria-label="Quick select a universe or saga">
-        {sorted.map(item=>{
-          const selected=activeUniverseId===item.series.id;
-          return <button
-            key={item.series.id}
-            type="button"
-            aria-pressed={selected}
-            className={`ach-trophy-chip${item.unlocked?' is-unlocked':''}${selected?' is-active':''}`}
-            onClick={()=>{
-              onSearchChange?.('');
-              setCategory('all');
-              setFilter('all');
-              setActiveUniverseId(current=>current===item.series.id?undefined:item.series.id);
-            }}
-          >
-            <Medallion crest={item.series.crest} status={item.status} size="sm" grand justUnlocked={justUnlockedIds.has(item.series.id)}/>
-            <span className="ach-trophy-info">
-              <strong>{item.series.title}</strong>
-              <span>{item.totalSubCount?`${item.unlockedSubCount}/${item.totalSubCount} crests · `:''}{item.series.achievementName}</span>
-              <span className="ach-trophy-meter">
-                <i aria-hidden="true"><b style={{width:`${item.percent}%`}}/></i>
-                <small>{item.watchedCount}/{item.totalCount}</small>
-              </span>
-            </span>
-          </button>;
-        })}
-      </div>
-    </div>
+      <dl className="ach-overview">
+        <div><dt>Collections</dt><dd>{summary.unlockedCount} / {summary.totalSeries}</dd></div>
+        <div><dt>Milestones</dt><dd>{summary.unlockedMilestones} / {summary.totalMilestones}</dd></div>
+        <div><dt>Titles watched</dt><dd>{summary.watchedEntries} / {summary.totalEntries}</dd></div>
+        <div><dt>Watch time</dt><dd>{formatWatchTime(summary.watchedSeconds)||'0m'}</dd></div>
+      </dl>
+    </section>}
 
     <div className="ach-toolbar">
-      <div className="ach-toolbar-left">
-        <div className="ach-segmented" role="group" aria-label="Filter by collection type">
-          {categoryButtons.map(btn=><button
-            key={btn.id}
-            type="button"
-            aria-pressed={category===btn.id&&!activeUniverseId}
-            onClick={()=>{setCategory(btn.id);setActiveUniverseId(undefined);}}
-          >
-            {btn.label}
-            <span>{btn.count}</span>
-          </button>)}
-        </div>
-
-        <div className="ach-segmented" role="group" aria-label="Filter by completion status">
-          {filterButtons.map(btn=><button
-            key={btn.id}
-            type="button"
-            aria-pressed={filter===btn.id&&!activeUniverseId}
-            onClick={()=>{setFilter(btn.id);setActiveUniverseId(undefined);}}
-          >
-            {btn.label}
-            <span>{btn.count}</span>
-          </button>)}
-        </div>
-
-        {activeUniverseId&&<button type="button" className="ach-inline-btn is-accent" onClick={()=>setActiveUniverseId(undefined)}>
-          <X size={13} aria-hidden="true"/>
-          Showing 1 · Show all
-        </button>}
+      <div className="ach-segmented ach-status" role="group" aria-label="Filter by completion status">
+        {filterButtons.map(btn=><button key={btn.id} type="button" aria-pressed={filter===btn.id}
+          onClick={()=>{setFilter(btn.id);setActiveUniverseId(undefined);}}>
+          {btn.label}<span>{btn.count}</span>
+        </button>)}
       </div>
-
-      <div className="ach-segmented" role="group" aria-label="Achievement layout">
-        <button type="button" aria-pressed={prefs.layout==='timelines'} onClick={()=>updateLayout('timelines')}>
-          <Rows3 size={15} aria-hidden="true"/>
-          Ordered timelines
+      <select aria-label="Filter by collection" value={activeUniverseId??category} onChange={event=>{
+        const id=event.target.value;
+        if(id==='all'||id==='universe'||id==='saga'){
+          setCategory(id);
+          setActiveUniverseId(undefined);
+        }else{
+          onSearchChange?.('');
+          setCategory('all');
+          setFilter('all');
+          setActiveUniverseId(id);
+        }
+      }}>
+        {categoryButtons.map(btn=><option key={btn.id} value={btn.id}>{btn.label} ({btn.count})</option>)}
+        <optgroup label="Jump to collection">
+          {collections.map(item=><option key={item.series.id} value={item.series.id}>{item.series.title}</option>)}
+        </optgroup>
+      </select>
+      <div className="ach-segmented ach-layout" role="group" aria-label="Achievement layout">
+        <button type="button" aria-label="Cards" title="Cards" aria-pressed={prefs.layout==='compact'} onClick={()=>updateLayout('compact')}>
+          <LayoutGrid size={17} aria-hidden="true"/><span>Cards</span>
         </button>
-        <button type="button" aria-pressed={prefs.layout==='compact'} onClick={()=>updateLayout('compact')}>
-          <LayoutGrid size={15} aria-hidden="true"/>
-          Compact cards
+        <button type="button" aria-label="Timelines" title="Timelines" aria-pressed={prefs.layout==='timelines'} onClick={()=>updateLayout('timelines')}>
+          <Rows3 size={17} aria-hidden="true"/><span>Timelines</span>
         </button>
       </div>
     </div>
@@ -1377,8 +1237,8 @@ export default function Achievements({
         </div>
       :<div className="ach-empty">
         {query?<Search size={26}/>:<Trophy size={26}/>}
-        <h3>{query?'No matching universes or milestones':'Nothing in this filter yet'}</h3>
-        <p>{query?'Try searching another franchise, character arc, movie, or show.':'Watch titles in a universe or switch back to All.'}</p>
+        <h3>{query?'No matching collections or milestones':'Nothing in this filter yet'}</h3>
+        <p>{query?'Try searching another franchise, character arc, movie, or show.':'Try another collection or show all achievements.'}</p>
         <button type="button" className="button secondary" onClick={()=>{setCategory('all');setFilter('all');setActiveUniverseId(undefined);onSearchChange?.('');}}>Show all</button>
       </div>}
 

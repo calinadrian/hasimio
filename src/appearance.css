@@ -32,7 +32,6 @@
 :root[data-appearance] :is(.progress-page,.achievements-page){--ach-surface:var(--panel);--ach-inset:var(--surface);--ach-border:var(--line);--progress-surface:var(--panel);--progress-inset:var(--surface);--progress-hover:var(--control-hover)}
 :root[data-appearance] .button.primary{background:var(--primary-action);color:#111}
 :root[data-appearance] .button.primary:hover:not(:disabled){background:var(--highlight)}
-:root[data-appearance] .ach-goal-actions .button.primary{background:#edd6a3;color:#201809}
 :root[data-appearance] .section-intro h1{letter-spacing:-.04em;color:var(--highlight)}
 :root[data-appearance] .row-heading h3{letter-spacing:-.025em;color:var(--text);font-weight:670}
 :root[data-appearance] .poster-card .poster-image{border-radius:var(--radius-poster)}

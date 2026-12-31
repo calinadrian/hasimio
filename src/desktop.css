@@ -15,6 +15,13 @@
   --spotlight-inset:clamp(16px,1.65vw,32px);
   --feature-width:clamp(246px,20vw,354px);
 }
+@media(max-height:660px){
+  .desktop-rail .top-nav{padding:2px 0;gap:12px}
+  .desktop-rail .rail-caption{display:none}
+  .desktop-rail .rail-section{gap:2px}
+  .desktop-rail .rail-profile-name small{display:none}
+  .desktop-rail .profile-menu{padding:4px 0}
+}
 [data-appearance=oled] .desktop-layout{--desktop-chrome:#0a0a0b;--desktop-control:#ffffff10}
 [data-panel-corners=square] .desktop-layout{--desktop-round:2px}
 .desktop-layout.rail-compact{--sidebar-width:78px}

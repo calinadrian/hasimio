@@ -90,9 +90,9 @@ function UpNextCard({item,revealed,onOpen}:{item:UpNext;revealed:boolean;onOpen:
 /** One row of cards, as many as fit, with the rest behind Show all. */
 function UpNextSection({items,onOpen}:{items:UpNext[];onOpen:(meta:Meta)=>void}){
   const {ref,width}=useWidth<HTMLElement>();
-  const perRow=!width?4:width>=2200?6:width>=1700?5:width>1150?4:width>860?3:2;
-  // Up to two cards short of a full row widens the cards instead of leaving a hole at the end.
-  const columns=items.length<perRow?Math.max(items.length,perRow-2,2):perRow;
+  const perRow=!width?4:width>=2200?6:width>=1440?5:width>=980?4:width>=700?3:width>=500?2:1;
+  // Widen a short row by one column while keeping a lone episode at a readable scale.
+  const columns=items.length<perRow?Math.max(items.length,perRow-1):perRow;
   const [all,setAll]=useState(false);
   return <section className="progress-upnext" aria-label="Up next" ref={ref}>
     <div className="progress-section-heading"><h2>Up next <span>{items.length}</span></h2>{items.length>perRow&&<button type="button" className="progress-more" aria-expanded={all} onClick={()=>setAll(!all)}>{all?'Show less':`Show all ${items.length}`}</button>}</div>
@@ -167,8 +167,15 @@ function SeriesCard({item,onOpen}:{item:MediaProgress;onOpen:(meta:Meta)=>void})
 function MovieCard({item,onOpen}:{item:MediaProgress;onOpen:(meta:Meta)=>void}){
   const watched=when(item.lastUpdated);
   return <button type="button" className="progress-movie" onClick={()=>onOpen(item.meta)}>
-    <span className="progress-poster"><Artwork meta={item.meta} named/></span>
-    <span className="progress-row-text"><strong>{item.meta.name}</strong><small>Watched {/^[A-Z][a-z]+day$/.test(watched)?watched.toLowerCase():watched}</small></span>
+    <span className="progress-poster">
+      <Artwork meta={item.meta} named/>
+      {!item.finished&&item.percent>0&&<span className="progress-row-track" role="progressbar" aria-label={item.meta.name+' watched'} aria-valuenow={item.percent}>
+        <span style={{width:item.percent+'%'}}/>
+      </span>}
+    </span>
+    <span className="progress-row-text"><strong>{item.meta.name}</strong>
+      <small>{item.finished?'Watched '+(/^[A-Z][a-z]+day$/.test(watched)?watched.toLowerCase():watched):item.percent?item.percent+'% watched':'In progress'}</small>
+    </span>
   </button>;
 }
 function Pagination({label,total,size,page,onPage}:{label:string;total:number;size:number;page:number;onPage:(page:number)=>void}){
@@ -182,6 +189,7 @@ function Pagination({label,total,size,page,onPage}:{label:string;total:number;si
 
 export default function Progress({history,titles,onOpen,onDiscover,loading=false,onRefresh,searchQuery,onSearchChange,onImported}:{history:ProgressMap;titles:Meta[];onImported:(titles:Meta[],message:string)=>void;onOpen:(meta:Meta)=>void;onDiscover:()=>void;loading?:boolean;onRefresh?:()=>void;searchQuery?:string;onSearchChange?:(value:string)=>void}){
   const summary=useMemo(()=>progressSummary(history,titles),[history,titles]);
+  const [showActivity,setShowActivity]=useState(false);
   const [filter,setFilter]=useState('All'),[sort,setSort]=useState('recent');
   const [category,setCategory]=useState('TV Series');
   const [localQuery,setQuery]=useState(''),[seriesPage,setSeriesPage]=useState(0),[moviePage,setMoviePage]=useState(0);
@@ -198,7 +206,8 @@ export default function Progress({history,titles,onOpen,onDiscover,loading=false
   const tracked=summary.titlesTracked;
   const categorySeries=summary.series.filter(item=>category==='Anime'?isAnime(item):!isAnime(item));
   const shown=categorySeries.filter(item=>matches(item)&&(filter==='All'||(filter==='Finished'?item.finished:!item.finished))).sort((a,b)=>sort==='name'?a.meta.name.localeCompare(b.meta.name):sort==='completion'?b.percent-a.percent:b.lastUpdated-a.lastUpdated);
-  const movies=summary.movies.filter(matches);
+  const movieList=[...summary.unfinishedMovies,...summary.movies];
+  const movies=movieList.filter(matches);
   const currentSeriesPage=Math.min(seriesPage,Math.max(0,Math.ceil(shown.length/seriesSize)-1));
   const currentMoviePage=Math.min(moviePage,Math.max(0,Math.ceil(movies.length/movieSize)-1));
   const stats=summary.seriesStarted?[
@@ -214,18 +223,22 @@ export default function Progress({history,titles,onOpen,onDiscover,loading=false
   return <section className="progress-page">
     <div className="progress-header">
       <div className="section-intro"><h1>Progress</h1>{!empty&&<span className="count-label">{plural(tracked,'title','titles')} tracked</span>}</div>
+      {!empty&&!search&&<button type="button" className="button secondary progress-show-activity" aria-expanded={showActivity}
+        aria-controls="viewing-activity" onClick={()=>setShowActivity(!showActivity)}>
+        <BarChart3 size={17}/> {showActivity?'Hide activity':'Activity'}
+      </button>}
       <TVTimeImport onImported={onImported}/>
     </div>
     {empty?<div className="empty-state"><BarChart3 size={38}/><h3>Your watch history starts here</h3><p>Play something or mark episodes and movies as watched to start tracking.</p><button className="button primary" onClick={onDiscover}><Play size={17} fill="currentColor"/> Find something to watch</button></div>:<>
-      <Hero summary={summary} stats={stats}/>
+      {!search&&<Hero summary={summary} stats={stats}/>}
+      <div id="viewing-activity" hidden={!showActivity||!!search}>{showActivity&&!search&&<Activity summary={summary}/>}</div>
       {searchQuery===undefined&&<div className="progress-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search tracked titles" placeholder="Search your tracked titles" value={query} onChange={event=>changeQuery(event.target.value)}/>{query&&<button type="button" aria-label="Clear title search" onClick={()=>changeQuery('')}><X size={17}/></button>}</div>}
       {/* Searching shows matching titles straight away; the overview returns with an empty search. */}
       {!search&&summary.upNext.length>0&&<UpNextSection items={summary.upNext} onOpen={onOpen}/>}
-      {!search&&<Activity summary={summary}/>}
       <div className="progress-body">
         <div className="progress-main">
           {summary.series.length>0&&<section className="progress-section" aria-label="Series progress">
-            <div className="progress-section-heading"><h2>{category} <span>{categorySeries.length}</span></h2>{onRefresh&&<button className="progress-refresh" onClick={onRefresh} disabled={loading} aria-label="Refresh episode totals">{loading?<LoaderCircle size={15} className="spin"/>:<RefreshCw size={15}/>}<span>{loading?'Updating…':'Refresh totals'}</span></button>}</div>
+            <div className="progress-section-heading"><h2>Series <span>{shown.length}</span></h2>{onRefresh&&<button className="progress-refresh" onClick={onRefresh} disabled={loading} aria-label="Refresh episode totals">{loading?<LoaderCircle size={15} className="spin"/>:<RefreshCw size={15}/>}<span>{loading?'Updating…':'Refresh totals'}</span></button>}</div>
             <div className="progress-toolbar">
               <div className="progress-categories" role="group" aria-label="Series category">{['TV Series','Anime'].map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>{setCategory(value);setSeriesPage(0);}}>{value}<span>{summary.series.filter(item=>value==='Anime'?isAnime(item):!isAnime(item)).length}</span></button>)}</div>
               <div className="progress-filters" role="group" aria-label="Filter series">{['All','Watching','Finished'].map(value=><button type="button" key={value} aria-pressed={filter===value} onClick={()=>{setFilter(value);setSeriesPage(0);}}>{value}<span>{value==='All'?categorySeries.length:value==='Finished'?categorySeries.filter(item=>item.finished).length:categorySeries.filter(item=>!item.finished).length}</span></button>)}</div>
@@ -234,7 +247,7 @@ export default function Progress({history,titles,onOpen,onDiscover,loading=false
             {shown.length?<><div className="progress-list" ref={seriesGrid.ref}>{shown.slice(currentSeriesPage*seriesSize,(currentSeriesPage+1)*seriesSize).map(item=><SeriesCard key={item.meta.type+':'+item.meta.id} item={item} onOpen={onOpen}/>)}</div><Pagination label="Series" total={shown.length} size={seriesSize} page={currentSeriesPage} onPage={setSeriesPage}/></>:<div className="progress-filter-empty">{search?<Search size={22}/>:<Check size={22}/>}<h3>{search?'No matching series':!categorySeries.length?(category==='Anime'?'No tracked anime yet':'No tracked TV series yet'):filter==='Finished'?'No finished series yet':'All caught up'}</h3><p>{search?'Try another title or change the series filter.':!categorySeries.length?'Watch or mark episodes to start tracking this category.':filter==='Finished'?'Series appear here when every listed episode is watched.':'Your tracked series are in the Finished tab.'}</p><button onClick={()=>{setFilter('All');changeQuery('');}}>Show all series</button></div>}
             {unknown>0&&<p className="progress-note" role="status">{loading?'Loading missing episode totals…':unknown+' '+(unknown===1?'series is':'series are')+' missing episode totals. Completion and episodes left include known totals only.'}</p>}
           </section>}
-          {summary.movies.length>0&&<section className="progress-section" aria-label="Movies watched"><div className="progress-section-heading"><h2>Movies watched <span>{summary.movies.length}</span></h2></div>{movies.length?<><div className="progress-movies" ref={movieGrid.ref}>{movies.slice(currentMoviePage*movieSize,(currentMoviePage+1)*movieSize).map(item=><MovieCard key={item.meta.type+':'+item.meta.id} item={item} onOpen={onOpen}/>)}</div><Pagination label="Movies" total={movies.length} size={movieSize} page={currentMoviePage} onPage={setMoviePage}/></>:<p className="progress-note" role="status">No movies match your search.</p>}</section>}
+          {movieList.length>0&&<section className="progress-section" aria-label="Movies"><div className="progress-section-heading"><h2>Movies <span>{movies.length}</span></h2></div>{movies.length?<><div className="progress-movies" ref={movieGrid.ref}>{movies.slice(currentMoviePage*movieSize,(currentMoviePage+1)*movieSize).map(item=><MovieCard key={item.meta.type+':'+item.meta.id} item={item} onOpen={onOpen}/>)}</div><Pagination label="Movies" total={movies.length} size={movieSize} page={currentMoviePage} onPage={setMoviePage}/></>:<p className="progress-note" role="status">No movies match your search.</p>}</section>}
         </div>
         <details className="progress-activity">
           <summary>Recent activity <ChevronRight size={17} aria-hidden="true"/></summary>

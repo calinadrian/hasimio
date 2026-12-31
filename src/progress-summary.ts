@@ -19,6 +19,7 @@ export type ProgressSummary={
   runtimeMissing:number;
   series:MediaProgress[];
   movies:MediaProgress[];
+  unfinishedMovies:MediaProgress[];
   recent:RecentWatch[];
   upNext:UpNext[];
   /** Keyed by local date (dayKey). */
@@ -96,15 +97,20 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
       }
     }else if(!progress.manual){
       watchTime+=progress.position;
-      if(!group.playing||progress.updatedAt>group.playing.updatedAt)group.playing={videoId,percent:Math.min(99,Math.round(progress.position/progress.duration*100)),updatedAt:progress.updatedAt};
+      if(!group.playing||progress.updatedAt>group.playing.updatedAt)group.playing={videoId,percent:progress.duration>0?Math.min(99,Math.round(progress.position/progress.duration*100)):0,updatedAt:progress.updatedAt};
     }
   }
   let episodesWatched=0,moviesWatched=0,seriesStarted=0,seriesCompleted=0,episodesRemaining=0;
-  const series:MediaProgress[]=[],movies:MediaProgress[]=[],upNext:UpNext[]=[];
+  const series:MediaProgress[]=[],movies:MediaProgress[]=[],unfinishedMovies:MediaProgress[]=[],upNext:UpNext[]=[];
   const now=Date.now();
   for(const group of groups.values()){
     if(group.movie){
-      if(!group.watched.size)continue;
+      if(!group.watched.size){
+        if(group.meta&&group.playing)unfinishedMovies.push({
+          meta:group.meta,watched:0,total:1,percent:group.playing.percent,lastUpdated:group.lastUpdated,finished:false,
+        });
+        continue;
+      }
       moviesWatched++;
       if(group.meta)movies.push({meta:group.meta,watched:1,total:1,percent:100,lastUpdated:group.lastUpdated,finished:true});
       continue;
@@ -145,6 +151,7 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
     if(group.lastUpdated<now-UP_NEXT_RECENT_MS&&!fresh&&!(airs&&airs<now+UP_NEXT_SOON_MS))continue;
     upNext.push({...item,video:next,label:`${next.season!=null?`${seasonShortName(next)} · `:''}E${next.episode}`,resume:resuming?group.playing!.percent:undefined,airs,fresh:fresh||undefined});
   }
+  unfinishedMovies.sort((a,b)=>b.lastUpdated-a.lastUpdated);
   series.sort((a,b)=>b.lastUpdated-a.lastUpdated);movies.sort((a,b)=>b.lastUpdated-a.lastUpdated);
   // Still to air goes last, soonest first.
   upNext.sort((a,b)=>Number(!!a.airs)-Number(!!b.airs)||(a.airs&&b.airs?a.airs-b.airs:b.lastUpdated-a.lastUpdated));
@@ -164,7 +171,7 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
     if(recent.length===8)break;
   }
   const genres=[...genreTime].filter(([,seconds])=>seconds>0).sort((a,b)=>b[1]-a[1]).map(([genre,seconds])=>({genre,seconds}));
-  return {titlesTracked:groups.size,episodesWatched,moviesWatched,seriesStarted,seriesCompleted,episodesRemaining,watchTime,runtimeMissing,series,movies,recent,upNext,activity,genres};
+  return {titlesTracked:groups.size,episodesWatched,moviesWatched,seriesStarted,seriesCompleted,episodesRemaining,watchTime,runtimeMissing,series,movies,unfinishedMovies,recent,upNext,activity,genres};
 }
 
 export type ActivityCell={date:string;time:number;count:number;seconds:number;level:0|1|2|3|4};

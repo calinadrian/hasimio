@@ -84,6 +84,16 @@ html:root[data-appearance] .grouped-settings .theme-choice:not([aria-pressed=tru
   .grouped-settings :is(.theme-sample,.source-palette-sample){width:66px}
 }
 
+.update-summary,.update-controls{display:flex;align-items:center;gap:14px}
+.update-symbol{display:grid;place-items:center;flex:none;width:48px;height:48px;background:var(--h-surface-elevated);border-radius:var(--h-radius-card)}
+.update-summary h3{font-size:18px;letter-spacing:-.02em}
+.update-summary p{margin-top:4px;color:var(--h-text-secondary);line-height:1.5;overflow-wrap:anywhere}
+.update-summary progress{accent-color:var(--h-text);height:8px;width:min(100%,300px)}
+.update-controls{border-top:1px solid var(--h-divider);padding-top:16px;flex-wrap:wrap}
+.update-controls small{font-size:13px;color:var(--h-text-muted)}
+.update-controls .button{margin-left:auto}
+@media(max-width:600px){.update-controls .button{width:100%}}
+
 /* Align the switches with the controls above them. Native inputs retain focus and keyboard behavior. */
 .grouped-settings .settings-toggle{min-height:44px;justify-content:space-between;font-weight:550;gap:18px}
 .grouped-settings .settings-toggle input[type=checkbox]{

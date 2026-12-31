@@ -3,6 +3,8 @@
 /* Hasimio design vocabulary. Geometry is semantic and stable across themes;
    appearance aliases continue to come from the user's existing theme. */
 :root{
+  --h-font-display:'Manrope Variable',Manrope,sans-serif;
+  --h-font-body:'DM Sans Variable','DM Sans',sans-serif;
   --h-radius-micro:4px;
   --h-radius-control:8px;
   --h-radius-card:12px;

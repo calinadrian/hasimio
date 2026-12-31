@@ -15,6 +15,19 @@ const manual=(titleKey:string,videoId:string,updatedAt=1)=>({
 });
 
 describe('progress summary',()=>{
+  it('shows unfinished movies separately from completed films without inventing unknown percentages',()=>{
+    const second={...film,id:'tt201'};
+    const summary=progressSummary({
+      [progressKey('movie',film.id)]:entry({position:12,duration:80,updatedAt:10}),
+      [progressKey('movie',second.id)]:entry({position:4,duration:0,updatedAt:20}),
+    },[film,second]);
+    expect(summary.movies).toEqual([]);
+    expect(summary.moviesWatched).toBe(0);
+    expect(summary.unfinishedMovies).toMatchObject([
+      {meta:second,percent:0,finished:false},{meta:film,percent:15,finished:false},
+    ]);
+  });
+
   it('includes unfinished films in the title count and counts each series only once',()=>{
     const history={
       ...manual('series:tt100','tt100:1:1'),...manual('series:tt100','tt100:1:2'),

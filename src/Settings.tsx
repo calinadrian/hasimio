@@ -7,7 +7,8 @@ import {deviceSync} from './device-sync';
 import {EnginePanel,useEngine} from './EngineStatus';
 import {version as appVersion} from '../package.json';
 import {useState} from 'react';
-import {Captions,Check,Keyboard,Palette,PlayCircle,Server,Users} from 'lucide-react';
+import {desktop,UpdatePanel,type UpdateState} from './DesktopUpdates';
+import {Captions,Check,Download,Keyboard,Palette,PlayCircle,Server,Users} from 'lucide-react';
 import {debridProviders,saveDebrid,savedDebrid,validDebridKey} from './debrid';
 import {isWebOS} from './webos/platform';
 import {isAndroidTV} from './android/platform';
@@ -20,6 +21,7 @@ const groups=[
   {id:'profile',name:'Profile & Discover',icon:Users},
   {id:'services',name:'Streaming services',icon:Server},
   {id:'shortcuts',name:'Keyboard shortcuts',icon:Keyboard},
+  {id:'updates',name:'Updates',icon:Download},
 ] as const;
 type Group=typeof groups[number]['id'];
 const television=isWebOS||isAndroidTV;
@@ -54,7 +56,9 @@ function DebridSettings(){
   </div>;
 }
 
-export default function Settings(){
+export default function Settings({updateState}:{updateState?:UpdateState}){
+  const sections=groups.filter(item=>item.id!=='updates'||desktop);
+  const sectionName=(item:typeof groups[number])=>item.id==='updates'&&updateState?.status==='ready'?'Updates · Ready':item.name;
   const [group,setGroup]=useState<Group>('appearance');
   const [saveFailed,setSaveFailed]=useState(false);
   const settings=usePlayerSettings();
@@ -70,12 +74,12 @@ export default function Settings(){
   return <section className={'app-settings'+(television?'':' grouped-settings')}>
     <div className="section-intro"><h1>Settings</h1>
       {!television&&<select className="settings-jump" aria-label="Settings section" value={group} onChange={event=>setGroup(event.target.value as Group)}>
-        {groups.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+        {sections.map(item=><option key={item.id} value={item.id}>{sectionName(item)}</option>)}
       </select>}
     </div>
     {!television&&<div className="settings-nav" role="group" aria-label="Settings sections">
-      {groups.map(({id,name,icon:Icon})=><button key={id} type="button" aria-pressed={group===id} aria-controls={'settings-'+id} onClick={()=>setGroup(id)}>
-        <Icon size={18} aria-hidden="true"/>{name}
+      {sections.map(item=><button key={item.id} type="button" aria-pressed={group===item.id} aria-controls={'settings-'+item.id} onClick={()=>setGroup(item.id)}>
+        <item.icon size={18} aria-hidden="true"/>{sectionName(item)}
       </button>)}
       <small>Hasimio v{appVersion}</small>
     </div>}
@@ -173,6 +177,9 @@ export default function Settings(){
       {television&&<p className="settings-saved">Hasimio v{appVersion}</p>}
     </div>}
     </div>
+    {desktop&&<div id="settings-updates" hidden={hide('updates')}>
+      <UpdatePanel state={updateState}/>
+    </div>}
     </div>
   </section>;
 }

@@ -30,7 +30,7 @@ titles.forEach((meta,i)=>{
 window.renderProgress=(small=false)=>root.render(<main style={{margin:0,padding:'24px',width:'100%',boxSizing:'border-box'}}><Progress history={history} titles={small?titles.slice(0,2):titles} onOpen={meta=>{window.openedTitle=meta.id;}} onDiscover={()=>{}} onRefresh={()=>{}}/></main>);
 window.renderProgress();
 `);
-const vite=await createServer({configFile:false,plugins:[react(),{
+const vite=await createServer({configFile:false,optimizeDeps:{entries:['.cache/progress-library-smoke/fixture.tsx']},plugins:[react(),{
   name:'progress-library-fixture',configureServer(server){server.middlewares.use(async(req,res,next)=>{
     if(req.url!=='/progress-test')return next();
     res.setHeader('Content-Type','text/html');

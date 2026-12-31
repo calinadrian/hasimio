@@ -238,6 +238,63 @@ try{
   await button('Library').click();
   await page.waitForFunction(()=>window.scrollY===1700);
   console.log('PASS 620 titles, '+initial+' initially rendered, Progress tab and restored Library scroll');
+  // Exercise the extra 32px of Windows chrome and the native updater with isolated data.
+  await page.addInitScript(()=>{
+    let publish;
+    const state={current:'1.0.3',status:'idle'};
+    window.hasimioDesktop={
+      windowChrome:true,getUpdate:async()=>state,
+      onUpdate:listener=>{publish=listener;return ()=>{};},
+      checkForUpdates:async()=>publish({...state,status:'latest',checkedAt:Date.now()}),
+    };
+  });
+  await page.clock.setFixedTime(new Date(2026,10,12,10));
+  await page.evaluate(({library,progress})=>{
+    const tracked=library.map(movie=>({...movie,released:'2026-11-12T18:45:00',videos:[{id:movie.id,released:'2026-11-12T18:45:00'}]}));
+    localStorage.setItem('hasimio:library',JSON.stringify(tracked));
+    localStorage.setItem('hasimio:playback-progress:v1',JSON.stringify(progress));
+  },{library,progress});
+  await page.reload();
+  await button('Calendar').click();
+  await page.locator('.cal-upcoming').first().waitFor();
+  assert.equal(await page.locator('.cal-day').count(),42);
+  for(const [width,height] of [[900,600],[1280,720],[1366,768],[1920,1080]]){
+    await page.setViewportSize({width,height});
+    await fit('.cal-workspace');
+    assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&
+      ['.cal-grid','.cal-agenda'].every(selector=>document.querySelector(selector).getBoundingClientRect().bottom<=innerHeight)),
+      'Month should fit at '+width+'x'+height);
+  }
+  await button('Tracked titles').click();
+  await page.locator('.cal-tracking[open] .cal-tracked-title').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.cal-tracking[open]').waitFor({state:'detached'});
+  await button('Progress').click();
+  await page.locator('.progress-movie').first().waitFor();
+  assert.equal(await page.locator('.progress-movie .progress-row-track').first().getAttribute('aria-valuenow'),'25');
+  await button('Activity').click();
+  await page.locator('.progress-heatmap').waitFor();
+  await button('Hide activity').click();
+  await button('Achievements').click();
+  await page.locator('.ach-compact-head').first().waitFor();
+  assert(await page.locator('.ach-meter-track').first().evaluate(el=>el.clientHeight>0));
+  await page.locator('.ach-compact-footer button').first().click();
+  await page.locator('.ach-dialog[open] .ach-check-row').first().waitFor();
+  await button('Close checklist').click();
+  await button('Timelines').click();
+  await page.locator('.ach-rail').first().waitFor();
+  await button('Cards').click();
+  await button('Extensions').click();
+  await page.locator('.extension-group').first().waitFor();
+  assert.equal(await page.locator('.update-panel,.engine-panel').count(),0);
+  await button('Settings').click();
+  await button('Updates').click();
+  await button('Check for updates').click();
+  await page.getByText('You have the latest version.').waitFor();
+  await mobile(390);
+  await fit('.update-panel');
+  assert.equal(await page.locator('.settings-jump').inputValue(),'updates');
+  console.log('PASS Windows six-week calendar fit, tracked titles, unfinished films, activity, achievement views and Settings updates');
   assert.deepEqual(errors,[]);
 }finally{
   await browser?.close();

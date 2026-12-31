@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState,type KeyboardEvent} from 'react';
-import {CalendarDays,ChevronLeft,ChevronRight,ChevronDown,RefreshCw,ArrowUpRight,Clock3,Film} from 'lucide-react';
+import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent} from 'react';
+import {CalendarDays,ChevronLeft,ChevronRight,ChevronDown,RefreshCw,ArrowUpRight,Clock3,Film,ListVideo,X} from 'lucide-react';
 import {type Meta,type Video,calendarEvents,releaseRange,releaseTime,episodeLabel} from './media';
 import {backdropSources,posterSources} from './poster-artwork';
 import PosterImage,{ArtImage} from './PosterImage';
@@ -64,10 +64,13 @@ function MonthPicker({month,onChange}:{month:Date;onChange:(date:Date)=>void}){
 export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{library:Meta[];syncing:boolean;onRefresh:()=>void;onOpen:(meta:Meta,videoId?:string)=>void;onDiscover:()=>void}){
   const today=new Date();
   const grid=useRef<HTMLDivElement>(null),focusDay=useRef<number|undefined>(undefined);
+  const tracking=useRef<HTMLDialogElement>(null);
+  const [showTitles,setShowTitles]=useState(false);
   const agendaList=useRef<HTMLDivElement>(null);
   const [month,setMonth]=useState(()=>new Date(today.getFullYear(),today.getMonth(),1));
   const [day,setDay]=useState<number|undefined>(today.getDate());
   const events=calendarEvents(library,month),count=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),offset=(month.getDay()+6)%7;
+  const weeks=Math.ceil((offset+count)/7);
   const trailing=(7-(offset+count)%7)%7,sameMonth=month.getFullYear()===today.getFullYear()&&month.getMonth()===today.getMonth();
   const tracked=library.map(meta=>({meta,...releaseRange(meta,today.getTime())})).sort((a,b)=>a.nextTime-b.nextTime);
   const upcoming=tracked.filter(item=>item.next),first=upcoming[0]?.next;
@@ -92,9 +95,9 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
     requestAnimationFrame(()=>{
       const target=grid.current?.querySelector<HTMLButtonElement>('[data-calendar-day="'+date.getDate()+'"]');
       target?.focus({preventScroll:true});
-      const small=matchMedia('(max-width:1150px)').matches;
+      const small=matchMedia('(max-width:760px)').matches;
       if(small)revealAgenda();
-      else target?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      else target?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
     });
   }
   function relative(date:Date){
@@ -107,13 +110,19 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
     if(target<1||target>count){const date=new Date(month.getFullYear(),month.getMonth(),target);focusDay.current=date.getDate();jump(date,true);return;}
     setDay(target);event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[data-calendar-day="'+target+'"]')?.focus();
   }
-  return <div className="watch-calendar">
-    <div className="cal-heading"><h1>Calendar</h1>{library.length>0&&<button className="button secondary cal-refresh" aria-label={syncing?'Updating release dates':'Refresh dates'} onClick={onRefresh} disabled={syncing||!library.length}><RefreshCw size={16} className={syncing?'spin':''}/><span>{syncing?'Updating dates…':'Refresh dates'}</span></button>}</div>
+  return <div className="watch-calendar" style={{'--weeks':weeks} as CSSProperties}>
+    <div className="cal-heading">
+      <h1>Calendar</h1>
+      {!!library.length&&<div className="cal-actions">
+        <button className="button secondary" aria-haspopup="dialog" aria-label="Tracked titles" onClick={()=>{setShowTitles(true);tracking.current?.showModal();}}>
+          <ListVideo size={18}/><span>Tracked titles</span>
+        </button>
+        <button className="button secondary cal-refresh" aria-label={syncing?'Updating release dates':'Refresh dates'} onClick={onRefresh} disabled={syncing}>
+          <RefreshCw size={16} className={syncing?'spin':''}/><span>{syncing?'Updating dates…':'Refresh dates'}</span>
+        </button>
+      </div>}
+    </div>
     {upcoming.length>0&&<section className="cal-coming" aria-label="Upcoming releases">
-      <div className="cal-section-heading">
-        <h2>Coming up</h2>
-        <button className="cal-text-action" onClick={()=>reveal(releaseDate(first!.released!))}>Next release <ArrowUpRight size={15}/></button>
-      </div>
       <div className="cal-upcoming-list">{upcoming.slice(0,3).map(({meta,next})=>{
         const date=releaseDate(next!.released!);
         return <button className="cal-upcoming" key={meta.type+':'+meta.id} onClick={()=>reveal(date)}
@@ -153,7 +162,7 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
             tabIndex={day===number||(day===undefined&&number===(sameMonth?today.getDate():1))?0:-1}
             aria-current={isToday?'date':undefined} aria-pressed={day===number}
             aria-label={date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+', '+releases.length+' '+(releases.length===1?'release':'releases')+(feature?', '+feature.meta.name:'')}
-            onClick={()=>{setDay(number);if(matchMedia('(max-width:1150px)').matches)revealAgenda();}}
+            onClick={()=>{setDay(number);if(matchMedia('(max-width:760px)').matches)revealAgenda();}}
             onKeyDown={event=>navigateDay(event,number)}>
             {feature&&<Landscape meta={feature.meta}/>}
             <span className="cal-day-top">
@@ -168,20 +177,74 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
           </button>;
         })}
         {Array.from({length:trailing},(_,index)=><div className="cal-day cal-blank" aria-hidden="true" key={'after'+index}/>)}
-      </div><div className="cal-grid-note"><span><i/> Today</span><span><Clock3 size={13}/> Your local time</span></div></div>
-      <aside className="cal-agenda" aria-label="Release agenda"><div className="cal-agenda-heading"><div><h3>{selected?(sameMonth&&day===today.getDate()?'Today':selected.toLocaleDateString(undefined,{weekday:'long'})):'This month'}</h3><p>{selected?selected.toLocaleDateString(undefined,{month:'long',day:'numeric'}):monthTitle}<span>·</span>{agenda.length} {agenda.length===1?'release':'releases'}</p></div>{day!==undefined&&<button className="cal-text-action" onClick={()=>setDay(undefined)}>View month</button>}</div>
-        <div className="cal-agenda-list" ref={agendaList} aria-live="polite">{agenda.map((event,index)=>{const showDate=day===undefined&&(index===0||agenda[index-1].day!==event.day);return <div key={event.meta.type+':'+event.meta.id+':'+event.video.id}>{showDate&&<div className="cal-agenda-date">{new Date(month.getFullYear(),month.getMonth(),event.day).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div>}<button className="cal-agenda-item" onClick={()=>onOpen(event.meta,event.video.id)}><Artwork meta={event.meta}/><span className="cal-agenda-copy"><strong>{event.meta.name}</strong><span>{releaseKind(event.meta,event.video)}</span>{event.meta.type!=='movie'&&<small>{event.video.title||event.video.name||'Episode'}</small>}<span className="cal-agenda-time"><Clock3 size={12}/>{time(event.video.released!)}{event.time<today.getTime()&&event.video.released!.includes('T')&&<small>Released</small>}</span></span><ChevronRight size={15}/></button></div>;})}
+      </div></div>
+      <aside className="cal-agenda" aria-label="Release agenda">
+        <div className="cal-agenda-heading">
+          <div>
+            <h3>{selected?(sameMonth&&day===today.getDate()?'Today':selected.toLocaleDateString(undefined,{weekday:'long'})):'This month'}</h3>
+            <p>{selected?selected.toLocaleDateString(undefined,{month:'long',day:'numeric'}):monthTitle}
+              <span className="cal-agenda-count"> · {agenda.length} {agenda.length===1?'release':'releases'}</span>
+            </p>
+          </div>
+          {day!==undefined&&<button className="cal-text-action" onClick={()=>setDay(undefined)}>View month</button>}
+        </div>
+        <div className="cal-agenda-scroll" ref={agendaList}><div className="cal-agenda-list" aria-live="polite">
+          {agenda.map((event,index)=>{
+            const showDate=day===undefined&&(index===0||agenda[index-1].day!==event.day);
+            const {meta,video}=event;
+            return <div key={meta.type+':'+meta.id+':'+video.id}>
+              {showDate&&<div className="cal-agenda-date">
+                {new Date(month.getFullYear(),month.getMonth(),event.day).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}
+              </div>}
+              <button className="cal-agenda-item" onClick={()=>onOpen(meta,video.id)}>
+                <Artwork meta={meta}/>
+                <span className="cal-agenda-copy">
+                  <strong>{meta.name}</strong>
+                  <span>{releaseKind(meta,video)}</span>
+                  {meta.type!=='movie'&&<small>{video.title||video.name||'Episode'}</small>}
+                  {(meta.type!=='movie'||video.released?.includes('T'))&&<span className="cal-agenda-time">
+                    <Clock3 size={12}/>{time(video.released!)}{video.released?.includes('T')&&event.time<today.getTime()&&<small>Released</small>}
+                  </span>}
+                </span>
+                <ChevronRight size={15}/>
+              </button>
+            </div>;
+          })}
         {!agenda.length&&<div className="cal-agenda-empty">
           <CalendarDays size={24}/>
           <h4>{events.length&&selected?'No releases this day':'No releases this month'}</h4>
           <p>{events.length&&selected?'Select another date or view all releases this month.':library.length?'New dates for your saved titles will appear here when announced.':'Save a title to follow its release dates here.'}</p>
           {first?<button className="cal-text-action" onClick={()=>reveal(releaseDate(first.released!))}>Next release · {relative(releaseDate(first.released!))} <ChevronRight size={14}/></button>:null}
         </div>}
-        </div>
+        </div></div>
       </aside></div>
     </section>
-    {!!library.length&&<details className="cal-tracking"><summary><span><h2>Tracked titles</h2><small>{library.length} in your library · {upcoming.length} with upcoming dates</small></span><ChevronDown size={19}/></summary><div className="cal-tracked-list">{tracked.map(({meta,next,last})=>{return <div className="cal-tracked-title" key={meta.type+':'+meta.id}><button className="cal-tracked-name" onClick={()=>onOpen(meta)}><Artwork meta={meta}/><span><strong>{meta.name}</strong><small>{next?releaseKind(meta,next):mediaType(meta)}</small></span></button><div className="cal-tracked-date">{next?<><button className="cal-text-action" onClick={()=>reveal(releaseDate(next.released!))}>{dateLabel(releaseDate(next.released!))}<ArrowUpRight size={13}/></button><small>{time(next.released!)}{next.released!.includes('T')&&' · local time'}</small></>:<><span>{meta.type==='movie'&&last?'Released '+dateLabel(releaseDate(last.released!)):meta.metadataError?'Update unavailable':!meta.metadataFetchedAt&&syncing?'Loading release dates…':'Date not announced'}</span><small>{meta.metadataError||(meta.type==='movie'&&last?'Original release date':last?'Latest known: '+dateLabel(releaseDate(last.released!)):'Waiting for a published release date')}</small></>}</div></div>;})}</div></details>}
-    <p className="cal-provider-note">Dates come from your metadata providers and use your device’s timezone. Schedules can change. Only announced dates are shown.</p>
+    <dialog className="cal-tracking" ref={tracking} aria-labelledby="tracking-title"
+      onCancel={event=>{event.preventDefault();tracking.current?.close();}}
+      onClose={()=>setShowTitles(false)} onClick={event=>{if(event.target===event.currentTarget)tracking.current?.close();}}>
+      <div>
+        <header><div><h2 id="tracking-title">Tracked titles</h2>
+          <p>{library.length} in your library · {upcoming.length} with upcoming dates</p></div>
+          <button autoFocus className="icon-button" aria-label="Close tracked titles" onClick={()=>tracking.current?.close()}><X size={20}/></button>
+        </header>
+        <p className="cal-provider-note">Dates come from your metadata providers. Times use your local timezone and schedules can change.</p>
+        <div className="cal-tracked-list">{showTitles&&tracked.map(({meta,next,last})=>
+          <div className="cal-tracked-title" key={meta.type+':'+meta.id}>
+            <button className="cal-tracked-name" onClick={()=>{tracking.current?.close();onOpen(meta);}}>
+              <Artwork meta={meta}/><span><strong>{meta.name}</strong><small>{next?releaseKind(meta,next):mediaType(meta)}</small></span>
+            </button>
+            <div className="cal-tracked-date">{next?<><button className="cal-text-action"
+              onClick={()=>{tracking.current?.close();reveal(releaseDate(next.released!));}}>
+              {dateLabel(releaseDate(next.released!))}<ArrowUpRight size={13}/>
+            </button>
+            {next.released?.includes('T')&&<small>{time(next.released)} · local time</small>}</>:<>
+              <span>{meta.type==='movie'&&last?'Released '+dateLabel(releaseDate(last.released!)):meta.metadataError?'Update unavailable':!meta.metadataFetchedAt&&syncing?'Loading release dates…':'Date not announced'}</span>
+              <small>{meta.metadataError||(meta.type==='movie'&&last?'Original release date':last?'Latest known: '+dateLabel(releaseDate(last.released!)):'Waiting for a published release date')}</small>
+            </>}</div>
+          </div>)}
+        </div>
+      </div>
+    </dialog>
     </>}
   </div>;
 }
