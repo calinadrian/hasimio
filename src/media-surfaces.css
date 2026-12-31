@@ -94,7 +94,8 @@
 /* A short comparison row on the title. No selection is made until a tier opens Sources. */
 .source-overview{margin-top:10px;container:tiers / inline-size}
 .quality-heading{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.quality-heading h3{margin:0;font:700 18px/1.35 var(--h-font-display);letter-spacing:-.025em}
+/* Equal visual weight for the three sections inside More Info. Discover shelf titles stay unchanged. */
+.quality-heading h3,:root .detail-content :is(.quality-heading,.people-heading) h3,:root .detail-content>.media-shelf .row-heading h3{margin:0;font:700 18px/1.35 var(--h-font-display);letter-spacing:-.025em}
 .source-overview-options{
   display:grid;grid-template-columns:repeat(var(--quality-count),minmax(0,1fr));
   max-width:calc(var(--quality-count) * 220px);gap:8px

@@ -674,11 +674,11 @@ export default function Achievements({
         </optgroup>
       </select>
       <div className="ach-segmented ach-layout" role="group" aria-label="Achievement layout">
-        <button type="button" aria-label="Cards" title="Cards" aria-pressed={prefs.layout==='compact'} onClick={()=>updateLayout('compact')}>
-          <LayoutGrid size={17} aria-hidden="true"/><span>Cards</span>
-        </button>
         <button type="button" aria-label="Timelines" title="Timelines" aria-pressed={prefs.layout==='timelines'} onClick={()=>updateLayout('timelines')}>
           <Rows3 size={17} aria-hidden="true"/><span>Timelines</span>
+        </button>
+        <button type="button" aria-label="Cards" title="Cards" aria-pressed={prefs.layout==='compact'} onClick={()=>updateLayout('compact')}>
+          <LayoutGrid size={17} aria-hidden="true"/><span>Cards</span>
         </button>
       </div>
     </div>

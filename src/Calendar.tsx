@@ -155,23 +155,28 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
         {Array.from({length:count},(_,index)=>{
           const number=index+1,date=new Date(month.getFullYear(),month.getMonth(),number);
           const isToday=sameMonth&&number===today.getDate(),weekend=date.getDay()===0||date.getDay()===6;
-          const releases=events.filter(event=>event.day===number),feature=releases[0];
+          const releases=events.filter(event=>event.day===number),feature=releases[0],multiple=releases.length>1;
           const summary=releases.map(event=>event.meta.name+' · '+episodeLabel(event.meta,event.video)).join('\n');
-          return <button className={'cal-day'+(weekend?' cal-weekend':'')+(isToday?' cal-today':'')+(day===number?' cal-selected':'')+(feature?' has-release':'')}
+          return <button className={'cal-day'+(weekend?' cal-weekend':'')+(isToday?' cal-today':'')+(day===number?' cal-selected':'')+(feature?' has-release':'')+(multiple?' cal-day-multiple':'')}
             key={number} data-calendar-day={number} title={summary||undefined}
             tabIndex={day===number||(day===undefined&&number===(sameMonth?today.getDate():1))?0:-1}
             aria-current={isToday?'date':undefined} aria-pressed={day===number}
-            aria-label={date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+', '+releases.length+' '+(releases.length===1?'release':'releases')+(feature?', '+feature.meta.name:'')}
+            aria-label={date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+', '+releases.length+' '+(releases.length===1?'release':'releases')+(feature?', '+releases.map(event=>event.meta.name+' '+episodeLabel(event.meta,event.video)).join('; '):'')}
             onClick={()=>{setDay(number);if(matchMedia('(max-width:760px)').matches)revealAgenda();}}
             onKeyDown={event=>navigateDay(event,number)}>
-            {feature&&<Landscape meta={feature.meta}/>}
+            {feature&&!multiple&&<Landscape meta={feature.meta}/>}
             <span className="cal-day-top">
               <span className="cal-day-number">{number}</span>
-              {releases.length>1?<span className="cal-day-count">+{releases.length-1}</span>
+              {multiple?<span className="cal-day-release-count">{releases.length} releases</span>
                 :feature?.video.episode!=null&&<span className="cal-episode">E{feature.video.episode}</span>}
             </span>
             {feature&&<>
-              <span className="cal-event-copy">{feature.meta.name}</span>
+              {multiple?<span className={'cal-day-releases'+(releases.length>4?' cal-day-crowded':'')} data-release-count={releases.length} style={{'--release-rows':releases.length} as CSSProperties}>
+                {releases.map(({meta,video})=><span className="cal-day-release" key={meta.type+':'+meta.id+':'+video.id}>
+                  <Landscape meta={meta}/><strong>{meta.name}</strong>
+                  {video.episode!=null&&<small>E{video.episode}</small>}
+                </span>)}
+              </span>:<span className="cal-event-copy">{feature.meta.name}</span>}
               <span className="cal-day-dots" aria-hidden="true">{releases.slice(0,3).map((_,i)=><i key={i}/>)}</span>
             </>}
           </button>;

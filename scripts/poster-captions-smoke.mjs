@@ -110,7 +110,7 @@ const win=new BrowserWindow({show:false,width:1050,height:850,webPreferences:{ba
   await page.mouse.move(0,0);
   if(tv){
     const badge=savedCard.locator('.saved-mark');
-    assert.equal(await badge.count(),1);
+    assert.equal(await badge.count(),1);assert.equal(await badge.locator(".lucide-bookmark").count(),1);
     const resting=await badge.boundingBox();
     await savedCard.hover();assert.equal(await badge.evaluate(el=>getComputedStyle(el).opacity),'1');
     await page.keyboard.press('Tab');await savedCard.focus();assert.deepEqual(await badge.boundingBox(),resting);
@@ -128,7 +128,7 @@ const win=new BrowserWindow({show:false,width:1050,height:850,webPreferences:{ba
       await savedCard.scrollIntoViewIfNeeded();await page.waitForTimeout(300);
       await action.waitFor();assert.equal(await savedCard.locator('.saved-mark').count(),0,'one control, no duplicate status badge');
       assert.equal(await action.evaluate(el=>getComputedStyle(el).opacity),'1');
-      assert(await check.isVisible());assert(!(await dots.isVisible()));
+      assert(await check.isVisible());assert.equal(await check.locator('xpath=self::*[contains(@class,"lucide-bookmark")]').count(),1);assert(!(await dots.isVisible()));
       const resting=await action.boundingBox(),art=await savedCard.locator('.poster-image').boundingBox();
       assert.equal(resting.width,resting.height);assert.equal(resting.width,captions?30:32);assert.equal(Math.round(art.x+art.width-resting.x-resting.width),8);
       async function capture(name){const bounds=await slot.boundingBox();const rect={x:Math.floor(bounds.x),y:Math.floor(bounds.y),width:Math.ceil(bounds.width),height:Math.ceil(bounds.height)};
@@ -136,9 +136,10 @@ const win=new BrowserWindow({show:false,width:1050,height:850,webPreferences:{ba
         assert(payload.length>100);await writeFile(path.join(proof,name),Buffer.from(payload,'base64'));}
       if(!captions)await capture('red-poster-rest.png');
       await savedCard.hover({position:{x:Math.round(art.width/2),y:Math.round(art.height/2)}});
-      assert.deepEqual(await action.boundingBox(),resting);assert(await check.isVisible());assert(!(await dots.isVisible()));
+      assert.deepEqual(await action.boundingBox(),resting);assert(await check.isVisible());assert.equal(await check.locator('xpath=self::*[contains(@class,"lucide-bookmark")]').count(),1);assert(!(await dots.isVisible()));
       await action.hover();await page.waitForTimeout(300);
       assert.deepEqual(await action.boundingBox(),resting);assert(!(await check.isVisible()));assert(await dots.isVisible());
+      const center=await dots.evaluate(svg=>{const b=svg.parentElement.getBoundingClientRect(),r=svg.getBoundingClientRect();return [r.x+r.width/2-b.x-b.width/2,r.y+r.height/2-b.y-b.height/2,r.width,r.height]});assert(center.slice(0,2).every(v=>Math.abs(v)<.05));assert.deepEqual(center.slice(2),[18,18]);
       const style=await action.evaluate(el=>{const s=getComputedStyle(el);return {border:s.borderTopColor,width:s.borderTopWidth,shadow:s.boxShadow,outline:s.outlineStyle,bg:s.backgroundColor,fg:s.color}});
       assert.equal(style.width,'1px');assert.notEqual(style.border,'rgba(0, 0, 0, 0)');assert.equal(style.shadow,'none');assert.equal(style.outline,'none');
       assert.equal(style.bg,'rgb(225, 38, 66)');assert.equal(style.fg,'rgb(255, 255, 255)');
@@ -151,11 +152,11 @@ const win=new BrowserWindow({show:false,width:1050,height:850,webPreferences:{ba
       assert.equal(await menu.getByRole('menuitemcheckbox',{name:'Remove from library'}).getAttribute('aria-checked'),'true');
       assert.equal(await menu.getByRole('menuitemcheckbox',{name:'Mark as watched'}).getAttribute('aria-checked'),'false');
       await page.keyboard.press('Escape');await menu.waitFor({state:'detached'});assert(await action.evaluate(el=>el===document.activeElement));
-      console.log('PASS saved check and ellipsis: identical bounds '+JSON.stringify(resting)+', fine adaptive border '+style.border+', keyboard ring, menu both actions; captions '+(captions?'ON':'OFF'));
+      console.log('PASS saved bookmark and ellipsis: identical bounds '+JSON.stringify(resting)+', fine adaptive border '+style.border+', keyboard ring, menu both actions; captions '+(captions?'ON':'OFF'));
     }
     await action.click();await menu.getByRole('menuitemcheckbox',{name:'Mark as watched'}).click();await action.click();
     assert.equal(await menu.getByRole('menuitemcheckbox',{name:'Mark as unwatched'}).getAttribute('aria-checked'),'true');
-    await menu.getByRole('menuitemcheckbox',{name:'Remove from library'}).click();assert(!(await action.evaluate(el=>el.classList.contains('pinned-saved-action'))));
+    await menu.getByRole('menuitemcheckbox',{name:'Remove from library'}).click();assert(!(await action.evaluate(el=>el.classList.contains('pinned-saved-action'))));assert(await action.evaluate(el=>el.classList.contains('pinned-watched-action')));await page.mouse.move(0,0);await page.locator('#before').focus();assert(await action.locator('.poster-watched-glyph.lucide-check').isVisible());
     await action.click();await menu.getByRole('menuitemcheckbox',{name:'Add to Watch later'}).click();assert(await action.evaluate(el=>el.classList.contains('pinned-saved-action')));
     assert.equal(await page.evaluate(()=>window.openedSaved),undefined,'quick action must not open details');
   }

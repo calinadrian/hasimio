@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {cardMenuPosition,finishedTag,peekLine,shortEpisode,timeLeft} from './Poster';
+import {cardMenuPosition,finishedTag,posterActionStatus,peekLine,shortEpisode,timeLeft} from './Poster';
 
 describe('poster card info line',()=>{
   it('says how long is left in words',()=>{
@@ -39,5 +39,18 @@ describe('card dropdown menu positioning',()=>{
   });
   it('flips above the trigger when near the bottom of the viewport',()=>{
     expect(cardMenuPosition({top:720,bottom:752,right:500},{width:1280,height:800},208,96)).toEqual({top:618,left:292});
+  });
+});
+
+
+describe('poster status action',()=>{
+  it('distinguishes Watch later from watched, with both independent states available',()=>{
+    expect(posterActionStatus(true,false,true,true,true)).toBe('watch-later');
+    expect(posterActionStatus(false,true,true,true,true)).toBe('watched');
+    expect(posterActionStatus(true,true,true,true,true)).toBe('watch-later');
+    expect(posterActionStatus(true,true,false,true,true)).toBe('watched');
+    expect(posterActionStatus(false,false,true,true,true)).toBeUndefined();
+    expect(posterActionStatus(true,true,true,false,true)).toBe('watched');
+    expect(posterActionStatus(true,true,true,false,false)).toBeUndefined();
   });
 });

@@ -1,9 +1,12 @@
 /* The window and the desktop browser share a navigation rail. Phone and
    television entry points keep their own navigation and stage layouts. */
 .desktop-layout {
-  --sidebar-width:clamp(204px,15.75vw,244px);
+  --expanded-sidebar-width:clamp(204px,15.75vw,244px);
+  --compact-sidebar-width:78px;
+  --sidebar-width:var(--expanded-sidebar-width);
   --gutter:clamp(24px,2.4vw,48px);
   --topbar:84px;
+  --rail-icon-lane:49px;
   --desktop-line:#ffffff17;
   --desktop-muted:#abaeb4;
   --desktop-chrome:#141518;
@@ -24,34 +27,41 @@
 }
 [data-appearance=oled] .desktop-layout{--desktop-chrome:#0a0a0b;--desktop-control:#ffffff10}
 [data-panel-corners=square] .desktop-layout{--desktop-round:2px}
-.desktop-layout.rail-compact{--sidebar-width:78px}
-.desktop-layout>main{min-width:0;margin-left:var(--sidebar-width)}
+.desktop-layout[data-rail-collapsed=true]{--sidebar-width:var(--compact-sidebar-width)}
+.desktop-layout>main{min-width:0;margin-left:var(--sidebar-width);transition:margin-left .2s cubic-bezier(.2,.8,.2,1)}
+/* While Discover's edge moves, lay out the wider content once and reveal it
+   via translation only: never stretch the posters, text or controls. The
+   viewport clips the extra right-hand content until the rail is finished. */
+.desktop-layout>main[data-page=Discover]{transition:none;--discover-row-reference:calc(100vw - var(--expanded-sidebar-width) - 2*var(--gutter))}
+.desktop-layout[data-rail-moving]{overflow-x:clip}
+.desktop-layout[data-rail-moving]>main[data-page=Discover]{margin-left:var(--compact-sidebar-width);transform-origin:left top}
+.desktop-layout[data-rail-moving] .desktop-rail{transition:none}
 .desktop-layout>main>.page-content{overflow-x:clip;padding-top:8px}
 .desktop-layout>main>.page-content.after-billboard{margin-top:0;padding-top:0}
 .desktop-layout>main>.page-content:not(.after-billboard)>.media-shelf:first-of-type{margin-top:8px}
 .desktop-layout>main>.page-content.after-billboard>.media-shelf:first-of-type{margin-top:30px}
 .desktop-layout .desktop-rail{
   position:fixed;left:0;top:0;bottom:0;z-index:16;
-  width:var(--sidebar-width);display:flex;flex-direction:column;
+  width:var(--sidebar-width);display:flex;flex-direction:column;transition:width .2s cubic-bezier(.2,.8,.2,1);
   background:linear-gradient(165deg,#ffffff06,transparent 45%),var(--desktop-chrome);border-right:1px solid var(--desktop-line);padding:0 14px;
 }
 .hasimio-desktop-chrome:not(.hasimio-window-fullscreen) .desktop-rail{top:32px}
-.desktop-rail .rail-brand{height:var(--topbar);display:flex;align-items:center;justify-content:space-between;flex:none;padding-inline:8px 0}
-.rail-brand a{display:flex;gap:9px;align-items:center;font:800 24px/1 'Manrope Variable',sans-serif;letter-spacing:-1.1px;color:#f6f6f6}
+.desktop-rail .rail-brand{height:calc((var(--topbar) + 40px)/2 + 8px);display:flex;align-items:flex-start;justify-content:flex-start;flex:none;gap:8px;padding:calc((var(--topbar) - 40px)/2) 0 0;overflow:hidden}
+.rail-brand a{display:flex;gap:7px;align-items:center;flex:1;min-width:0;height:40px;padding-left:calc((var(--rail-icon-lane) - 26px)/2);overflow:hidden;white-space:nowrap;font:800 22px/1 'Manrope Variable',sans-serif;letter-spacing:-1.1px;color:#f6f6f6}.rail-brand .brand-mark{width:26px;height:26px}
 .brand-mark{flex:none;color:#f5f5f6}
 .brand-mark path:first-child{opacity:.72}
 .rail-brand a:hover .brand-mark{filter:drop-shadow(0 0 7px #ffffff55)}
 .rail-toggle,.view-heading button,.spotlight-heading button{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;color:var(--desktop-muted);border-radius:8px}
 .rail-toggle:hover,.view-heading button:hover,.spotlight-heading button:hover{background:var(--h-hover);color:var(--h-hover-ink)}
-.desktop-rail .top-nav{display:flex;flex-direction:column;align-items:stretch;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;gap:28px;padding:14px 0;margin:0}
+.desktop-rail .top-nav{display:flex;flex-direction:column;align-items:stretch;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;gap:14px;padding:2px 0;margin:0}
 .desktop-rail .top-nav::-webkit-scrollbar,.spotlight-choices::-webkit-scrollbar{display:none}
-.rail-section{display:grid;gap:4px}
+.rail-section{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;position:relative}
 .rail-section:last-child{margin-top:auto}
-.rail-caption{color:#95959e;padding:0 14px 7px;letter-spacing:.15em;text-transform:uppercase;font-size:11px;font-weight:650}
+.rail-caption{display:none}.rail-section+.rail-section::before{content:"";position:absolute;top:-7px;left:0;right:0;border-top:1px solid var(--desktop-line);pointer-events:none}
 .rail-section:last-child .rail-caption{display:none}
 :root[data-appearance] .desktop-rail .top-nav .nav-item{
   width:100%;display:flex;align-items:center;gap:13px;
-  padding:0 14px;min-height:46px;font-size:15px;letter-spacing:-.01em;
+  padding:0 4px 0 calc((var(--rail-icon-lane) - 20px)/2);min-height:46px;font-size:15px;letter-spacing:-.01em;overflow:hidden;
   color:#bdbdc4;border-radius:12px;font-weight:520;
 }
 :root .desktop-rail .top-nav .nav-item:focus-visible{outline-offset:-2px}
@@ -67,7 +77,7 @@
 }
 .desktop-rail .nav-item small{margin-left:auto;background:#ffffff0d;padding:3px 7px;color:inherit;border-radius:7px;font-size:12px;font-variant-numeric:tabular-nums}
 .desktop-rail .profile-menu{padding:14px 0 18px;border-top:1px solid var(--desktop-line)}
-:root .desktop-rail .profile-menu-button{width:100%;gap:11px;padding:8px 4px;min-height:50px;color:var(--desktop-muted);text-align:left}
+:root .desktop-rail .profile-menu-button{width:100%;gap:11px;padding:8px 4px 8px calc((var(--rail-icon-lane) - 36px)/2);height:52px;min-height:52px;overflow:hidden;color:var(--desktop-muted);text-align:left}
 :root .desktop-rail .profile-menu-button:hover,.desktop-rail .profile-menu.open .profile-menu-button{background:var(--h-hover);color:var(--h-hover-ink)}
 .desktop-rail .profile-menu-button .profile-avatar{width:36px;height:36px;font-size:16px;flex:none;opacity:1;box-shadow:inset 0 1px 5px #ffffff35,0 0 0 1px #ffffff2b}
 .desktop-rail .profile-menu-list{
@@ -78,13 +88,15 @@
 .desktop-rail .profile-menu-list button>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:90px}
 .desktop-rail .profile-menu-list .profile-menu-version{letter-spacing:.02em}
 .rail-profile-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--h-text);font-size:14px;font-weight:650}
-.rail-profile-name small{display:block;color:var(--desktop-muted);font-size:12px;font-weight:450;line-height:1.35;margin-top:3px;white-space:normal;overflow-wrap:anywhere}
-.rail-compact .rail-brand{flex-direction:column;height:auto;padding:21px 0 0;gap:14px}
-.rail-compact :is(.rail-caption,.rail-brand span,.nav-item span,.nav-item small,.rail-profile-name,.profile-menu-button>svg){display:none}
-.rail-compact .top-nav{gap:16px}
-.rail-compact .rail-section+.rail-section{border-top:1px solid var(--desktop-line);padding-top:16px}
-:root[data-appearance] .rail-compact .desktop-rail .top-nav .nav-item,
-:root .rail-compact .desktop-rail .profile-menu-button{padding:0;justify-content:center}
+.rail-profile-name small{display:block;color:var(--desktop-muted);font-size:12px;font-weight:450;line-height:1.35;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The icon lane has a fixed centre at 38.5px (14px rail inset + 49/2).
+   Only the rail's right edge and labels animate. Both states share rows,
+   separators and profile geometry, so no navigation icon ever moves. */
+
+.desktop-rail :is(.rail-toggle,.rail-brand a,.profile-menu-button):focus-visible{outline-offset:-2px}
+.desktop-rail .nav-item>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desktop-rail :is(.rail-brand a>span,.nav-item>span,.nav-item>small,.rail-profile-name,.profile-menu-button>svg){opacity:1;visibility:visible;transition:opacity .15s ease .035s,visibility 0s}
+[data-rail-collapsed=true] .desktop-rail :is(.rail-brand a>span,.nav-item>span,.nav-item>small,.rail-profile-name,.profile-menu-button>svg){opacity:0;visibility:hidden;transition:opacity .075s ease,visibility 0s linear .075s;pointer-events:none}
 
 /* Primary navigation and search stay available as the page scrolls. */
 :root[data-appearance] .desktop-layout>main>.topbar,
@@ -239,6 +251,15 @@
 .desktop-layout .discover-section:first-child{margin-top:28px;padding:0;border:0}
 .desktop-layout .discover-section h2{font-size:25px}
 .desktop-layout .page-content>.media-shelf .ranked-row{grid-auto-columns:calc((100% - (var(--cards) - 1)*var(--card-gap))/var(--cards))}
+/* Home carousels keep the chosen density at the expanded-rail reference
+   width. A collapsed rail exposes more titles, rather than enlarging the
+   cards and making every shelf taller. Search/library grids stay responsive. */
+.desktop-layout>main[data-page=Discover]>.page-content>.media-shelf .poster-row:not(.wrap){
+  grid-auto-columns:calc((var(--discover-row-reference) - (var(--cards) - 1)*var(--card-gap))/var(--cards));
+}
+.desktop-layout>main[data-page=Discover]>.page-content>.media-shelf .poster-row.wide-row:not(.wrap){
+  grid-auto-columns:calc((var(--discover-row-reference) - (var(--columns) - 1)*var(--card-gap))/var(--columns));
+}
 .desktop-layout .poster-card.ranked{padding:0}
 .desktop-layout .poster-card.ranked>.rank-number{
   top:0;left:0;bottom:auto;z-index:2;padding:7px 12px;border-radius:10px 0 10px 0;
@@ -251,7 +272,7 @@
 }
 @media(max-height:740px){
   .desktop-layout{--topbar:68px;--spotlight-height:328px}
-  .desktop-rail .top-nav{gap:18px;padding:6px 0}
+  .desktop-rail .top-nav{gap:14px;padding:2px 0}
   :root[data-appearance] .desktop-rail .top-nav .nav-item{min-height:40px}
   .desktop-rail .profile-menu{padding:8px 0}
   .desktop-spotlight .hero.billboard .hero-title h1{font-size:42px}
@@ -288,12 +309,12 @@
   .desktop-layout .search kbd{display:none}
 }
 @media(max-width:900px){
-  .desktop-layout:not(.rail-compact) .desktop-spotlight .hero.billboard .hero-shade{background:linear-gradient(0deg,#060608ee,transparent 85%)}
-  .desktop-layout:not(.rail-compact) .desktop-spotlight .hero.billboard .hero-content{width:92%}
-  .desktop-layout:not(.rail-compact) .desktop-spotlight .hero.billboard .hero-keyart{right:4%}
-  .desktop-layout:not(.rail-compact) .spotlight-list{position:absolute;top:14px;right:14px;height:auto;width:auto;margin:0}
-  .desktop-layout:not(.rail-compact) .spotlight-heading button{background:#121214ba;color:#fff;width:40px;height:40px}
-  .desktop-layout:not(.rail-compact) :is(.spotlight-heading h2,.spotlight-choices){display:none}
+  .desktop-layout:not([data-rail-collapsed=true]) .desktop-spotlight .hero.billboard .hero-shade{background:linear-gradient(0deg,#060608ee,transparent 85%)}
+  .desktop-layout:not([data-rail-collapsed=true]) .desktop-spotlight .hero.billboard .hero-content{width:92%}
+  .desktop-layout:not([data-rail-collapsed=true]) .desktop-spotlight .hero.billboard .hero-keyart{right:4%}
+  .desktop-layout:not([data-rail-collapsed=true]) .spotlight-list{position:absolute;top:14px;right:14px;height:auto;width:auto;margin:0}
+  .desktop-layout:not([data-rail-collapsed=true]) .spotlight-heading button{background:#121214ba;color:#fff;width:40px;height:40px}
+  .desktop-layout:not([data-rail-collapsed=true]) :is(.spotlight-heading h2,.spotlight-choices){display:none}
 }
 @media(max-width:760px){
   /* Match the phone tab bar even during the resize event before React renders. */

@@ -1752,7 +1752,7 @@ export type AchievementPrefs={layout:AchievementLayout;orderModes:Record<string,
 export function loadAchievementPrefs():AchievementPrefs{
   try{
     const parsed=JSON.parse(profileStorage.getItem(PREFS_KEY)??'null');
-    const layout:AchievementLayout=parsed?.layout==='timelines'?'timelines':'compact';
+    const layout:AchievementLayout=parsed?.layout==='compact'?'compact':'timelines';
     const orderModes:Record<string,AchievementOrderMode>={};
     if(parsed?.orderModes&&typeof parsed.orderModes==='object'){
       for(const [id,mode] of Object.entries(parsed.orderModes)){
@@ -1761,7 +1761,7 @@ export function loadAchievementPrefs():AchievementPrefs{
     }
     return {layout,orderModes};
   }catch{
-    return {layout:'compact',orderModes:{}};
+    return {layout:'timelines',orderModes:{}};
   }
 }
 

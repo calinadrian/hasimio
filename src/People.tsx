@@ -98,7 +98,7 @@ function PeopleList({people,onSelect,heading,skeleton=false}:{people:Person[];on
       if(!target)return;
       event.preventDefault();event.stopPropagation();
       target.focus({preventScroll:true});target.scrollIntoView({block:'nearest',inline:'nearest'});
-    }}>{skeleton?[0,1,2,3,4,5].map(index=><span key={index} className="person-skeleton" aria-hidden="true"><span className="person-avatar"/><span><i/><i/></span></span>):people.map(person=><PersonButton key={person.id} person={person} onSelect={onSelect} photo={photos[person.id]}/>)}</div></>;
+    }}>{skeleton?[0,1,2,3,4,5,6,7].map(index=><span key={index} className="person-skeleton" aria-hidden="true"><span className="person-avatar"/><span><i/><i/></span></span>):people.map(person=><PersonButton key={person.id} person={person} onSelect={onSelect} photo={photos[person.id]}/>)}</div></>;
 }
 export function ActorSearch({query,onSelect}:{query:string;onSelect:(person:Person)=>void}){
   const {data,error,loading}=usePeople('search?q='+encodeURIComponent(query),250);

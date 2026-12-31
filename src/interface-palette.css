@@ -129,11 +129,21 @@ html:root[data-palette] select option::checkmark{color:inherit}
  * The saved-state ink is important in the older poster styles; override it
  * only while interacting so the glyph is legible on the actual hover fill. */
 html:root[data-palette] .poster-slot .poster-action:hover:not(:disabled),
+html:root[data-palette] .poster-slot .poster-save:focus-visible:not(:disabled),
 html:root[data-palette] .poster-slot.is-menu-open .poster-save:not(:disabled){
  background:var(--brand-button-hover);color:var(--brand-on-button-hover)!important;
  /* Fine, adaptive separation from similarly colored poster artwork. This is
     the existing 1px border, not an extra outline or a drop shadow. */
  border-color:#ffffff55;border-color:color-mix(in srgb,var(--brand-on-button-hover) 36%,transparent);box-shadow:none
+}
+/* Mouse-over anywhere on the poster also reveals its menu circle. Match
+ * other buttons at that point, not just when the pointer reaches the circle.
+ * Do not change the pinned idle state or a touch device's persistent badges. */
+@media(hover:hover){
+ html:root[data-palette] .poster-slot:hover .poster-save:not(:disabled){
+  background:var(--brand-button-hover);color:var(--brand-on-button-hover)!important;
+  border-color:#ffffff55;border-color:color-mix(in srgb,var(--brand-on-button-hover) 36%,transparent);box-shadow:none
+ }
 }
 html:root[data-palette] .poster-slot .poster-action:hover:not(:focus-visible){outline:none}
 html[data-palette] .wide-card .poster-meta,html[data-palette] .wide-card>strong{color:var(--brand-art-text)}

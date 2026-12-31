@@ -1,6 +1,7 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {flushSync} from 'react-dom';
 import {BarChart3,Bookmark,CalendarDays,ChevronsUpDown,Compass,MonitorSmartphone,PanelLeft,Puzzle,Settings,Trophy,Tv,Users} from 'lucide-react';
-import {currentProfile,requestProfilePicker} from './profile-storage';
+import {currentProfile,requestProfilePicker,profileStorage} from './profile-storage';
 import {deviceSync} from './device-sync';
 
 const sections=[
@@ -18,18 +19,69 @@ export function BrandMark(){
   </svg>;
 }
 
-export function DesktopRail({count,collapsed,onToggle,...props}:NavProps&{count:number;collapsed:boolean;onToggle:()=>void}){
+export function DesktopRail({count,...props}:NavProps&{count:number}){
   const {page,onNavigate}=props;
-  return <aside className="desktop-rail">
+  // The navigation state belongs to this small component. Toggling it must
+  // not re-render hundreds of Discover posters or recalculate their metadata.
+  const [collapsed,setCollapsed]=useState(()=>{
+    try{const saved=profileStorage.getItem('hasimio:collapse-navigation');if(saved!==null)return saved==='true';}catch{/* Unavailable storage must not block startup. */}
+    return window.innerWidth<1040;
+  });
+  const railRef=useRef<HTMLElement>(null);
+  const motion=useRef<{rail:Animation;main:Animation}|null>(null);
+  const stopMotion=()=>{
+    const pair=motion.current;motion.current=null;pair?.rail.cancel();pair?.main.cancel();
+    const shell=railRef.current?.parentElement;if(shell)delete shell.dataset.railMoving;
+  };
+  useLayoutEffect(()=>{const shell=railRef.current?.parentElement;if(shell)shell.dataset.railCollapsed=String(collapsed);},[collapsed]);
+  useLayoutEffect(()=>{if(page!=='Discover')stopMotion();},[page]);
+  useLayoutEffect(()=>{
+    const shell=railRef.current?.parentElement;
+    const resize=()=>stopMotion();window.addEventListener('resize',resize);
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');reduced.addEventListener('change',resize);
+    return()=>{window.removeEventListener('resize',resize);reduced.removeEventListener('change',resize);stopMotion();if(shell){delete shell.dataset.railCollapsed;delete shell.dataset.railMoving;}};
+  },[]);
+  function onToggle(){
+    const next=!collapsed;
+    try{profileStorage.setItem('hasimio:collapse-navigation',String(next));}catch{/* Keep the choice for this session. */}
+    const rail=railRef.current,shell=rail?.parentElement,main=shell?.querySelector<HTMLElement>(':scope > main');
+    if(page!=='Discover'||!rail||!shell||!main||!main.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){stopMotion();setCollapsed(next);return;}
+    // Keep the wider layout throughout the motion, with the viewport clipping
+    // its right edge. Translation is compositor-only and does not scale cards.
+    // Collapse reveals extra content; expansion commits the narrow width once
+    // at the end, while the icon lane keeps its precise fixed coordinates.
+    const oldRail=rail.getBoundingClientRect().width;
+    stopMotion();shell.dataset.railMoving='true';
+    flushSync(()=>setCollapsed(next));
+    const base=main.getBoundingClientRect(),newRail=rail.getBoundingClientRect().width;
+    if(!base.width||Math.abs(oldRail-newRail)<.5){delete shell.dataset.railMoving;return;}
+    const timing:KeyframeAnimationOptions={duration:200,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'};
+    const pair={rail:rail.animate([{width:oldRail+'px'},{width:newRail+'px'}],timing),main:main.animate([
+      {transform:`translateX(${oldRail-base.x}px)`},
+      {transform:`translateX(${newRail-base.x}px)`}
+    ],timing)};
+    // Use one animation clock so the content's left edge and the rail agree.
+    const clock=document.timeline.currentTime;if(typeof clock==='number'){pair.rail.startTime=clock;pair.main.startTime=clock;}
+    motion.current=pair;
+    void Promise.allSettled([pair.rail.finished,pair.main.finished]).then(()=>{
+      if(motion.current!==pair)return;motion.current=null;
+      // Remove the animated transform and commit the final content width in
+      // the same task so the last expanded frame never jumps back left.
+      delete shell.dataset.railMoving;pair.rail.cancel();pair.main.cancel();
+    });
+  }
+  return <aside ref={railRef} className="desktop-rail">
     <div className="rail-brand">
       <a href="#" aria-label="Hasimio home" onClick={event=>{event.preventDefault();onNavigate('Discover');}}>
         <BrandMark/><span>hasimio</span>
       </a>
-      <button className="rail-toggle" aria-label={collapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!collapsed} title={collapsed?'Expand navigation':'Collapse navigation'} onClick={onToggle}><PanelLeft size={18}/></button>
     </div>
     <nav className="top-nav" aria-label="Main">
-      {sections.map(({label,pages})=><div className="rail-section" key={label}>
+      {sections.map(({label,pages})=><div className="rail-section" role="group" aria-label={label} key={label}>
         <span className="rail-caption">{label}</span>
+        {label==='Manage'&&<button className="nav-item rail-toggle" aria-label={collapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!collapsed} title={collapsed?'Expand':'Collapse'} onClick={onToggle}>
+          <PanelLeft size={20} strokeWidth={1.75} aria-hidden="true"/><span>{collapsed?'Expand':'Collapse'}</span>
+        </button>}
         {pages.map(({name,icon:Icon})=>{
           const current=page===name||page==='Actor'&&name==='Discover';
           return <button key={name} title={name} aria-label={name} aria-current={current?'page':undefined}

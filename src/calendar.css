@@ -258,3 +258,47 @@
   .cal-day{height:clamp(39px,5.75vh,66px)}
   .cal-weekday{padding-block:7px}
 }
+
+/* Each release owns a distinct strip inside its day. The date remains one
+   accessible button; selecting it keeps the complete agenda at the right. */
+.watch-calendar .cal-day.cal-day-multiple{padding:4px;gap:2px;justify-content:flex-start;background:var(--h-surface-container)}
+.cal-day-multiple .cal-day-top{height:20px;align-items:center;padding:0 1px;flex:none}
+.cal-day-multiple .cal-day-number{font-size:13px;font-weight:650;min-width:23px;height:20px;color:var(--h-text);text-shadow:none}
+.cal-day-multiple.cal-today .cal-day-number{color:var(--h-selected-ink)}
+.cal-day-release-count{font-size:11px;color:var(--cal-muted);font-weight:500;white-space:nowrap;letter-spacing:0}
+.cal-day-releases{display:grid;grid-template-rows:repeat(var(--release-rows),minmax(0,1fr));gap:2px;width:100%;flex:1;min-height:0;overflow:hidden;border-radius:4px}
+.cal-day-releases.cal-day-crowded{grid-template-rows:none;grid-auto-rows:max(19px,calc((100% - 6px)/4));overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--user-select,var(--h-scroll-thumb)) transparent;overscroll-behavior:contain}
+.cal-day-release{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:2px;min-height:0;overflow:hidden;border-radius:3px;padding:0 6px;color:#fff;text-shadow:0 1px 3px #000;background:var(--h-surface-elevated)}
+.cal-day-release .cal-landscape::after{background:linear-gradient(90deg,#000d 0%,#0006 63%,#0006 100%)}
+.cal-day-release .cal-landscape img.loaded{opacity:1;object-position:center 40%}
+.cal-day-release strong{font-size:clamp(10px,.77vw,14px);line-height:1.04;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cal-day-release small{font-size:10px;flex:none;opacity:.82;font-weight:650}
+.cal-day-releases[data-release-count="4"] .cal-day-release strong{font-size:clamp(9px,.68vw,12px)}
+.cal-day-release:hover .cal-landscape::after{background:linear-gradient(90deg,#000a,#0002)}
+.cal-day-releases::-webkit-scrollbar{width:3px}
+.cal-day-releases::-webkit-scrollbar-thumb{background:var(--user-select,var(--h-scroll-thumb));border-radius:3px}
+/* Chromium can otherwise add native scrollbar arrow buttons to tiny date
+   strips. Keep a subtle three-pixel thumb and retain normal scroll semantics. */
+@supports selector(::-webkit-scrollbar){
+ .cal-day-releases.cal-day-crowded,.cal-day-multiple .cal-day-releases{scrollbar-width:auto;scrollbar-color:auto}
+ .cal-day-releases::-webkit-scrollbar-button{display:none;width:0;height:0}
+ .cal-day-releases::-webkit-scrollbar-thumb{border:0;background:var(--user-select,var(--h-scroll-thumb));border-radius:3px}
+}
+/* Short desktop windows and six-week months may not fit enough text rows.
+   Keep their strips legible and scrollable instead of crushing the labels. */
+@container(height < 76px){
+ .cal-day-multiple .cal-day-releases{grid-template-rows:none;grid-auto-rows:minmax(18px,1fr);overflow-y:auto;overscroll-behavior:contain}
+ .cal-day-multiple .cal-day-top{height:17px;padding:0}
+ .cal-day-multiple .cal-day-number{height:17px;min-width:20px;font-size:12px}
+ .cal-day-release-count{font-size:10px}
+ .cal-day-multiple .cal-day-releases[data-release-count="2"]{grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:auto;overflow-y:hidden}
+}
+@container(height < 45px){.cal-day-multiple .cal-day-releases[data-release-count="2"]{grid-template-rows:none;grid-auto-rows:18px;overflow-y:auto}}
+@container(width < 91px){.cal-day-release{padding-inline:3px}.cal-day-release small{display:none}.cal-day-release-count{font-size:9px}}
+@container(width < 64px){.cal-day-release-count{display:none}}
+@media(max-width:760px){
+ .watch-calendar .cal-day.cal-day-multiple{padding:4px 0;align-items:center;justify-content:center;gap:3px;background:var(--h-surface-elevated)}
+ .cal-day-multiple .cal-day-top{height:auto;padding:0}
+ .cal-day-multiple .cal-day-number{height:26px;min-width:26px}
+ .cal-day-releases,.cal-day-release-count{display:none}
+}

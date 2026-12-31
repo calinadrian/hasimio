@@ -7,7 +7,7 @@ import {watchPointerActivity} from './player-activity.mjs';
 import {buildContextMenuTemplate} from './context-menu.mjs';
 import {createPictureInPicture} from './picture-in-picture.mjs';
 import electronUpdater from 'electron-updater';
-import {createUpdates} from './updates.mjs';
+import {createUpdates,isLocalPreview} from './updates.mjs';
 import {ENGINE_PORT} from '../shared/engine-port.mjs';
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
@@ -28,12 +28,18 @@ const updateMarker=path.join(app.getPath('userData'),'update.json');
 let afterUpdate;
 try {if(primary){afterUpdate=JSON.parse(fs.readFileSync(updateMarker,'utf8'));fs.rmSync(updateMarker);}}catch {/* no update just happened */}
 
+const packagedUpdateMode=app.isPackaged?JSON.parse(fs.readFileSync(path.join(app.getAppPath(),'package.json'),'utf8')).updateMode:undefined;
+const localPreview=isLocalPreview({
+  packaged:app.isPackaged,platform:process.platform,executablePath:process.execPath,updateMode:packagedUpdateMode,
+  hasUpdateConfig:app.isPackaged&&fs.existsSync(path.join(process.resourcesPath,'app-update.yml')),
+});
 const updates=createUpdates({
   current:app.getVersion(),
   // Only ad-hoc builds opt in. Developer ID builds still use the signed update feed.
-  manual:app.isPackaged&&process.platform==='darwin'&&JSON.parse(fs.readFileSync(path.join(app.getAppPath(),'package.json'),'utf8')).updateMode==='manual',
-  // Only installed copies update; electron-updater needs the app-update.yml that the installer adds.
-  updater:app.isPackaged?electronUpdater.autoUpdater:null,
+  manual:app.isPackaged&&process.platform==='darwin'&&packagedUpdateMode==='manual',
+  // Packaged preview builds must never download or auto-install the public release.
+  preview:localPreview,
+  updater:app.isPackaged&&!localPreview?electronUpdater.autoUpdater:null,
   publish:state=>{if(win&&!win.isDestroyed())win.webContents.send('hasimio:update',state);},
   beforeInstall:()=>{quitting=true;},
 });
@@ -112,7 +118,7 @@ async function start() {
   createWindow();
   if(afterUpdate&&afterUpdate.from!==app.getVersion())console.log(`[hasimio] updated from ${afterUpdate.from} to ${app.getVersion()}`);
   // Check soon after starting, hourly, and when Hasimio comes back to the front, so releases reach open copies quickly.
-  if(!['dev','manual'].includes(updates.get().status)){setTimeout(()=>updates.check(),10_000);setInterval(()=>updates.check(),HOUR).unref();app.on('browser-window-focus',()=>{if(Date.now()-(updates.get().checkedAt??0)>HOUR/4)updates.check();});}
+  if(!['dev','manual','preview'].includes(updates.get().status)){setTimeout(()=>updates.check(),10_000);setInterval(()=>updates.check(),HOUR).unref();app.on('browser-window-focus',()=>{if(Date.now()-(updates.get().checkedAt??0)>HOUR/4)updates.check();});}
 }
 
 if(!primary)app.quit();

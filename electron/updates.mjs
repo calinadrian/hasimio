@@ -27,13 +27,21 @@ export function releaseSections(raw) {
   return sections.filter(s=>s.items.length);
 }
 
+/** A packaged local preview is intentionally excluded from installer updates.
+ * A shipped installer with a missing/broken feed is not mistaken for preview.
+ * The explicit preview metadata also keeps a copied/renamed preview safe. */
+export function isLocalPreview({packaged,platform,executablePath='',updateMode,hasUpdateConfig=true}) {
+  if(!packaged)return false;
+  return updateMode==='preview'||(platform==='win32'&&!hasUpdateConfig&&/(?:^|[\\/])win-unpacked[\\/][^\\/]+\.exe$/i.test(executablePath));
+}
+
 /**
  * Installed copies download new releases in the background and install when the user restarts from the
  * update panel, or when Hasimio quits. Development runs (status 'dev') never update.
  */
-export function createUpdates({current,updater,manual=false,publish=()=>undefined,beforeInstall=()=>undefined}) {
-  if(manual)updater=null;
-  let state={current,status:manual?'manual':updater?'idle':'dev'},downloaded,pending=false;
+export function createUpdates({current,updater,manual=false,preview=false,publish=()=>undefined,beforeInstall=()=>undefined}) {
+  if(manual||preview)updater=null;
+  let state={current,status:manual?'manual':preview?'preview':updater?'idle':'dev'},downloaded,pending=false;
   const set=patch=>{state={...state,...patch};publish(state);};
   // A downloaded update stays ready to install while later checks look for an even newer release.
   const keepReady=()=>{set({status:'ready',percent:100,version:downloaded.version,notes:downloaded.notes,checkedAt:Date.now(),message:undefined});};
@@ -46,7 +54,7 @@ export function createUpdates({current,updater,manual=false,publish=()=>undefine
   if(updater){
     updater.autoDownload=true;updater.autoInstallOnAppQuit=true;updater.autoRunAppAfterInstall=true;
     updater.on('checking-for-update',()=>{if(!downloaded)set({status:'checking',message:undefined});});
-    updater.on('update-not-available',()=>{pending=false;if(downloaded)keepReady();else set({status:'latest',checkedAt:Date.now(),version:undefined,notes:[]});});
+    updater.on('update-not-available',()=>{pending=false;if(downloaded)keepReady();else set({status:'latest',checkedAt:Date.now(),version:undefined,notes:[],message:undefined});});
     updater.on('update-available',info=>{pending=false;set({status:'downloading',percent:0,version:info.version,notes:releaseSections(info.releaseNotes),checkedAt:Date.now()});});
     updater.on('download-progress',p=>set({status:'downloading',percent:Math.max(0,Math.min(100,Math.round(p.percent)||0))}));
     updater.on('update-downloaded',info=>{downloaded={version:info.version,notes:info.releaseNotes==null?state.notes:releaseSections(info.releaseNotes)};keepReady();});

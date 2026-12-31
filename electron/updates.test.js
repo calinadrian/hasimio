@@ -1,12 +1,43 @@
 import {describe,it,expect,vi} from 'vitest';
 import {EventEmitter} from 'node:events';
-import {createUpdates,releaseSections} from './updates.mjs';
+import {createUpdates,isLocalPreview,releaseSections} from './updates.mjs';
 
 function fakeUpdater() {
   const emitter=new EventEmitter();
   return Object.assign(emitter,{autoDownload:false,autoInstallOnAppQuit:false,autoRunAppAfterInstall:false,checkForUpdates:vi.fn(),quitAndInstall:vi.fn()});
 }
 describe('desktop updates',()=>{
+  it('distinguishes an unpacked local preview from an installed release with a broken feed',()=>{
+    const opts={packaged:true,platform:'win32',hasUpdateConfig:false};
+    expect(isLocalPreview({...opts,executablePath:'D:\\Projects\\Hasimio\\review\\win-unpacked\\Hasimio.exe'})).toBe(true);
+    expect(isLocalPreview({...opts,executablePath:'C:\\Users\\Test\\AppData\\Local\\Programs\\Hasimio\\Hasimio.exe'})).toBe(false);
+    expect(isLocalPreview({...opts,executablePath:'D:\\test\\win-unpacked\\Hasimio.exe',hasUpdateConfig:true})).toBe(false);
+    expect(isLocalPreview({...opts,executablePath:'D:\\renamed\\Hasimio.exe',updateMode:'preview',hasUpdateConfig:true})).toBe(true);
+    expect(isLocalPreview({...opts,packaged:false,updateMode:'preview'})).toBe(false);
+    expect(isLocalPreview({...opts,platform:'darwin',updateMode:'manual'})).toBe(false);
+  });
+  it('never invokes or installs through the updater in a packaged local preview',async()=>{
+    const updater=fakeUpdater();
+    const updates=createUpdates({current:'1.0.7',updater,preview:true});
+    expect(updates.check()).toEqual({current:'1.0.7',status:'preview'});
+    await Promise.resolve();
+    expect(updater.checkForUpdates).not.toHaveBeenCalled();
+    expect(updater.autoDownload).toBe(false);
+    expect(updater.autoInstallOnAppQuit).toBe(false);
+    updater.emit('update-downloaded',{version:'1.0.8'});
+    updates.install();
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+    expect(updates.get().status).toBe('preview');
+  });
+  it('retains a true error on failed installed checks, and clears it when the feed confirms latest',async()=>{
+    const updater=fakeUpdater(),updates=createUpdates({current:'1.0.7',updater});
+    updater.checkForUpdates.mockRejectedValueOnce(new Error('ENOENT: app-update.yml'));
+    updates.check();
+    await Promise.resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve();
+    expect(updates.get()).toMatchObject({status:'error',message:expect.stringContaining('update failed')});
+    updater.emit('update-not-available');
+    expect(updates.get()).toMatchObject({current:'1.0.7',status:'latest',message:undefined});
+  });
   it('never checks or installs automatically for a manual Mac build',async()=>{
     const updater=fakeUpdater();
     const updates=createUpdates({current:'1.0.1',updater,manual:true});
@@ -34,6 +65,11 @@ describe('desktop updates',()=>{
       expect(manual).not.toContain('Check for updates');
       expect(panel('idle')).toContain('Check for updates');
       expect(panel('idle')).not.toContain('View Mac downloads');
+      expect(panel('preview')).toContain('Local preview. Automatic updates are unavailable in this build.');
+      expect(panel('preview')).toMatch(/button[^>]+disabled=""/);
+      expect(panel('preview')).not.toContain('up to date');
+      expect(panel('latest')).toContain('You&#x27;re up to date.');
+      expect(panel('error')).toContain('The update failed.');
     }finally{vi.unstubAllGlobals();}
   });
   it('stays in dev mode without an updater',()=>{const updates=createUpdates({current:'0.1.0'});expect(updates.check().status).toBe('dev');updates.install();expect(updates.get().status).toBe('dev');});

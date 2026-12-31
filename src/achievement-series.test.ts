@@ -7,6 +7,8 @@ import {
   nextAchievement,
   newlyUnlockedAchievements,
   orderedSeriesEntries,
+  loadAchievementPrefs,
+  saveAchievementPrefs,
 } from './achievement-series';
 import {progressKey,type PlaybackProgress,type ProgressMap} from './playback-progress';
 
@@ -195,5 +197,20 @@ describe('released franchise catalogue refresh',()=>{
       vi.setSystemTime(new Date('2027-01-04T12:00:00Z'));
       expect(entry([meta])).toMatchObject({watched:false,episodesWatched:2,episodesTotal:3});
     }finally{vi.useRealTimers();}
+  });
+});
+
+
+describe('achievement layout preference',()=>{
+  it('defaults to timelines only when unset or invalid, and preserves explicitly saved Cards and order modes',()=>{
+    const store=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(key:string)=>store.get(key)??null,setItem:(key:string,value:string)=>store.set(key,value)});
+    try{
+      expect(loadAchievementPrefs()).toEqual({layout:'timelines',orderModes:{}});
+      saveAchievementPrefs({layout:'compact',orderModes:{'star-wars':'release'}});
+      expect(loadAchievementPrefs()).toEqual({layout:'compact',orderModes:{'star-wars':'release'}});
+      store.set('hasimio:achievements-prefs:v1',JSON.stringify({orderModes:{'star-wars':'story'}}));
+      expect(loadAchievementPrefs()).toEqual({layout:'timelines',orderModes:{'star-wars':'story'}});
+      store.set('hasimio:achievements-prefs:v1','{invalid');expect(loadAchievementPrefs()).toEqual({layout:'timelines',orderModes:{}});
+    }finally{vi.unstubAllGlobals();}
   });
 });

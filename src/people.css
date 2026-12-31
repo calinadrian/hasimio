@@ -42,35 +42,36 @@
 @media(max-width:760px){.person-button,.person-skeleton{flex-basis:200px}.people-section{margin-block:22px}}
 
 /* Title credits give the portrait and the role their own space. Search stays compact. */
-.people-heading h3{display:flex;align-items:baseline;gap:10px;font:700 21px/1.3 'Manrope Variable',sans-serif;letter-spacing:-.03em}
+.people-heading h3{display:flex;align-items:baseline;gap:8px;font:700 18px/1.35 var(--h-font-display);letter-spacing:-.025em}
 .people-heading h3 small{font:500 14px/1.4 'DM Sans Variable',sans-serif;color:var(--h-text-muted);letter-spacing:0}
 .people-heading .people-arrows .shelf-arrow{width:40px;height:40px;min-height:40px}
-.people-list-arrows{--cast-gap:10px;--cast-count:6;gap:var(--cast-gap);padding:3px 0}
+.people-list-arrows{--cast-gap:10px;--cast-count:8;gap:var(--cast-gap);padding:3px 0}
 .detail-content .people-section:last-child{margin-bottom:0}
+.detail-content .people-heading{margin-bottom:8px}
 @media(min-width:761px){
   .movie-detail .detail-content:has(.people-section) .detail-heading{min-height:clamp(340px,39vh,440px)}
   .detail-content .people-section{margin-top:22px}
 }
 .people-list-arrows :is(.person-button,.person-skeleton){
   flex:0 0 calc((100% + var(--cast-gap)) / var(--cast-count) - var(--cast-gap));
-  position:relative;flex-direction:column;justify-content:flex-start;align-items:center;gap:12px;
-  padding:10px 3px;border:0;background:transparent;text-align:center;min-width:0;
+  position:relative;flex-direction:column;justify-content:flex-start;align-items:center;gap:8px;
+  padding:7px 3px;border:0;background:transparent;text-align:center;min-width:0;
 }
 .people-list-arrows .person-button:is(:hover,:focus-visible){
   background:var(--user-hover,var(--media-control,var(--h-surface-elevated)));color:var(--user-hover-ink,var(--h-text));
 }
 .people-list-arrows .person-button:is(:hover,:focus-visible) small{color:inherit}
 .people-list-arrows .person-avatar{
-  width:clamp(78px,8vw,114px);height:clamp(78px,8vw,114px);box-shadow:inset 0 0 0 1px #ffffff28;
+  width:clamp(60px,6.1vw,84px);height:clamp(60px,6.1vw,84px);box-shadow:inset 0 0 0 1px #ffffff28;
   background:linear-gradient(145deg,#40434a,#212226);
 }
-.people-list-arrows .person-avatar>span{font-size:clamp(24px,2.1vw,32px);font-weight:550;letter-spacing:-.035em}
+.people-list-arrows .person-avatar>span{font-size:clamp(19px,1.7vw,26px);font-weight:550;letter-spacing:-.035em}
 .people-list-arrows .person-avatar img{object-position:center 25%}
 .people-list-arrows .person-credit{width:100%;gap:3px}
 .people-list-arrows .person-credit strong{font:670 15px/1.3 'Manrope Variable',sans-serif;letter-spacing:-.02em;text-wrap:balance}
 .people-list-arrows .person-credit small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.35;font-size:13px;overflow-wrap:anywhere;color:var(--h-text-muted)}
 .people-list-arrows .person-open{
-  position:absolute;top:10px;right:9px;opacity:0;transform:translate(-3px,3px);
+  position:absolute;top:7px;right:6px;opacity:0;transform:translate(-3px,3px);
 }
 .people-list-arrows .person-button:is(:hover,:focus-visible) .person-open{opacity:1;transform:none}
 .people-list-arrows .person-skeleton>span:last-child{align-items:center;width:86%}
@@ -79,14 +80,14 @@
 .credit-backdrop::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--panel) 32%,transparent 75%,#060609aa)}
 .actor-heading h1{text-shadow:0 1px 5px #000b}
 .actor-page .actor-filter select{min-width:136px;max-width:100%}
-@media(max-width:940px){.people-list-arrows{--cast-count:5}}
-@media(max-width:700px){.people-list-arrows{--cast-count:4}}
+@media(max-width:940px){.people-list-arrows{--cast-count:6}}
+@media(max-width:700px){.people-list-arrows{--cast-count:5}}
 @media(max-width:530px){
-  .people-list-arrows{--cast-gap:6px;--cast-count:3.25}
-  .people-list-arrows .person-avatar{width:clamp(66px,20vw,86px);height:clamp(66px,20vw,86px)}
+  .people-list-arrows{--cast-gap:6px;--cast-count:3.75}
+  .people-list-arrows .person-avatar{width:clamp(54px,15vw,66px);height:clamp(54px,15vw,66px)}
   .people-list-arrows .person-credit strong{font-size:14px}
   .people-list-arrows .person-credit small{font-size:12px}
-  .people-list-arrows :is(.person-button,.person-skeleton){gap:9px;padding-inline:3px}
+  .people-list-arrows :is(.person-button,.person-skeleton){gap:7px;padding-inline:3px}
   .people-heading{margin-bottom:4px}
   .credit-backdrop img{opacity:.36}
 }

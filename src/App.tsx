@@ -80,14 +80,6 @@ const SOLID_TOPBAR_AT = 40;
 export default function App() {
   const preferences=usePlayerSettings();
   const [desktop,setDesktop]=useState(()=>topNavigation&&matchMedia('(min-width:761px)').matches);
-  const [collapsed,setCollapsed]=useState(()=>{
-    if(!topNavigation)return false;
-    try{
-      const preference=profileStorage.getItem('hasimio:collapse-navigation');
-      if(preference!==null)return preference==='true';
-    }catch{/* An unavailable preference should not block startup. */}
-    return window.innerWidth<1040;
-  });
   useEffect(()=>{
     if(!topNavigation)return;
     const screen=matchMedia('(min-width:761px)');
@@ -95,10 +87,6 @@ export default function App() {
     screen.addEventListener('change',update);
     return()=>screen.removeEventListener('change',update);
   },[]);
-  function toggleRail(){
-    try{profileStorage.setItem('hasimio:collapse-navigation',String(!collapsed));}catch{/* Keep the choice for this session. */}
-    setCollapsed(!collapsed);
-  }
   React.useLayoutEffect(()=>{
     document.documentElement.dataset.panelCorners=preferences.panelCorners;
     return ()=>{delete document.documentElement.dataset.panelCorners;};
@@ -659,12 +647,12 @@ export default function App() {
       onSort:setLibrarySort,onStatus:(status:LibraryStatus)=>{setResumeOnly(false);setLibraryStatus(status);},onExport:exportFile,onImport:importFile,
     }:undefined,
   };
-  return <PosterTitlesBelow.Provider value={preferences.showTitlesBelowPosters}><div className={`app-shell${topNavigation ? ' top-nav-layout' : ''}${billboard ? ' has-billboard' : ''}${desktop?' desktop-layout':''}${desktop&&collapsed?' rail-compact':''}`}><DesktopTitleBar/>
+  return <PosterTitlesBelow.Provider value={preferences.showTitlesBelowPosters}><div className={`app-shell${topNavigation ? ' top-nav-layout' : ''}${billboard ? ' has-billboard' : ''}${desktop?' desktop-layout':''}`}><DesktopTitleBar/>
     <MobileNavigation page={page} onNavigate={navigate}/>
-    {desktop&&<DesktopRail count={library.length} page={page} collapsed={collapsed} onToggle={toggleRail}
+    {desktop&&<DesktopRail count={library.length} page={page}
       onNavigate={navigate} syncLabel={syncLabel} syncState={sync.state} version={appVersion}/>}
     {!topNavigation && <aside className="sidebar"><a className="brand" href="#" onClick={e => {e.preventDefault();setPage('Discover');}}><BrandMark/>hasimio</a><nav aria-label="Main">{[{name:'Discover',icon:Compass},{name:'Live TV',icon:Tv,short:'Live'},{name:'Library',icon:Bookmark},{name:'Progress',icon:BarChart3,short:'Stats'},{name:'Achievements',icon:Trophy,short:'Awards'},{name:'Calendar',icon:CalendarDays},{name:'Extensions',icon:Puzzle,short:'Add-ons'},{name:'Sync devices',icon:MonitorSmartphone,short:'Sync'},{name:'Settings',icon:SettingsIcon}].map(({name,icon:Icon,short}) => <button key={name} aria-label={name} className={`nav-item ${(page === name||page==='Actor'&&name==='Discover') ? 'active' : ''}`} onClick={()=>navigate(name)}><Icon size={20}/><span data-short={short}>{name}</span>{name === 'Library' && library.length > 0 && <small>{library.length}</small>}</button>)}</nav><div className="sidebar-bottom"><button className="profile-switch" aria-label="Switch profile" onClick={()=>{deviceSync.capture();requestProfilePicker();location.reload();}}><span className={"profile-avatar profile-color-"+(currentProfile()?.color??0)} aria-hidden="true">{currentProfile()?.name.slice(0,1).toUpperCase()}</span><span className="profile-switch-label">{currentProfile()?.name??"My profile"}<small>Switch profile</small></span></button><button className={`sync-status ${sync.state}`} onClick={() => setPage('Sync devices')}><i aria-hidden="true"/>{syncLabel}</button><div className="version">HASIMIO <span>v{appVersion}</span></div></div></aside>}
-    <main aria-busy={navigating}>{navigating&&<div className="navigation-progress" role="status" aria-label="Opening page"/>}<header ref={topbarRef} className={`topbar${billboard ? ' over-art' : ''}`}>
+    <main data-page={page} aria-busy={navigating}>{navigating&&<div className="navigation-progress" role="status" aria-label="Opening page"/>}<header ref={topbarRef} className={`topbar${billboard ? ' over-art' : ''}`}>
       {!desktop&&<a className="topbar-brand" href="#" aria-label="Hasimio home" onClick={e=>{e.preventDefault();navigate('Discover');pageScroll.current.Discover=0;window.scrollTo({top:0,behavior:'instant'});}}>
         <BrandMark/>
       </a>}

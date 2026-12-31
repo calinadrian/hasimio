@@ -12,12 +12,12 @@
 .poster-card .poster-image .poster-playback-track>span{display:block;height:100%;border-radius:0;background:#f2f2f2}
 .poster-card.is-watching .poster-image::before{content:'';position:absolute;right:0;bottom:0;left:0;z-index:1;height:28%;background:linear-gradient(0deg,#000000a6,#00000000);pointer-events:none}
 
-/* Tags on the artwork: a small pill top-left (finished), a check top-right (in your library). */
+/* Tags on artwork: Watched/Caught up pill left, Watch later bookmark right. */
 .poster-card .poster-tag{position:absolute;top:8px;left:8px;z-index:2;display:flex;align-items:center;width:max-content;max-width:calc(100% - 16px);min-height:22px;padding:0 8px;border-radius:11px;background:#141414d9;color:#f2f2f2;font-size:11px;font-weight:700;line-height:1.2;text-align:start}
 .poster-card .poster-tag>svg{flex:none;margin-right:4px}
 .poster-tag-label{min-width:0;overflow-wrap:anywhere}
 .poster-slot .poster-tag,.poster-card .saved-mark~.poster-tag{max-width:calc(100% - 52px)}
-.poster-card .saved-mark{top:8px;right:8px;z-index:2;width:24px;height:24px;box-shadow:0 1px 4px #0008}
+.poster-card .saved-mark{top:8px;right:8px;z-index:2;width:24px;height:24px;background:var(--brand-accent,var(--accent));color:var(--brand-on-accent,#191919);box-shadow:0 1px 4px #0008}
 
 /* Card sizes (card-size.ts): how many posters fit across a shelf or grid.
    Medium is the original layout. Phones and TVs set their own sizes. */
@@ -71,35 +71,42 @@
 /* Card quick actions: remove/details on Continue watching (top-left), quick save on posters (top-right). */
 .poster-slot{position:relative;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column}
 .poster-slot>.poster-card{flex:1}
-/* A narrow poster needs separate lanes for status and actions. The badge
-   stays in its original top-left corner, including on hover/keyboard focus. */
+/* Preserve the top-right action lane even on narrow watched posters. The
+   independent top-left status pill truncates rather than displacing it. */
 .poster-slot:has(.poster-tag){container:watched-poster / inline-size}
 @container(max-width:155px){
-  .poster-card .poster-tag,.poster-slot .poster-tag,.poster-card .saved-mark~.poster-tag{max-width:calc(100% - 16px)}
-  :is(:root[data-card-size],:root) .poster-card:has(.poster-tag) .saved-mark{top:48px}
+  .poster-card .poster-tag{overflow:hidden;white-space:nowrap}
+  .poster-card .poster-tag-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 @container watched-poster (max-width:155px){
-  .poster-card:has(.poster-tag)~:is(.poster-save,.poster-actions-left){top:48px}
+  .poster-card:has(.poster-tag)~.poster-actions-left{top:48px}
 }
-@container(max-width:90px){.poster-card .poster-tag>svg{display:none}}
+@container(max-width:90px){
+  .poster-card .poster-tag{width:22px;max-width:22px;padding:0;display:grid;place-items:center}
+  .poster-card .poster-tag>svg{display:block;margin:0}
+  .poster-card .poster-tag-label,.poster-card .poster-tag-status-pinned{display:none}
+}
 .poster-actions-left{position:absolute;top:8px;left:8px;z-index:2;display:flex;gap:6px}
 .poster-action{box-sizing:border-box;width:32px;height:32px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:50%!important;background:#141414d9;color:#ededed;border:1px solid #ffffff2e;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
-.poster-save{position:absolute;top:8px;right:8px;z-index:2}
+.poster-save{position:absolute;top:8px;right:8px;z-index:2;display:inline-grid;place-items:center}
+/* Pin the SVG to the circular hitbox independent of inline layout, glyph
+   type, or other card children. All right-hand icons use one 18px box. */
+.poster-save>svg{position:absolute;inset:0;margin:auto!important;width:18px;height:18px;flex:none;transform:none}
 :root[data-card-size=small] .poster-action{width:30px;height:30px}
 .poster-save.is-saved{background:#e0e0e0;color:#141414!important;border-color:#e0e0e0}
 .poster-slot:hover .poster-action,.poster-slot:focus-within .poster-action,.poster-slot.is-menu-open .poster-action{opacity:1}
 .poster-slot.is-menu-open .poster-action{transition:none}
-/* The same 30/32px control is both the Saved badge and the menu trigger.
-   Keep the check visible until the control itself is interacted with. */
-.poster-save.pinned-saved-action{opacity:1;background:var(--brand-accent,var(--accent));color:var(--brand-on-accent,#191919)!important;border-color:color-mix(in srgb,currentColor 36%,transparent)}
-.pinned-saved-action .poster-menu-glyph{display:none}
-.pinned-saved-action:is(:hover,:focus-visible,[aria-expanded=true]) .poster-saved-glyph{display:none}
-.pinned-saved-action:is(:hover,:focus-visible,[aria-expanded=true]) .poster-menu-glyph{display:block}
+/* The same 30/32px control is the status badge and menu trigger.
+   Keep the status visible until the control itself is interacted with. */
+.poster-save.pinned-status-action{opacity:1;background:var(--brand-accent,var(--accent));color:var(--brand-on-accent,#191919)!important;border-color:color-mix(in srgb,currentColor 36%,transparent)}
+.pinned-status-action .poster-menu-glyph{display:none}
+.pinned-status-action:is(:hover,:focus-visible,[aria-expanded=true]) .poster-status-glyph{display:none}
+.pinned-status-action:is(:hover,:focus-visible,[aria-expanded=true]) .poster-menu-glyph{display:block}
 .poster-action:hover,.poster-slot.is-menu-open .poster-save{background:#e0e0e0;color:#141414;border-color:#e0e0e0}
 .poster-save.is-saved:hover{background:#fff;color:#141414!important}
 @media(hover:none){
  .poster-remove,.poster-info{opacity:1}.poster-save{display:none}
- .poster-save.pinned-saved-action{display:inline-flex}
+ .poster-save.pinned-status-action{display:inline-grid}
 }
 
 /* Card dropdown menu (Library / Watch later), portaled to avoid clipping inside horizontal shelves. */
@@ -174,7 +181,7 @@
 }
 @media(hover:none) and (max-width:760px){
   .media-shelf .poster-slot .poster-action{opacity:1;display:inline-flex;width:36px;height:36px}
-  .media-shelf .poster-save[aria-haspopup=menu]:not(.pinned-saved-action){background:#141414c9;color:#fff!important;border-color:#ffffff40}
+  .media-shelf .poster-save[aria-haspopup=menu]:not(.pinned-status-action){background:#141414c9;color:#fff!important;border-color:#ffffff40}
 }
 @media(max-width:440px){
   :root:not(.hasimio-tv,.hasimio-android-tv) .media-shelf .wide-card{--glyph:32px;--inset:11px}
