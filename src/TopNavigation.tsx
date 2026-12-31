@@ -11,15 +11,19 @@ const sections=[
 const menuPages=[{name:'Extensions',icon:Puzzle},{name:'Sync devices',icon:MonitorSmartphone},{name:'Settings',icon:Settings}];
 
 type NavProps={page:string;onNavigate:(page:string)=>void;syncLabel:string;syncState:string;version:string};
+export function BrandMark(){
+  return <svg className="brand-mark" width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+    <path d="M3 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v22a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    <path d="M14 5.4c0-1.6 1.8-2.5 3.1-1.6l12.2 10.6a2.1 2.1 0 0 1 0 3.2L17.1 28.2c-1.3.9-3.1 0-3.1-1.6z"/>
+  </svg>;
+}
+
 export function DesktopRail({count,collapsed,onToggle,...props}:NavProps&{count:number;collapsed:boolean;onToggle:()=>void}){
   const {page,onNavigate}=props;
   return <aside className="desktop-rail">
     <div className="rail-brand">
       <a href="#" aria-label="Hasimio home" onClick={event=>{event.preventDefault();onNavigate('Discover');}}>
-        <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-          <path d="M3 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v22a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-          <path d="M14 5.4c0-1.6 1.8-2.5 3.1-1.6l12.2 10.6a2.1 2.1 0 0 1 0 3.2L17.1 28.2c-1.3.9-3.1 0-3.1-1.6z"/>
-        </svg><span>hasimio</span>
+        <BrandMark/><span>hasimio</span>
       </a>
       <button className="rail-toggle" aria-label={collapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!collapsed} title={collapsed?'Expand navigation':'Collapse navigation'} onClick={onToggle}><PanelLeft size={18}/></button>
     </div>

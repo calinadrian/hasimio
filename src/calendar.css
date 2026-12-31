@@ -118,3 +118,16 @@
  .cal-month-arrows{justify-self:end}
  :root .cal-month-controls>.button{min-height:var(--h-height-touch);justify-self:start}
 }
+
+.watch-calendar .cal-agenda-empty{min-height:0;padding:24px 4px;justify-content:center}
+.cal-agenda-empty>svg{width:44px;height:44px;padding:10px;background:var(--h-surface-elevated);border-radius:50%;margin-bottom:14px}
+.watch-calendar .cal-agenda-empty p{line-height:1.55;font-size:14px}
+.cal-month-controls .cal-month-arrows{gap:6px}
+.cal-agenda .cal-agenda-date{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.watch-calendar .cal-day-number{font-variant-numeric:tabular-nums}
+.watch-calendar .cal-tracking summary{cursor:pointer;min-height:44px}
+@media(max-width:620px){
+  .watch-calendar .cal-agenda-empty{padding-block:18px}
+  .cal-agenda-empty>svg{display:none}
+  .cal-day.cal-today .cal-day-number{font-weight:750}
+}

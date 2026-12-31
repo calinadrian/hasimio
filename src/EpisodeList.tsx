@@ -122,11 +122,14 @@ export default function EpisodeList({meta,episode,history,onSelect,onToggleWatch
       const meter=percent>0&&<span className="episode-inline-progress" role="progressbar" aria-label="Playback progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{width:`${percent}%`}}/></span>;
       return <li key={v.id} className={`${isSelected?'is-current ':''}${upcoming?'is-upcoming':''}`}>
         <button type="button" className="episode-select" aria-current={isSelected} disabled={upcoming} onClick={()=>onSelect(v.id)}>
-          {withStills&&<span className="episode-still"><span>No still</span>{safeStill(v.thumbnail)&&<img src={safeStill(v.thumbnail)} alt="" loading="lazy" decoding="async" onError={event=>{event.currentTarget.style.display='none';}}/>}{meter}</span>}
-          <span className="episode-redesign-text"><span className="episode-kicker">Episode {String(v.episode).padStart(2,'0')}</span><strong>{v.title||v.name||`Episode ${v.episode}`}</strong>
+          <span className="episode-still" aria-hidden="true" title={withStills&&!safeStill(v.thumbnail)?'No still available':undefined}>
+            {withStills&&safeStill(v.thumbnail)&&<img src={safeStill(v.thumbnail)} alt="" loading="lazy" decoding="async" onError={event=>{event.currentTarget.hidden=true;}}/>}
+            <span className="episode-number">{String(v.episode).padStart(2,'0')}</span>
+          </span>
+          <span className="episode-redesign-text"><span className="episode-kicker">Episode {String(v.episode).padStart(2,'0')}{isSelected&&<b>Selected</b>}</span><strong>{v.title||v.name||`Episode ${v.episode}`}</strong>
             <small>{date}{runtimeLabel(v.runtime)&&<><span className="episode-summary-dot" aria-hidden="true">·</span><span>{runtimeLabel(v.runtime)}</span></>}{remaining!==undefined&&<><span className="episode-summary-dot" aria-hidden="true">·</span><b>{remaining}m left</b></>}{upcoming&&<><span className="episode-summary-dot" aria-hidden="true">·</span><span className="episode-upcoming-label">Upcoming{countdown?' · '+countdown:''}</span></>}</small>
             {isSelected&&episodeSynopsis(v)&&<span className="episode-redesign-synopsis">{episodeSynopsis(v)}</span>}
-            {!withStills&&meter}
+            {meter}
           </span>
         </button>
         {upcoming?<button type="button" className="episode-toggle episode-watch-toggle" disabled aria-label={`${label} is upcoming and cannot be marked watched`} title="Not yet aired"><Clock size={19} aria-hidden="true"/></button>:<button type="button" className="episode-toggle episode-watch-toggle" aria-pressed={watched} aria-label={`Mark ${label} as ${watched?'unwatched':'watched'}`} title={watched?'Mark as unwatched':'Mark as watched'} onClick={()=>changeWatched(v,!watched)}><span className="episode-watch-check" aria-hidden="true"><Check size={15} strokeWidth={2.35}/></span></button>}

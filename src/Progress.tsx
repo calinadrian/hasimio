@@ -1,8 +1,9 @@
 import {useEffect,useMemo,useState,type CSSProperties} from 'react';
-import {BarChart3,Check,ChevronLeft,ChevronRight,Film,Flame,LoaderCircle,Play,RefreshCw,Search,X} from 'lucide-react';
+import {BarChart3,Check,ChevronLeft,ChevronRight,CircleCheck,Clapperboard,Clock3,Film,Flame,ListVideo,LoaderCircle,Play,RefreshCw,Search,Tv,X,type LucideIcon} from 'lucide-react';
 import {type Meta} from './media';
 import TVTimeImport from './TVTimeImport';
 import PosterImage,{ArtImage} from './PosterImage';
+import {FeatureHorizon} from './Poster';
 import {backdropSources,posterSources} from './poster-artwork';
 import {type ProgressMap} from './playback-progress';
 import {activityCalendar,activityFacts,progressSummary,type ActivityCell,type MediaProgress,type ProgressSummary,type UpNext} from './progress-summary';
@@ -59,13 +60,15 @@ function Duration({seconds}:{seconds:number}){
   return parts.length?<>{parts.map(([,value,unit],index)=><span key={unit}>{index?' ':''}{value}<small>{unit}</small></span>)}</>:<>{text}</>;
 }
 
-function Hero({summary,stats}:{summary:ProgressSummary;stats:{label:string;value:string}[]}){
+function Hero({summary,stats}:{summary:ProgressSummary;stats:{label:string;value:string;icon:LucideIcon}[]}){
   const last=summary.recent[0];
   return <section className="progress-hero" aria-label="Your totals">
-    {last&&<div className="progress-hero-art" aria-hidden="true"><ArtImage sources={[...backdropSources(last.meta),...posterSources(last.meta)]} loading="eager"/></div>}
+    {last&&<div className="progress-hero-art" aria-hidden="true"><FeatureHorizon meta={last.meta}/><ArtImage sources={[...backdropSources(last.meta),...posterSources(last.meta)]} loading="eager"/></div>}
     <div className="progress-hero-content">
-      <article className="progress-stat progress-stat-lead"><span>Time watched</span><strong><Duration seconds={summary.watchTime}/></strong></article>
-      <div className="progress-stats">{stats.map(stat=><article className="progress-stat" key={stat.label}><span>{stat.label}</span><strong>{stat.value}</strong></article>)}</div>
+      <article className="progress-stat progress-stat-lead"><span><Clock3 size={16} aria-hidden="true"/>Time watched</span><strong><Duration seconds={summary.watchTime}/></strong></article>
+      <div className={'progress-stats'+(summary.seriesStarted?'':' movies-only')}>{stats.map(({label,value,icon:Icon})=><article className="progress-stat" key={label}>
+        <span><Icon size={16} aria-hidden="true"/>{label}</span><strong>{value}</strong>
+      </article>)}</div>
     </div>
     {last&&<p className="progress-hero-caption"><span>Last watched</span> {last.meta.name}{last.meta.type!=='movie'&&last.label?` · ${last.label}`:''}</p>}
   </section>;
@@ -192,18 +195,21 @@ export default function Progress({history,titles,onOpen,onDiscover,loading=false
   const changeQuery=(value:string)=>{if(onSearchChange)onSearchChange(value);else setQuery(value);setSeriesPage(0);setMoviePage(0);};
   const empty=!summary.seriesStarted&&!summary.moviesWatched&&!summary.recent.length;
   const unknown=summary.series.filter(item=>!item.total).length;
-  const tracked=summary.seriesStarted+summary.moviesWatched;
+  const tracked=summary.titlesTracked;
   const categorySeries=summary.series.filter(item=>category==='Anime'?isAnime(item):!isAnime(item));
   const shown=categorySeries.filter(item=>matches(item)&&(filter==='All'||(filter==='Finished'?item.finished:!item.finished))).sort((a,b)=>sort==='name'?a.meta.name.localeCompare(b.meta.name):sort==='completion'?b.percent-a.percent:b.lastUpdated-a.lastUpdated);
   const movies=summary.movies.filter(matches);
   const currentSeriesPage=Math.min(seriesPage,Math.max(0,Math.ceil(shown.length/seriesSize)-1));
   const currentMoviePage=Math.min(moviePage,Math.max(0,Math.ceil(movies.length/movieSize)-1));
-  const stats=[
-    {label:'Episodes watched',value:number(summary.episodesWatched)},
-    {label:'Movies watched',value:number(summary.moviesWatched)},
-    {label:'Series started',value:number(summary.seriesStarted)},
-    {label:'Series finished',value:number(summary.seriesCompleted)},
-    {label:'Episodes left',value:number(summary.episodesRemaining)},
+  const stats=summary.seriesStarted?[
+    {label:'Episodes watched',value:number(summary.episodesWatched),icon:Film},
+    {label:'Movies watched',value:number(summary.moviesWatched),icon:Clapperboard},
+    {label:'Series started',value:number(summary.seriesStarted),icon:Tv},
+    {label:'Series finished',value:number(summary.seriesCompleted),icon:CircleCheck},
+    {label:'Episodes left',value:number(summary.episodesRemaining),icon:ListVideo},
+  ]:[
+    {label:'Movies in progress',value:number(tracked-summary.moviesWatched),icon:Play},
+    {label:'Movies watched',value:number(summary.moviesWatched),icon:Clapperboard},
   ];
   return <section className="progress-page">
     <div className="progress-header">

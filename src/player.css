@@ -192,11 +192,17 @@
 .cinema-player.controls-visible .cinema-chrome{pointer-events:none}
 .controls-visible .cinema-chrome :is(button,input,a,select,.cinema-seek){pointer-events:auto}
 .cinema-player .cinema-top{align-items:flex-start;background:linear-gradient(180deg,#000e,rgba(0,0,0,.57) 57%,transparent)}
-.cinema-player .cinema-title h2{font-weight:690;letter-spacing:-.03em}
-.cinema-player .cinema-episode{font-size:14px;color:#ddd;line-height:1.35}
+.cinema-player .cinema-title h2{font-weight:730;letter-spacing:-.035em;text-shadow:0 2px 14px #0007}
+.cinema-player .cinema-episode{font-size:14px;color:#dedee2;line-height:1.35;letter-spacing:.005em}
+.cinema-player .cinema-source-tag{padding:3px 8px;font-size:12px;border-radius:5px;font-weight:600;box-shadow:inset 0 0 0 1px #ffffff12}
+.cinema-player .cinema-time{font-weight:620;letter-spacing:.01em}
+.cinema-player .cinema-time span{font-weight:450}
+.cinema-player .cinema-time:hover span{color:white}
 .cinema-player .cinema-bottom{background:linear-gradient(0deg,#000f,#000a 58%,transparent)}
 :root .cinema-chrome :is(.cinema-icon,.cinema-tool){background:transparent;color:var(--player-ink)}
 :root .cinema-chrome :is(.cinema-icon,.cinema-tool):is(.selected,:hover):not(:disabled){background:#ffffff21;color:#fff}
+:root .cinema-chrome :is(.cinema-icon,.cinema-tool).selected:not(:disabled){box-shadow:inset 0 0 0 1px #ffffff40}
+:root .cinema-chrome .cinema-tool .control-caption{font-weight:600;letter-spacing:-.01em}
 :root .cinema-chrome .cinema-icon.cinema-play{background:var(--h-action-primary);color:var(--h-action-primary-ink);border-color:var(--h-action-primary-border);margin-right:5px}
 :root .cinema-chrome .cinema-icon.cinema-play:hover:not(:disabled){background:var(--h-action-primary-hover);color:var(--h-action-primary-hover-ink)}
 :root .cinema-chrome .cinema-back,:root .cinema-player .cinema-sources{
@@ -209,7 +215,9 @@
 :root .cinema-player .cinema-big-play:hover{background:#191919dd}
 .cinema-seek::before{height:4px;box-shadow:0 1px 5px #0004}
 .cinema-seek:is(:hover,:focus-within)::before{height:7px;border-radius:5px}
-.cinema-seek input::-webkit-slider-thumb{box-shadow:0 1px 5px #0008}
+.cinema-seek input::-webkit-slider-thumb{box-shadow:0 1px 5px #0008,0 0 0 3px #ffffff20}
+.cinema-seek:is(:hover,:focus-within) input::-webkit-slider-thumb{box-shadow:0 1px 5px #0008,0 0 0 5px #ffffff38}
+.cinema-player .cinema-seek-tip{border:1px solid #ffffff32;background:#111216f2;box-shadow:0 4px 18px #0007;padding:7px 10px;font-variant-numeric:tabular-nums;border-radius:8px}
 .cinema-volume input{height:32px}
 .cinema-jump{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;display:flex;align-items:center;gap:8px;
   background:#000a;border:1px solid #fff3;border-radius:30px;padding:12px 18px;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -217,7 +225,13 @@
 .cinema-jump.ahead{right:12%}
 .cinema-player .cinema-menu{border:1px solid #ffffff26;border-radius:var(--h-radius-card);background:var(--panel,#191919);box-shadow:0 18px 56px #0008}
 .cinema-player .cinema-menu-header{background:var(--panel,#191919);border-color:#ffffff20}
-.cinema-player .cinema-menu-header h3{font-size:17px;font-weight:650}
+.cinema-player .cinema-menu-header h3{font-size:19px;font-weight:700;letter-spacing:-.025em}
+.cinema-player .cinema-menu:not([aria-label="Episodes"]){background:#16171a;color:var(--player-ink)}
+.cinema-player .cinema-menu:not([aria-label="Episodes"]) .cinema-menu-header{background:#1d1e21;min-height:54px}
+.cinema-player .cinema-episode-item.is-current .cinema-episode-state{display:flex;align-items:center;gap:7px;font-weight:650}
+.cinema-player .cinema-episode-item.is-current .cinema-episode-state::before{content:'';width:5px;height:5px;background:currentColor;border-radius:50%;box-shadow:0 0 6px currentColor}
+.cinema-player .cinema-episode-item.is-current .cinema-episode-meta>strong{font-weight:760}
+.cinema-player .cinema-chrome .cinema-icon.cinema-play:not(:disabled){box-shadow:inset 0 1px 0 #ffffff17,0 2px 12px #0004}
 .cinema-player .cinema-wait{inset:50% auto auto 50%;width:max-content;transform:translate(-50%,-50%);flex-direction:row;gap:10px;border-radius:30px;background:#000a;border:1px solid #ffffff28;font-size:14px;padding:12px 18px}
 .cinema-player .cinema-wait svg{width:24px;height:24px}
 @media(min-width:721px) and (max-width:1180px){
@@ -357,3 +371,26 @@ body.hasimio-desktop-chrome.hasimio-window-fullscreen:not(.hasimio-pip) .playbac
 /* The start screen fills the same window as the video, not a 16:9 box with a band under it. */
 body.hasimio-desktop-chrome:not(.hasimio-pip) .playback-dialog .playback-loading{height:100%;min-height:0;max-height:none;aspect-ratio:auto}
 body.hasimio-desktop-chrome:not(.hasimio-pip) .playback-dialog .torrent-buffering{box-sizing:border-box;min-height:100%}
+
+.cinema-player .cinema-menu{scroll-padding-top:62px}
+.cinema-player .cinema-menu .cinema-menu-header h3{display:flex;align-items:center;gap:10px}
+.cinema-menu-header h3 svg{color:var(--player-muted);flex:none}
+.cinema-menu .cinema-menu-content>.cinema-audio-empty{margin:0;line-height:1.55}
+.cinema-menu .cinema-help,.cinema-menu .cinema-file{line-height:1.55;overflow-wrap:anywhere}
+.cinema-player .cinema-shortcuts{gap:0}
+.cinema-player .cinema-shortcuts>div{display:grid;grid-template-columns:1fr 1fr;gap:16px;line-height:1.42;padding:10px 0;border-top:1px solid #ffffff15}
+.cinema-player .cinema-shortcuts>div:last-child{padding-bottom:0}
+.cinema-player .cinema-shortcuts dd{text-align:right;font-weight:550;overflow-wrap:anywhere}
+.cinema-menu .cinema-field select{min-width:0;max-width:100%}
+.cinema-menu .caption-style-folder>summary{justify-content:space-between;gap:12px}
+.cinema-menu .caption-style-folder>summary::after{content:'';border:solid currentColor;border-width:0 2px 2px 0;width:7px;height:7px;transform:rotate(45deg);margin:0 6px 3px}
+.cinema-menu .caption-style-folder[open]>summary::after{transform:rotate(225deg)}
+.cinema-menu .caption-toggle{min-height:36px;align-items:center}
+.cinema-menu .caption-toggle input[type=checkbox]{width:20px;height:20px;margin-block:0}
+.cinema-menu .cinema-menu-content>p:last-child{margin-bottom:0}
+@media(max-width:480px){
+  .cinema-menu .cinema-menu-content{padding:16px}
+  .cinema-player .cinema-menu .cinema-menu-header h3{font-size:17px}
+  .cinema-menu .cinema-menu-divider{margin:15px 0}
+  .cinema-menu .cinema-shortcuts{font-size:13px}
+}

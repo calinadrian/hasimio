@@ -943,7 +943,7 @@ function SeriesChecklistDialog({
     <div className="ach-dialog-bar">
       <div className="ach-dialog-bar-title">
         <strong id="ach-dialog-title">{title}</strong>
-        <span>{watchedCount}/{totalCount}</span>
+        <span>{watchedCount} / {totalCount} watched</span>
       </div>
       <button type="button" className="icon-button" aria-label="Close checklist" onClick={onClose}>
         <X size={18}/>
@@ -967,6 +967,7 @@ function SeriesChecklistDialog({
         </div>
       </div>
 
+      <div className="ach-dialog-progress" aria-hidden="true"><span style={{width:percent+'%'}}/></div>
       {universe.series.supportsOrderToggle&&<div className="ach-dialog-order-row">
         <span>Viewing order</span>
         <OrderToggle

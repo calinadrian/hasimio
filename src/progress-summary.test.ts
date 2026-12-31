@@ -15,6 +15,14 @@ const manual=(titleKey:string,videoId:string,updatedAt=1)=>({
 });
 
 describe('progress summary',()=>{
+  it('includes unfinished films in the title count and counts each series only once',()=>{
+    const history={
+      ...manual('series:tt100','tt100:1:1'),...manual('series:tt100','tt100:1:2'),
+      'movie:tt200':entry({position:72,duration:5400}),
+      'movie:removed':entry({position:0}),
+    };
+    expect(progressSummary(history,[show,film])).toMatchObject({titlesTracked:2,episodesWatched:2,moviesWatched:0});
+  });
   it('counts manual episodes using individual runtimes, then series runtime, and movies once',()=>{
     const history:ProgressMap={
       ...manual('series:tt100','tt100:1:1'),...manual('series:tt100','tt100:1:2'),

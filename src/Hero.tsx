@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
-import {Check,ChevronLeft,ChevronRight,Info,Play,Plus,Star} from 'lucide-react';
-import {type Meta} from './media';
+import {Check,ChevronLeft,ChevronRight,Clapperboard,Info,Play,Plus,Sparkles,Star,Tv} from 'lucide-react';
+import {type Meta,releaseLabel} from './media';
 import {type CardProgress} from './playback-progress';
 import {backdropSources,firstImage,logoBrightness,logoSource,posterSources,probeImage,useImage} from './poster-artwork';
 import {posterTitles} from './poster-registry';
-import {mediaKind,shortEpisode,timeLeft} from './Poster';
+import {fallbackTint,FeatureHorizon,mediaKind,shortEpisode,timeLeft} from './Poster';
 import {useHomeIdle} from './home-idle';
 import {isWebOS} from './webos/platform';
 import {isAndroidTV} from './android/platform';
@@ -22,18 +22,19 @@ function SpotlightList({slides,offline}:{slides:Props['slides'];offline:boolean}
     const offset=target.offsetTop-view.scrollTop;
     if(offset<0)view.scrollTop=target.offsetTop;
     else if(offset+target.offsetHeight>view.clientHeight)view.scrollTop=target.offsetTop+target.offsetHeight-view.clientHeight;
-  },[slides.index]);
+  },[slides.index,slides.count]);
   return <section className="spotlight-list" aria-label="Featured titles">
     <div className="spotlight-heading">
       <h2>{offline?'Starter picks':'Spotlight'}</h2>
+      <span className="spotlight-count" aria-hidden="true">{String(slides.index+1).padStart(2,'0')} <span>/ {String(slides.count).padStart(2,'0')}</span></span>
       <button aria-label="Previous featured title" onClick={()=>slides.move(-1)}><ChevronLeft size={18}/></button>
       <button aria-label="Next featured title" onClick={()=>slides.move(1)}><ChevronRight size={18}/></button>
     </div>
     <div className="spotlight-choices" ref={list}>
       {slides.items.map((meta,index)=><button key={meta.type+':'+meta.id} aria-pressed={index===slides.index}
         aria-label={'Feature '+meta.name} onClick={()=>slides.move(index-slides.index)}>
-        <span className="spotlight-thumb" aria-hidden="true">
-          <Play size={16} fill="currentColor"/><ArtImage sources={[...backdropSources(meta,'small'),...posterSources(meta)]}/>
+        <span className="spotlight-thumb" aria-hidden="true" style={{'--tint':fallbackTint(meta)} as React.CSSProperties}>
+          <ArtImage sources={[...backdropSources(meta,'small'),...posterSources(meta)]}/>
         </span>
         <span className="spotlight-byline"><strong title={meta.name}>{meta.name}</strong>
           <small>{[mediaKind(meta),meta.releaseInfo?.slice(0,4)].filter(Boolean).join(' · ')}</small>
@@ -113,21 +114,23 @@ export default function Hero({desktop,slides,featured,progressOf,label,saved,onP
   const title=showLogo?' has-logo':(logo.src&&logoReady===undefined&&!logoWaited)||(!logo.src&&!logo.settled&&!logoWaited)?' title-pending':'';
   const episode=watching?shortEpisode(progress!.episode):undefined;
   const kind=label(shown);
+  const KindIcon=watching?Play:kind==='Series'?Tv:kind==='Anime'?Sparkles:Clapperboard;
   const kicker=watching?`Continue watching${episode?` · ${episode}`:''}`:isWebOS||kind==='Starter pick'?kind:`Featured ${kind.toLowerCase()}`;
   const inLibrary=saved(featured);
   const lineup=desktop&&slides.count>1;
   const stage=<section ref={section} aria-label={shown.name} className={`hero${isWebOS?' tv-spotlight':' billboard'}${!desktop&&!isAndroidTV&&!isWebOS?' touch-spotlight':''}${previewing?' previewing':''}${backdrop.settled&&!backdrop.src?' no-backdrop':''}`}>
+    {!backdrop.src&&<FeatureHorizon meta={shown}/>}
     {backdrop.src?<img key={backdrop.src} className="hero-backdrop" src={backdrop.src} alt="" onLoad={event=>event.currentTarget.classList.add('loaded')}/>
       :keyArt&&<img key={keyArt} className="hero-keyart" src={keyArt} alt="" onError={event=>{event.currentTarget.style.visibility='hidden';}}/>}
     <div className="hero-shade"/>
     <div className="hero-content">
-      <span className="hero-kicker">{desktop&&!watching?kind:kicker}</span>
+      <span className="hero-kicker">{!isWebOS&&!isAndroidTV&&<KindIcon size={15} aria-hidden="true"/>}{desktop&&!watching?kind:kicker}</span>
       <div className={'hero-title'+title}>{showLogo&&<img key={logo.src} className="hero-logo" src={logo.src} alt=""/>}<h1 className={shown.name.length>6?'long':''}>{shown.name}</h1></div>
       <div className="hero-meta">
         {Number(shown.imdbRating)>0&&<span className="rating" aria-label={'IMDb rating '+shown.imdbRating}><Star size={15} fill="currentColor" aria-hidden="true"/>{shown.imdbRating}</span>}
-        {shown.releaseInfo&&<span>{shown.releaseInfo}</span>}
+        {shown.releaseInfo&&<span>{releaseLabel(shown.releaseInfo)}</span>}
         {shown.runtime&&<span>{shown.runtime}</span>}
-        {!!shown.genres?.length&&<span className="hero-genres">{shown.genres.slice(0,2).join(' / ')}</span>}
+        {!!shown.genres?.length&&<span className="hero-genres">{shown.genres.slice(0,2).join(' · ')}</span>}
       </div>
       {shown.description&&<p>{synopsis(shown.description)}</p>}
       <div className="hero-actions">
@@ -153,6 +156,6 @@ export default function Hero({desktop,slides,featured,progressOf,label,saved,onP
   return desktop?<div className={'desktop-spotlight'+(lineup?' with-lineup':'')}>
     {stage}
     {lineup&&<SpotlightList slides={slides} offline={kind==='Starter pick'}/>}
-    <span className="hero-announcement" aria-live="polite">{featured.name}</span>
+    <span className="hero-announcement" aria-live="polite" aria-atomic="true">{featured.name}, {slides.index+1} of {slides.count}</span>
   </div>:stage;
 }

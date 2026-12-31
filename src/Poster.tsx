@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactElement} from 'react';
 import {createPortal} from 'react-dom';
 import {Check,CircleCheck,Clock,Ellipsis,Info,Play,Plus,X} from 'lucide-react';
-import {type Meta,safeHttp} from './media';
+import {type Meta,releaseLabel,safeHttp} from './media';
 import PosterImage,{ArtImage} from './PosterImage';
 import {backdropSources,posterSources} from './poster-artwork';
 import {posterTitles} from './poster-registry';
@@ -36,6 +36,9 @@ export function fallbackTint(meta:Pick<Meta,'id'|'name'>){
   let hash=0;for(const char of meta.id||meta.name)hash=(hash*31+char.charCodeAt(0))|0;
   return tints[Math.abs(hash)%tints.length];
 }
+export function FeatureHorizon({meta}:{meta:Meta}){
+  return <div className="feature-horizon" style={{'--tint':fallbackTint(meta)} as CSSProperties} aria-hidden="true"/>;
+}
 /** Shown under the artwork: a designed title card when a title has no poster, or while it loads. */
 function TitleCard({meta}:{meta:Meta}){
   const year=meta.releaseInfo?.match(/\d{4}/)?.[0];
@@ -60,13 +63,12 @@ function ProgressTrack({meta,progress}:{meta:Meta;progress:CardProgress}){
   return <span className="poster-playback-track" role="progressbar" aria-label={`${meta.name}${progress.episode?` ${progress.episode}`:''} playback progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} aria-valuetext={`${playbackTime(progress.position)} of ${playbackTime(progress.duration)}`}><span style={{width:`${Math.max(3,progress.percent)}%`}}/></span>;
 }
 
-const MENU_WIDTH=208;
 const MENU_ESTIMATED_HEIGHT=96;
 const MENU_GAP=6;
 const MENU_MARGIN=10;
 
 /** Positions a fixed card menu next to its trigger button, keeping it inside the viewport. */
-export function cardMenuPosition(trigger:{top:number;bottom:number;right:number},viewport:{width:number;height:number},menuWidth=MENU_WIDTH,menuHeight=MENU_ESTIMATED_HEIGHT){
+export function cardMenuPosition(trigger:{top:number;bottom:number;right:number},viewport:{width:number;height:number},menuWidth=236,menuHeight=MENU_ESTIMATED_HEIGHT){
   const left=Math.max(MENU_MARGIN,Math.min(trigger.right-menuWidth,viewport.width-menuWidth-MENU_MARGIN));
   const below=trigger.bottom+MENU_GAP;
   const fitsBelow=below+menuHeight<=viewport.height-MENU_MARGIN;
@@ -94,7 +96,7 @@ function CardSlot({meta,card,actions,saved,watched}:{meta:Meta;card:ReactElement
     const button=triggerRef.current;if(!button)return;
     const rect=button.getBoundingClientRect();
     const menuHeight=menuRef.current?.offsetHeight||MENU_ESTIMATED_HEIGHT;
-    setMenuPos(cardMenuPosition(rect,{width:window.innerWidth,height:window.innerHeight},MENU_WIDTH,menuHeight));
+    setMenuPos(cardMenuPosition(rect,{width:window.innerWidth,height:window.innerHeight},menuRef.current?.offsetWidth,menuHeight));
   },[menuOpen]);
 
   // The portal is hidden until its measured position has been committed.
@@ -212,7 +214,7 @@ export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,
   const peek=!plays&&!isWebOS;
   const label=mediaKind(meta);
   const status=progress?.status??(progress?.completed?'Watched':progress?.episode??'Continue');
-  const accessibleLabel=[rank?`Number ${rank}`:'',meta.name,meta.releaseInfo||'Year unavailable',label,saved?'In Watch later':'',progress?status:''].filter(Boolean).join(', ');
+  const accessibleLabel=[rank?`Number ${rank}`:'',meta.name,releaseLabel(meta.releaseInfo)||'Year unavailable',label,saved?'In Watch later':'',progress?status:''].filter(Boolean).join(', ');
   const watching=!!progress&&!progress.completed;
   const episode=watching?shortEpisode(progress.episode):undefined;
   const card=<button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card'+(watching?' is-watching':'')+(rank?' ranked':'')+(peek?' has-peek':'')} aria-label={accessibleLabel} onClick={onClick}>
@@ -229,7 +231,7 @@ export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,
     <strong title={meta.name}>{meta.name}</strong>
     {watching
       ?<span className="poster-meta is-progress" title={status}>{episode&&<><b>{episode}</b><i aria-hidden="true"/></>}{timeLeft(progress.duration-progress.position)}</span>
-      :<span className="poster-meta">{meta.releaseInfo||'Year unavailable'}<i aria-hidden="true"/>{label}</span>}
+      :<span className="poster-meta">{releaseLabel(meta.releaseInfo)||'Year unavailable'}<i aria-hidden="true"/>{label}</span>}
   </button>;
   return <CardSlot meta={meta} card={card} actions={removable} saved={saved} watched={isFinishedProgress(progress)}/>;
 }
@@ -253,7 +255,7 @@ export function WideCard({meta,onClick,saved=false,progress,still,plays=true,...
     <strong title={meta.name}>{meta.name}</strong>
     {watching
       ?<span className="poster-meta is-progress" title={status}>{episode&&<><b>{episode}</b><i aria-hidden="true"/></>}{timeLeft(progress.duration-progress.position)}</span>
-      :<span className="poster-meta">{meta.releaseInfo||'Year unavailable'}<i aria-hidden="true"/>{mediaKind(meta)}</span>}
+      :<span className="poster-meta">{releaseLabel(meta.releaseInfo)||'Year unavailable'}<i aria-hidden="true"/>{mediaKind(meta)}</span>}
   </button>;
   return <CardSlot meta={meta} card={card} actions={removable} saved={saved} watched={isFinishedProgress(progress)}/>;
 }

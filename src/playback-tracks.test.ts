@@ -40,7 +40,18 @@ describe('subtitle and source track information',()=>{
   });
   afterEach(()=>vi.unstubAllGlobals());
   it('shows verified track counts even when browser storage is blocked',()=>{vi.stubGlobal('localStorage',{getItem(){throw new Error('Blocked');},setItem(){throw new Error('Blocked');}});const stream={infoHash:'c'.repeat(40)};saveTrackSummary(stream.infoHash,'blocked-storage',[{index:0,language:'jpn',codec:'aac',default:true}],[{index:0,language:'eng',codec:'subrip',default:false}]);expect(sourceTrackInfo(stream,'blocked-storage')).toMatchObject({verified:true,audio:'1 audio / dub track',subtitles:'1 subtitle track'});expect(sourceTrackInfo(stream,'blocked-storage').detail).toContain('Japanese');expect(sourceTrackInfo(stream,'blocked-storage')).toMatchObject({audioNames:['Japanese'],subtitleNames:['English'],audioCount:1,subtitleCount:1});});
-  it('groups duplicate languages while keeping the actual number of tracks',()=>{const hash='b'.repeat(40);saveTrackSummary(hash,'language-summary',[{index:0,language:'eng',codec:'aac',default:true},{index:1,language:'eng',codec:'aac',default:false,title:'Commentary'},{index:2,language:'jpn',codec:'aac',default:false}],[{index:0,language:'und',codec:'subrip',default:false}]);expect(sourceTrackInfo({infoHash:hash},'language-summary')).toMatchObject({audioNames:['English','Japanese'],audioCount:3,subtitleNames:['Unspecified'],subtitleCount:1});});
+  it('groups languages in the row and keeps each track under the correct release heading',()=>{
+    const hash='b'.repeat(40);
+    saveTrackSummary(hash,'language-summary',[
+      {index:0,language:'eng',codec:'aac',default:true},
+      {index:1,language:'eng',codec:'aac',default:false,title:'Commentary'},
+      {index:2,language:'jpn',codec:'aac',default:false}
+    ],[{index:0,language:'und',codec:'subrip',default:false}]);
+    const info=sourceTrackInfo({infoHash:hash},'language-summary');
+    expect(info).toMatchObject({audioNames:['English','Japanese'],audioCount:3,subtitleNames:['Unspecified'],subtitleCount:1});
+    expect(info.audioLabels).toEqual(['English · aac · Default','English · Commentary · aac','Japanese · aac']);
+    expect(info.subtitleLabels).toEqual(['Subtitle track 1 · subrip']);
+  });
   it('converts SRT timings and retains multiline subtitle text',()=>{
     const cues=parseVtt(srtToVtt('1\r\n00:00:01,500 --> 00:00:04,000\r\nHello\r\nWorld\r\n\r\n'));
     expect(cues).toEqual([{start:1.5,end:4,text:'Hello\nWorld'}]);

@@ -1,5 +1,6 @@
 .live-tv-page{width:100%;max-width:1600px}
-.live-tv-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:28px}
+.live-tv-intro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.live-tv-title{display:flex;align-items:baseline;gap:14px}
 .live-tv-intro h1{font-size:32px;font-weight:650;letter-spacing:-1px;line-height:1.2}
 .live-tv-intro p{margin-top:8px;font-size:14px;color:var(--muted)}
 .live-tv-total{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap}
@@ -17,23 +18,26 @@
 .live-tv-search>label,.live-tv-clear{display:grid;place-items:center;flex:none}
 .live-tv-search .live-tv-clear{width:44px;height:44px;margin-right:-10px;color:var(--text);border-radius:8px}
 .live-tv-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
-.live-tv-filter-details{margin-top:10px}
-.live-tv-filter-details summary{display:flex;align-items:center;gap:7px;min-height:36px;width:100%;font-size:12px;color:var(--muted);cursor:pointer;list-style:none}
+.live-tv-filter-details{margin-top:6px;border-bottom:1px solid var(--h-divider)}
+.live-tv-filter-details summary{display:flex;align-items:center;gap:7px;min-height:36px;width:100%;font-size:14px;font-weight:550;color:var(--h-text-secondary);cursor:pointer;list-style:none}
+.live-tv-filter-details summary:hover{color:var(--h-text)}
+.live-tv-filter-details summary>svg:last-child{margin-left:auto}
+.live-tv-filter-details[open] summary>svg:last-child{transform:rotate(180deg)}
 .live-tv-filter-details summary::-webkit-details-marker{display:none}
 .live-tv-filter-dot{height:6px;width:6px;border-radius:50%;background:var(--text)}
-.live-tv-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 0 12px}
+.live-tv-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;padding:6px 0 14px}
 .live-tv-filters label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px;color:var(--muted)}
 .live-tv-filters select,.live-tv-server select{min-width:0;max-width:100%;min-height:38px;padding:8px;background:var(--field);color:var(--text);border:1px solid var(--field-border);border-radius:7px;font:inherit;font-size:12px}
-.live-tv-list-heading{display:flex;justify-content:space-between;gap:12px;padding:14px 0 12px;color:var(--muted);font-size:12px;font-weight:550;letter-spacing:.5px;text-transform:uppercase}
+.live-tv-list-heading{display:flex;justify-content:space-between;gap:12px;padding:17px 0 12px;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.13em;text-transform:uppercase}
 .live-tv-channel-list{height:clamp(380px,calc(100vh - 430px),620px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0;padding:0 6px 6px;list-style:none}
 .live-tv-channel-list li{display:flex;align-items:center;gap:2px;border-radius:8px;margin:2px 0;border:1px solid transparent}
 .live-tv-channel-list li:hover{background:var(--field)}
 .live-tv-channel-list li.is-selected{background:var(--field);border-color:var(--field-border)}
 .live-tv-channel-select{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:64px;padding:10px 6px;border:0;background:none;color:var(--text);text-align:left;cursor:pointer;font:inherit;border-radius:7px}
-.live-tv-channel-monogram{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12px;font-weight:650;letter-spacing:.3px}
+.live-tv-channel-monogram{display:grid;place-items:center;width:38px;height:38px;flex-shrink:0;border:1px solid var(--line);border-radius:8px;color:var(--h-text-secondary);font-size:13px;font-weight:680;letter-spacing:.3px;background:linear-gradient(145deg,#ffffff10,transparent)}
 .is-selected .live-tv-channel-monogram{color:var(--text);background:var(--panel)}
 .live-tv-row-copy{display:flex;flex-direction:column;gap:5px;min-width:0}
-.live-tv-row-copy strong{font-size:13px;font-weight:550;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-tv-row-copy strong{font-size:14px;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .live-tv-row-copy small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .live-tv-selected-label{color:var(--text)}
 .live-tv-row-star,.live-tv-favorite,.live-tv-list-footer button{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:44px;min-height:44px;padding:0;line-height:1;border:0;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer}
@@ -48,20 +52,36 @@
 .live-tv-empty button{min-height:44px;border:0;background:none;color:var(--text);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
 .live-tv-channel-list:empty{display:none}
 .live-tv-channel{min-width:0;scroll-margin-top:calc(var(--topbar) + 12px)}
-.live-tv-heading{display:flex;align-items:center;gap:16px;min-height:88px;margin-bottom:16px}
+.live-tv-heading{display:flex;align-items:center;gap:16px;margin-bottom:18px}
 .live-tv-channel-title{min-width:0;flex:1}
-.live-tv-channel-title h2{font-size:25px;font-weight:600;letter-spacing:-.6px;line-height:1.3;overflow-wrap:anywhere;margin-top:9px}
-.live-tv-channel-title p{font-size:12px;color:var(--muted);margin-top:7px}
+.live-tv-channel-title h2{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.25;overflow-wrap:anywhere;margin-top:7px}
+.live-tv-channel-title p{font-size:13px;color:var(--muted);margin-top:5px}
 .live-tv-channel-title p>span{padding-inline:5px}
-.live-tv-eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.live-tv-eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:11px;font-weight:650;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
 .live-tv-live-dot{height:6px;width:6px;border-radius:50%;background:var(--muted)}
-.live-tv-live-dot.is-playing{background:var(--text)}
+.live-tv-live-dot.is-playing{background:var(--h-status-success);box-shadow:0 0 8px var(--h-status-success)}
+.live-tv-channel>.live-tv-note{margin:-4px 0 14px}
 .live-tv-top-tag{border-left:1px solid var(--line);padding-left:9px;margin-left:3px;color:var(--muted)}
 .live-tv-favorite{width:44px;border:1px solid var(--line)}
 .live-tv-stage{position:relative;aspect-ratio:16/9;background:#080808;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .live-tv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-.live-tv-idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;padding:28px;text-align:center;color:var(--muted)}
-.live-tv-idle>svg{opacity:.4}
+.live-tv-idle{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:15px;padding:28px;text-align:center;color:var(--h-text);
+  background:radial-gradient(ellipse at 50% 40%,#282a30 0%,#141518 44%,#08080a 95%);
+  isolation:isolate;
+}
+.live-tv-idle::before{
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:repeating-radial-gradient(circle at 50% calc(50% - 32px),transparent 0 34px,#ffffff14 35px,transparent 36px);
+  mask-image:radial-gradient(ellipse at 50% 40%,#000,transparent 70%);
+}
+.live-tv-idle>svg{color:#e6e7ea;filter:drop-shadow(0 0 14px #ffffff65)}
+:root[data-appearance] .live-tv-idle .button.primary{
+  padding-inline:22px;border-radius:var(--h-radius-pill);border-color:transparent;
+  background:var(--user-select,var(--primary-action));color:var(--user-select-ink,#121214);
+}
+:root[data-appearance] .live-tv-idle .button.primary:hover{background:var(--user-hover,#fff);color:var(--user-hover-ink,#111)}
 .live-tv-idle h3{font-size:21px;font-weight:550;color:var(--text)}
 .live-tv-idle p{font-size:13px;line-height:1.6;max-width:42ch}
 .live-tv-idle>.button{margin-top:5px;min-height:44px}
@@ -86,3 +106,16 @@
 .live-tv-android-player.live-tv-expanded{position:fixed;z-index:10000;background:#000}
 .hasimio-android-tv .live-tv-fullscreen:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .live-tv-more{height:1px;list-style:none}
+
+.live-tv-browser .catalog-warning{
+  margin:4px 12px 12px;gap:10px 14px;padding:12px;background:var(--h-surface-elevated);
+  border:1px solid var(--h-divider);border-radius:var(--h-radius-control);color:var(--h-text-secondary);
+}
+.catalog-warning span{flex:1 1 124px;min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.live-tv-page .catalog-warning .button{min-height:40px;padding-inline:11px;font-size:13px;gap:6px}
+.live-tv-browser .live-tv-filter-details summary{min-height:42px}
+.live-tv-browser .live-tv-empty p{max-width:32ch;font-size:13px}
+.live-tv-browser .live-tv-empty>svg{width:44px;height:44px;padding:11px;border-radius:50%;background:var(--h-surface-elevated)}
+.live-tv-browser .live-tv-list-heading>span:last-child,.live-tv-collections span{font-variant-numeric:tabular-nums}
+.live-tv-stage .live-tv-loading{max-width:calc(100% - 24px);overflow-wrap:anywhere}
+@media(max-width:760px){.live-tv-browser .catalog-warning .button{min-height:44px}}

@@ -18,7 +18,7 @@ const vite=await createServer({configFile:false,plugins:[react(),{name:'people-f
   if(url.pathname.endsWith('/search'))return res.end(JSON.stringify({people:[person]}));
   const type=url.searchParams.get('type')||'movie';
   res.end(JSON.stringify({person,metas:Array.from({length:12},(_,i)=>({id:'tt'+(100+i),name:'Actor credit fixture '+(i+1),type,releaseInfo:'2025'})),hasMore:false}));
-});}}],server:{host:'127.0.0.1',port:0,watch:{ignored:['**/.cache/**']}}});await vite.listen();
+});}}],optimizeDeps:{entries:['index.html']},server:{host:'127.0.0.1',port:0,watch:{ignored:['**/.cache/**']}}});await vite.listen();
 async function run({url,folder}){
   const {app,BrowserWindow}=require('electron'),assert=require('node:assert/strict'),fs=require('node:fs/promises');app.setPath('userData',folder+'/profile');await app.whenReady();
   const win=new BrowserWindow({show:false,width:1280,height:960,webPreferences:{backgroundThrottling:false}}),js=s=>win.webContents.executeJavaScript(s,true);

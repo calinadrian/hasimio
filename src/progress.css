@@ -13,14 +13,28 @@
 .progress-hero-art::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#111 0%,#111111e0 16%,#11111199 42%,#11111133 72%,#11111100 100%),linear-gradient(0deg,#111 0%,#111111b3 22%,#11111100 60%)}
 .progress-hero-content{width:100%;display:flex;flex-direction:column;gap:30px;padding:44px 40px 36px}
 .progress-stat{min-width:0;display:flex;flex-direction:column;gap:6px}
-.progress-stat>span{font-size:13px;color:#b5b5b5}
+.progress-stat>span{display:flex;align-items:center;gap:7px;line-height:1.35;font-size:13px;color:#d0d0d4}
+.progress-stat>span svg{flex:none}
 .progress-stat strong{font-family:'Manrope Variable',Manrope,sans-serif;font-size:28px;font-weight:700;line-height:1.15;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:#fff;overflow-wrap:anywhere}
-.progress-stat-lead{gap:4px}
+.progress-stat-lead{gap:10px}
 .progress-stat-lead>span{font-size:15px;font-weight:600;color:#d4d4d4}
 .progress-stat-lead strong{font-size:84px;font-weight:750;line-height:1;letter-spacing:-3px;text-shadow:0 2px 24px #0006}
 .progress-stat-lead strong small{margin-left:3px;font-size:.42em;font-weight:650;letter-spacing:-.5px;color:#c9c9c9}
-.progress-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:940px}
-.progress-stats>.progress-stat{padding:16px 18px;border-radius:16px;background:#ffffff0f;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.progress-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:1100px}
+.progress-stats.movies-only{grid-template-columns:repeat(2,minmax(0,1fr));max-width:480px}
+.progress-stats>.progress-stat{
+  justify-content:space-between;gap:10px;padding:16px 18px;border-radius:16px;
+  background:linear-gradient(125deg,#ffffff1a,#ffffff06),#1010128a;
+  box-shadow:inset 0 0 0 1px #ffffff18;
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+}
+@container(min-width:861px) and (max-width:995px){
+  .progress-stats>.progress-stat{padding:14px 12px}
+  .progress-stats>.progress-stat>span{font-size:12px}
+}
+@container(max-width:385px){
+  .progress-stats>.progress-stat>span svg{display:none}
+}
 .progress-hero-caption{position:absolute;top:20px;right:22px;max-width:min(60%,420px);overflow:hidden;padding:7px 14px;border-radius:999px;background:#0000008c;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:13px;font-weight:600;color:#f2f2f2;white-space:nowrap;text-overflow:ellipsis}
 .progress-hero-caption>span{margin-right:4px;font-weight:400;color:#bdbdbd}
 

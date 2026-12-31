@@ -14,9 +14,7 @@
 /* Navigation rail */
 .sidebar{width:var(--rail);position:fixed;inset:0 auto 0 0;background:var(--sidebar);border-right:1px solid #1c1c1c;padding:28px 20px 22px;display:flex;flex-direction:column;z-index:10}
 .brand{font-family:'Manrope Variable',Manrope,sans-serif;font-size:30px;font-weight:800;color:#bdbdbd;display:flex;align-items:center;letter-spacing:-1px;padding-left:7px}
-.brand-symbol{height:33px;width:33px;background:#a6a6a6;color:#000;display:grid;place-items:center;border-radius:7px;margin-right:9px;flex:none}
-.brand-symbol svg{margin-left:2px}
-.brand-dot{color:#a6a6a6}
+.brand .brand-mark{margin-right:9px}
 nav{display:flex;flex-direction:column;gap:7px;margin-top:40px}
 .nav-item{display:flex;align-items:center;gap:13px;min-height:52px;padding:12px 16px;border-radius:var(--radius-control);color:#a8a8a8;text-align:left;font-size:17px;font-weight:500}
 .nav-item:hover{background:#1f1f1f;color:#f2f2f2}
@@ -77,7 +75,6 @@ main{margin-left:var(--rail)}
 /* Title details */
 .detail-dialog{border:1px solid var(--h-control-border);border-radius:var(--h-radius-dialog);background:var(--h-surface-container);color:var(--h-text);padding:0;width:min(1040px,calc(100vw - 32px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 24px 64px #000000a6}
 .detail-dialog:not(.playback-dialog){height:min(860px,90dvh);scrollbar-gutter:stable}
-.detail-dialog::backdrop{background:#000000c8}
 .close-dialog{background:#1a1a1ae8;color:#e7e7e7}
 /* The bar stays out of the way over the artwork and turns solid, with the title, once the artwork scrolls away. */
 .dialog-bar{position:sticky;top:0;z-index:10;height:60px;margin-bottom:-60px;display:flex;align-items:center;gap:12px;padding:0 12px 0 24px;transition:background .15s}
@@ -85,20 +82,48 @@ main{margin-left:var(--rail)}
 .dialog-bar .close-dialog{margin-left:auto}
 .detail-dialog.scrolled .dialog-bar{background:#1c1c1cf5;border-bottom:1px solid #383838}
 .detail-dialog.scrolled .dialog-bar strong{opacity:1}
-.detail-art{position:relative;height:220px;overflow:hidden;background:linear-gradient(180deg,#252525 0%,#181818 100%)}
-.detail-art-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block;opacity:0;transition:opacity .22s ease}
+/* More info uses one full-bleed composition with the actions in normal
+   flow. Long names and expanded descriptions can make it taller. */
+.detail-dialog:not(.playback-dialog){scroll-padding-top:72px}
+.detail-dialog::backdrop{background:#000b;backdrop-filter:blur(8px)}
+.detail-content{--detail-inset:clamp(24px,3vw,42px);padding:0 var(--detail-inset) 36px;background:var(--panel)}
+.detail-content .detail-heading{
+  margin:0 calc(-1 * var(--detail-inset));position:relative;isolation:isolate;
+  padding:78px var(--detail-inset) 26px;min-height:clamp(348px,44vh,480px);
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;
+}
+.detail-heading .detail-art{position:absolute;inset:0;overflow:hidden;isolation:isolate;z-index:-1;background:var(--media-canvas)}
+.detail-art-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%;display:block;opacity:0;transition:opacity .22s ease}
 .detail-art-img.loaded,.hasimio-tv .detail-art-img{opacity:1}
-.detail-art-shade{position:absolute;inset:0;background:linear-gradient(0deg,#181818 0%,#18181800 72%);pointer-events:none}
-.detail-content{padding:0 36px 36px;background:var(--panel)}
-.detail-heading{display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:28px;margin-top:-92px;position:relative}
-.detail-title{align-self:end;padding-top:100px}
-.detail-heading.no-poster{grid-template-columns:minmax(0,1fr);margin-top:24px}
-.detail-heading.no-poster .detail-title{padding-top:0}
-.detail-poster{grid-row:1/3;aspect-ratio:2/3;border-radius:var(--radius-poster);overflow:hidden;background:#2c2c2c;box-shadow:0 12px 34px #0000008c;border:1px solid #ffffff1a}
+.detail-art .detail-poster{position:absolute;right:6%;top:12%;height:84%;aspect-ratio:2/3;border-radius:var(--radius-poster);overflow:hidden;box-shadow:0 12px 34px #0008}
+.detail-poster:empty{display:none}
 .detail-poster img{width:100%;height:100%;object-fit:cover;display:block}
-.detail-heading h2{font-size:34px;letter-spacing:-.7px;line-height:1.2;color:var(--text-strong)}
-.detail-heading p{color:#b3b3b3;font-size:15px;margin-top:8px}
-.detail-meta-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;min-height:24px}
+.detail-art-shade{position:absolute;inset:0;pointer-events:none}
+.detail-heading .detail-title{width:70%;padding:0}
+.detail-kind{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#eee;margin-bottom:12px}
+.detail-heading h2{font-size:clamp(36px,3.8vw,54px);font-weight:770;letter-spacing:-.04em;line-height:1.09;color:white;overflow-wrap:anywhere;text-wrap:balance}
+.detail-title .detail-meta-line{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;font-weight:550;line-height:1.5;color:#e3e3e8;font-size:14px;margin:12px 0 0;overflow-wrap:anywhere}
+.detail-meta-line>span+span:not(.loading)::before{content:'';display:inline-block;width:3px;height:3px;border-radius:50%;background:#fffa;vertical-align:middle;margin:0 12px 2px 0}
+.detail-heading .description-block{margin:14px 0 0;max-width:min(57ch,60%);overflow-wrap:anywhere}
+.detail-heading :is(.detail-title,.description-block,.detail-resume){text-shadow:0 1px 5px #0009}
+.detail-heading .description-block .description{color:#e4e4e7;font-size:15px;line-height:1.58;margin:0}
+.detail-heading .description-toggle{color:#fff;font-size:14px}
+.detail-heading .description-skeleton{width:60%;min-height:60px}
+.detail-resume{display:flex;align-items:center;gap:12px;width:100%;max-width:65%;margin-top:16px;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums;color:#ddd}
+.detail-resume b{font-weight:550;overflow:hidden;text-overflow:ellipsis}
+.detail-resume>span{display:block;width:clamp(120px,14vw,200px);flex:none;height:5px;border-radius:4px;background:#ffffff42;overflow:hidden}
+.detail-resume i{display:block;height:100%;background:#eee}
+.detail-follow{display:none}
+.scrolled .detail-follow{display:flex;align-items:center;gap:8px}
+.detail-dialog .detail-source-action small{padding:2px 6px;border-radius:5px;background:#ffffff1a;line-height:1.25;color:inherit;font-weight:600;font-size:12px}
+.detail-dialog .detail-heading .detail-actions{margin-top:21px}
+.detail-dialog .detail-heading .detail-actions .button{gap:8px;min-height:46px}
+.detail-dialog .detail-heading .detail-actions .primary{min-width:118px}
+.detail-dialog .detail-heading .detail-actions .secondary{backdrop-filter:brightness(.58) blur(14px)}
+.detail-dialog .detail-heading .detail-actions .primary svg{flex:none}
+.detail-dialog .detail-heading .detail-actions .secondary.is-saved svg{stroke-width:2.5}
+.detail-follow .button{font-size:14px}
+.detail-dialog .detail-follow .button.primary:disabled{display:none}
 .detail-loading-inline{padding:0;font-size:13px;color:#9f9f9f;gap:6px}
 .description-skeleton{display:flex;flex-direction:column;gap:11px;padding:6px 0 4px;min-height:86px}
 .description-skeleton>span{display:block;height:14px;border-radius:4px;background:#262626}
@@ -135,7 +160,6 @@ main{margin-left:var(--rail)}
   main{padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom))}
   .topbar{padding:0 var(--gutter);gap:12px}
   .topbar-brand{display:grid}
-  .topbar-brand .brand-symbol{margin:0}
   .search{max-width:none;min-height:42px}
   .search kbd{display:none}
   .page-content{padding:20px var(--gutter) 32px}
@@ -155,14 +179,35 @@ main{margin-left:var(--rail)}
   .hero-actions .button{flex:1;padding:11px 12px;font-size:14px}
   .hero-placeholder{min-height:300px}
   .toast{bottom:calc(var(--tabbar) + env(safe-area-inset-bottom) + 14px);max-width:calc(100vw - 32px)}
-  .detail-art{height:170px}
-  .detail-content{padding:0 20px 28px}
-  .detail-heading{grid-template-columns:96px minmax(0,1fr);column-gap:16px;margin-top:-56px}
-  .detail-poster{grid-row:1}
-  .detail-title{padding-top:64px}
-  .detail-heading h2{font-size:24px}
-  .detail-actions{grid-column:1/-1;margin-top:16px}
-  .detail-actions .button{flex:1}
+  .detail-content{--detail-inset:18px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  .detail-content .detail-heading{min-height:0;padding:clamp(145px,44vw,220px) var(--detail-inset) 16px}
+  .detail-heading .detail-title{width:100%}
+  .detail-heading h2{font-size:clamp(28px,8vw,38px)}
+  .detail-heading .detail-kind{font-size:10px;margin-bottom:8px}
+  .detail-heading .detail-meta-line{font-size:13px;gap:4px 9px;margin-top:8px}
+  .detail-meta-line>span+span:not(.loading)::before{margin-right:9px}
+  .detail-title .detail-meta-line .detail-genres{flex-basis:100%}
+  .detail-title .detail-meta-line .detail-genres::before{display:none}
+  .detail-heading .description-block{max-width:100%;margin-top:12px}
+  .detail-heading .description-block .description{font-size:14px;line-height:1.5}
+  .detail-heading .detail-art .detail-poster{height:195px;right:6%;top:12px}
+  .detail-heading .detail-art-img{height:clamp(270px,76vw,370px);object-position:center top}
+  .detail-heading .detail-resume{max-width:100%;gap:8px}
+  .detail-heading .detail-resume b{min-width:0}
+  .detail-content .episode-list.episode-redesign{margin-top:0;padding-top:12px}
+  .detail-heading .detail-resume>span{width:84px}
+  .detail-heading .detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+  .detail-heading .detail-actions .button:last-child:nth-child(odd){grid-column:1/-1}
+  .detail-dialog[data-source-palette] .detail-heading .detail-actions .button:is(.primary,.secondary){
+    padding:8px 6px;min-width:0;gap:6px;white-space:normal;font-size:14px;
+  }
+  .detail-dialog .detail-actions svg{flex:none}
+  .detail-dialog .detail-follow .detail-source-action{font-size:0;gap:0;min-width:44px;padding:0}
+  .scrolled .detail-follow{flex:none}
+  .detail-dialog.scrolled:has(.detail-follow) .detail-browse{display:none}
+  .detail-dialog .detail-follow .button.primary{padding:7px 10px;font-size:13px}
+  .detail-dialog .detail-follow .button.primary svg{width:14px}
+  .detail-dialog .detail-follow .button.primary{max-width:38vw;white-space:normal}
   .dialog-bar{padding-left:18px}
 }
 @media(prefers-reduced-motion:reduce){.hero-placeholder{animation:none}.detail-art-img{transition:none;opacity:1}}

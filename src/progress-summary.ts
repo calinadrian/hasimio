@@ -9,6 +9,7 @@ export type UpNext={meta:Meta;video:Video;label:string;resume?:number;airs?:numb
 /** Movies and episodes finished on one local day, and their running time. */
 export type ActivityDay={count:number;seconds:number};
 export type ProgressSummary={
+  titlesTracked:number;
   episodesWatched:number;
   moviesWatched:number;
   seriesStarted:number;
@@ -163,7 +164,7 @@ export function progressSummary(history:ProgressMap,titles:Meta[]):ProgressSumma
     if(recent.length===8)break;
   }
   const genres=[...genreTime].filter(([,seconds])=>seconds>0).sort((a,b)=>b[1]-a[1]).map(([genre,seconds])=>({genre,seconds}));
-  return {episodesWatched,moviesWatched,seriesStarted,seriesCompleted,episodesRemaining,watchTime,runtimeMissing,series,movies,recent,upNext,activity,genres};
+  return {titlesTracked:groups.size,episodesWatched,moviesWatched,seriesStarted,seriesCompleted,episodesRemaining,watchTime,runtimeMissing,series,movies,recent,upNext,activity,genres};
 }
 
 export type ActivityCell={date:string;time:number;count:number;seconds:number;level:0|1|2|3|4};

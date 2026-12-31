@@ -1,12 +1,12 @@
 import {useIdleScrollbar} from './use-idle-scrollbar';
 import React,{forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {ArrowLeft,Check,ChevronLeft,ChevronRight,CircleCheck,Clock,ListVideo,LoaderCircle,Play,X} from 'lucide-react';
+import {ArrowLeft,Bookmark,Check,ChevronLeft,ChevronRight,CircleCheck,Clapperboard,ListVideo,LoaderCircle,Play,Sparkles,Star,Tv,X} from 'lucide-react';
 import type {PlayerEpisode} from './Player';
 import type {EngineState} from './engine';
 import {mediaAppearance} from './custom-colors';
 import type {PlayerSettings} from './preferences';
 import {episodeHeading} from './player-utils';
-import {type Addon,type Meta,type Stream,defaultEpisode,demoStreams,episodeLabel,supports} from './media';
+import {type Addon,type Meta,type Stream,defaultEpisode,demoStreams,episodeLabel,releaseLabel,supports} from './media';
 import {imdbAnimeCandidate,sameTitle} from './anime-series';
 import {completeMetadata,findImdbAnime,kitsu,loadMetadata,needsMetadata} from './catalogs';
 import {searchStreams,SOURCE_TIMEOUT_MS} from './stream-search';
@@ -24,7 +24,7 @@ import {similarSource,similarTitles} from './recommendations';
 import {isWebOS} from './webos/platform';
 import {isAndroidArm32,isAndroidTV} from './android/platform';
 import {prefetchLiveSeeders,useLiveSeeders,withLiveSeeders} from './webos/live-seeders';
-import Poster from './Poster';
+import Poster,{FeatureHorizon} from './Poster';
 import PosterImage from './PosterImage';
 import MediaShelf from './MediaShelf';
 import Description from './Description';
@@ -92,6 +92,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const [queueTick,setQueueTick]=useState(0);
   const [sourcesOpen,setSourcesOpen]=useState(false);
   const sourceReturnScroll=useRef(0),sourceWasOpen=useRef(false);
+  const sourceReturnQuality=useRef<string|undefined>(undefined);
+  const actionThreshold=useRef(160);
   const [playback,setPlayback]=useState<PlaybackAttempt>();
   const [moreLike,setMoreLike]=useState<Meta[]>([]);
   const [browseRow,setBrowseRow]=useState<string>();
@@ -261,8 +263,19 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   useLayoutEffect(()=>{
     const element=dialog.current;
     if(!element)return;
-    element.classList.toggle('scrolled',!playing&&!queuedEpisode&&!starting&&element.scrollTop>160);
-  },[Boolean(playing),Boolean(queuedEpisode),starting]);
+    const actions=element.querySelector<HTMLElement>('.detail-actions');
+    const header=element.querySelector<HTMLElement>('.detail-heading');
+    if(!actions||!header){element.classList.remove('scrolled');return;}
+    // Measure after wrapping or expanding the synopsis, never during scrolling.
+    const measure=()=>{
+      actionThreshold.current=actions.offsetTop+actions.offsetHeight-60;
+      element.classList.toggle('scrolled',element.scrollTop>=actionThreshold.current);
+    };
+    measure();
+    const resize=new ResizeObserver(measure);
+    resize.observe(header);resize.observe(actions);
+    return ()=>resize.disconnect();
+  },[selectedKey,Boolean(playing),Boolean(queuedEpisode),starting,sourcesOpen]);
   const trackCacheRevision=useSyncExternalStore(subscribeTrackChanges,trackRevision);
   // TV: rank by live tracker counts, not the indexes' stale ones (webos/live-seeders.ts).
   const liveCounts=isWebOS||import.meta.env.VITE_ANDROID==='true'||engine.state==='ready';
@@ -354,7 +367,11 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   }
 
   function leavePlayback(){if(playOnly.current)closeDetail();else setPlayback(undefined);}
-  function openSourceSheet(){if(!sourcesOpen)sourceReturnScroll.current=dialog.current?.scrollTop??0;setSourcesOpen(true);}
+  function openSourceSheet(quality?:string){
+    if(!sourcesOpen)sourceReturnScroll.current=dialog.current?.scrollTop??0;
+    sourceReturnQuality.current=quality;
+    setSourcesOpen(true);
+  }
   function chooseOtherSource(){playOnly.current=false;sourceReturnScroll.current=0;setSourcesOpen(true);setPlayback(undefined);}
   function confirmEpisode(){provisionalEpisode.current=undefined;}
   function chooseEpisode(id:string){confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setEpisode(id);}
@@ -450,9 +467,11 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   // Reattach the native scrollbar state before paint on either surface.
   useIdleScrollbar(dialog,titleSurface,undefined,sourceSheetActive);
 
-  const sourceArt=currentVideo?.thumbnail&&/^https:\/\//i.test(currentVideo.thumbnail)?currentVideo.thumbnail:detailBackdrop.src;
+  const episodeArt=useImage(sourceSheetActive&&currentVideo?.thumbnail&&/^https:\/\//i.test(currentVideo.thumbnail)?[currentVideo.thumbnail]:[]);
+  const sourceArt=episodeArt.src??detailBackdrop.src;
   const sourceRemaining=currentProgress&&!currentProgress.completed&&currentProgress.position>0&&currentProgress.duration>currentProgress.position?`${Math.ceil((currentProgress.duration-currentProgress.position)/60)} min left`:undefined;
   const sourceContext=selected?.type==='movie'?[selected.releaseInfo,selected.runtime,mediaLabel(selected),sourceRemaining]:[currentEpisodeLabel,episodeRuntimeLabel(currentVideo?.runtime),sourceRemaining];
+  const KindIcon=selected&&mediaLabel(selected)==='Anime'?Sparkles:selected?.type==='movie'?Clapperboard:Tv;
   useLayoutEffect(()=>{
     const element=dialog.current;if(!element||!selectedKey||playing||queuedEpisode||starting)return;
     if(sourceSheetActive){
@@ -460,28 +479,63 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
       element.querySelector<HTMLElement>('.source-title-back')?.focus({preventScroll:true});
     }else if(sourceWasOpen.current){
       sourceWasOpen.current=false;element.scrollTop=sourceReturnScroll.current;
-      element.querySelector<HTMLElement>('.sources-toggle,.detail-actions button[aria-expanded]')?.focus({preventScroll:true});
+      const scrolled=element.scrollTop>=actionThreshold.current;
+      element.classList.toggle('scrolled',scrolled);
+      const shortcut=sourceReturnQuality.current&&Array.from(element.querySelectorAll<HTMLButtonElement>('[data-source-shortcut]'))
+        .find(button=>button.dataset.sourceShortcut===sourceReturnQuality.current);
+      sourceReturnQuality.current=undefined;
+      const trigger=element.querySelector<HTMLElement>(scrolled&&!isWebOS&&!isAndroidTV?'.detail-follow .detail-source-action':'.sources-toggle');
+      (shortcut||trigger)?.focus({preventScroll:true});
     }
   },[sourceSheetActive,selectedKey,Boolean(playing),Boolean(queuedEpisode),starting]);
 
 
-  const primaryPlay=<button className={sourceSheetActive?"button primary source-compact-play":"button primary"} disabled={(!quickSource&&!playEarly||automatic)&&!isWebOS} aria-disabled={(!quickSource&&!playEarly)||automatic} onClick={()=>{if((quickSource||playEarly)&&!automatic){confirmEpisode();queuedSince.current=undefined;setQuickPlay(videoId);}}}>{episodeWait==='loading'||(automatic||streamLoading&&!quickSource)&&!playEarly?<LoaderCircle className="spin" size={17}/>:<Play size={17} fill="currentColor"/>} {episodeWait==='loading'?'Loading episodes…':episodeWait==='failed'?'Episodes unavailable':episodeWait==='none'?'No episodes yet':(automatic||streamLoading&&!quickSource)&&!playEarly?'Finding sources…':quickSource||playEarly?playLabel:'No playable source'}</button>;
+  const searching=(automatic||streamLoading&&!quickSource)&&!playEarly;
+  const unavailable=(!quickSource&&!playEarly)||automatic;
+  const actionLabel=episodeWait==='loading'?'Loading episodes…'
+    :episodeWait==='failed'?'Episodes unavailable'
+    :episodeWait==='none'?'No episodes yet'
+    :searching?'Finding sources…'
+    :unavailable?'No playable source'
+    :sourceSheetActive?'Auto-select & play':playLabel;
+  const primaryPlay=<button className={sourceSheetActive?'button primary source-compact-play':'button primary'}
+    disabled={unavailable&&!isWebOS} aria-disabled={unavailable}
+    title={sourceSheetActive&&!unavailable?'Choose a source automatically using your playback settings':undefined}
+    onClick={()=>{if(!unavailable){confirmEpisode();queuedSince.current=undefined;setQuickPlay(videoId);}}}>
+    {episodeWait==='loading'||searching?<LoaderCircle className="spin" size={17}/>:<Play size={17} fill="currentColor"/>}
+    {actionLabel}
+  </button>;
 
+  const sourceAction=(compact:boolean)=><button type="button" className={'button secondary detail-source-action'+(compact?'':' sources-toggle')}
+    aria-label="Choose quality and source" onClick={()=>openSourceSheet()} title="Choose quality and source">
+    <ListVideo size={18} aria-hidden="true"/>Sources
+    {!compact&&streams.length>0&&<small>{streams.length.toLocaleString()}</small>}
+    {!compact&&streamLoading&&<LoaderCircle className="spin" size={14} aria-hidden="true"/>}
+  </button>;
   return <dialog
-    aria-label={selected?.name||'Media details'}
+    aria-label={sourceSheetActive?`Sources for ${selected?.name}`:selected?.name||'Media details'}
+    data-sources-empty={sourceSheetActive&&!streams.length||undefined}
     ref={dialog}
+    onKeyDown={event=>{
+      // Repeated native dismissals can send a non-cancelable dialog event.
+      // Sources is a view in this dialog, so go back before closing the title.
+      if(sourceSheetActive&&event.key==='Escape'&&!event.defaultPrevented){
+        event.preventDefault();event.stopPropagation();setSourcesOpen(false);
+      }
+    }}
     onCancel={event=>{event.preventDefault();if(sourceSheetActive)setSourcesOpen(false);else closeDetail();}}
     onClick={e=>{if(e.target===e.currentTarget)closeDetail();}}
     onScroll={e=>{
       if(playing||queuedEpisode||starting||sourceSheetActive)return;
-      e.currentTarget.classList.toggle('scrolled',e.currentTarget.scrollTop>160);
+        e.currentTarget.classList.toggle('scrolled',e.currentTarget.scrollTop>=actionThreshold.current);
     }}
-    style={sourceSheetActive?mediaAppearance(preferences.customColors,preferences.sourcePalette):titleSurface&&preferences.customColors?mediaAppearance({...preferences.customColors.selection?{selection:preferences.customColors.selection}:{},...preferences.customColors.hover?{hover:preferences.customColors.hover}:{}},preferences.sourcePalette):undefined} data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
+    style={sourceSheetActive?mediaAppearance(preferences.customColors,preferences.sourcePalette):titleSurface&&preferences.customColors?mediaAppearance({...preferences.customColors.selection?{selection:preferences.customColors.selection}:{},...preferences.customColors.hover?{hover:preferences.customColors.hover}:{}},preferences.sourcePalette):undefined} data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${selected?.type==='movie'?' movie-detail':''}${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
     {selected&&<>
       {!playing&&!queuedEpisode&&!starting&&<div className="dialog-bar">
-        {sourceSheetActive&&<button type="button" className="source-title-back" onClick={()=>setSourcesOpen(false)}><ArrowLeft size={14}/> Title details</button>}
-        <strong aria-hidden="true">{selected.name}</strong>
-        {!sourceSheetActive&&browseIndex>=0&&<div className="detail-browse" aria-label="Browse titles">
+        {sourceSheetActive&&<button type="button" className="source-title-back" onClick={()=>setSourcesOpen(false)}><ArrowLeft size={18}/> Title details</button>}
+        <strong aria-hidden="true">{sourceSheetActive?'Sources':selected.name}</strong>
+        {!sourceSheetActive&&!isWebOS&&!isAndroidTV&&<div className="detail-follow">{primaryPlay}{sourceAction(true)}</div>}
+        {!sourceSheetActive&&browseIndex>=0&&(browseItems.length>1||activeRow?.hasMore)&&<div className="detail-browse" aria-label="Browse titles">
           <button className="icon-button" aria-label="Previous title" disabled={browsing||browseIndex===0} onClick={()=>void browseTitle(-1)}><ChevronLeft size={20}/></button>
           <button className="icon-button" aria-label="Next title" disabled={browsing||browseIndex===browseItems.length-1&&!activeRow?.hasMore} onClick={()=>void browseTitle(1)}>{browsing?<LoaderCircle size={18} className="spin"/>:<ChevronRight size={20}/>}</button>
         </div>}
@@ -498,44 +552,52 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
           :queuedEpisode
             ?<div className="torrent-buffering queued-episode"><div className="player-bar"><strong>{selected.name}</strong><button className="icon-button" onClick={()=>{setQueuedEpisode(undefined);setSourcesOpen(true);}} aria-label="Cancel and show sources"><X/></button></div><div className="buffering-body" role="status"><LoaderCircle className="spin" size={40}/><h2>Finding {currentVideo?episodeLabel(selected,currentVideo):'the episode'}</h2><p>Checking your sources. Playback starts as soon as a good one answers.</p><button className="button secondary" onClick={()=>{setQueuedEpisode(undefined);setSourcesOpen(true);}}>Choose a source yourself</button></div></div>
             :<>
-              {!sourceSheetActive&&<div className="detail-art">
-                {detailBackdrop.src&&<img key={detailBackdrop.src} className="detail-art-img" src={detailBackdrop.src} alt="" decoding="async" ref={img=>{if(img?.complete&&img.naturalWidth>0)img.classList.add('loaded');}} onLoad={e=>e.currentTarget.classList.add('loaded')}/>}
-                <div className="detail-art-shade" aria-hidden="true"/>
-              </div>}
               <div className="detail-content">
                 {sourceSheetActive?<div className={`source-compact-title${sourceArt?'':' no-art'}`}>
-                  {sourceArt&&<span className="source-compact-art"><img src={sourceArt} alt="" decoding="async" onError={event=>{event.currentTarget.style.display='none';}}/></span>}
+                  {sourceArt&&<span className="source-compact-art"><img src={sourceArt} alt="" decoding="async"/></span>}
                   <div className="source-compact-copy">
                     {currentEpisodeTitle&&<span className="source-compact-kicker">{selected.name} · {mediaLabel(selected)}</span>}
                     <h2>{currentEpisodeTitle||selected.name}</h2><p>{sourceContext.filter(Boolean).join(' · ')}</p>
                   </div>
-                  {primaryPlay}
+                  {streams.length>0&&primaryPlay}
                 </div>:<>
-                <div className={`detail-heading ${posterSources(selected).length?'':'no-poster'}`}>
-                  {posterSources(selected).length>0&&<div className="detail-poster"><PosterImage meta={selected} loading="eager"/></div>}
+                <header className="detail-heading">
+                  <div className="detail-art" aria-hidden="true">
+                    {detailBackdrop.src
+                      ?<img key={detailBackdrop.src} className="detail-art-img" src={detailBackdrop.src} alt="" decoding="async" ref={img=>{if(img?.complete&&img.naturalWidth>0)img.classList.add('loaded');}} onLoad={e=>e.currentTarget.classList.add('loaded')}/>
+                      :<><FeatureHorizon meta={selected}/>{detailBackdrop.settled&&posterSources(selected).length>0&&<div className="detail-poster"><PosterImage meta={selected} loading="eager"/></div>}</>}
+                    <div className="detail-art-shade"/>
+                  </div>
                   <div className="detail-title">
+                    <div className="detail-kind"><KindIcon size={16} aria-hidden="true"/>{mediaLabel(selected)}</div>
                     <h2>{selected.name}</h2>
                     <p className="detail-meta-line">
-                      <span>{[selected.releaseInfo,selected.runtime,mediaLabel(selected),selected.imdbRating&&`★ ${selected.imdbRating}`].filter(Boolean).join(' · ')}</span>
+                      {Number(selected.imdbRating)>0&&<span className="rating" aria-label={'IMDb rating '+selected.imdbRating}><Star size={15} fill="currentColor" aria-hidden="true"/>{selected.imdbRating}</span>}
+                      {selected.releaseInfo&&<span>{releaseLabel(selected.releaseInfo)}</span>}
+                      {selected.runtime&&<span>{selected.runtime}</span>}
+                      {!!selected.genres?.length&&<span className="detail-genres">{selected.genres.join(' · ')}</span>}
                       {detailLoading&&<span className="loading detail-loading-inline" role="status"><LoaderCircle className="spin" size={14}/> Loading details…</span>}
                     </p>
                   </div>
+                  {detailLoading&&!selected.description
+                    ?<div className="description-block description-skeleton" aria-hidden="true"><span/><span/><span/></div>
+                    :selected.description&&<Description text={selected.description}/>}
+                  {sourceRemaining&&currentProgress&&<div className="detail-resume">
+                    <span><i style={{width:Math.min(100,currentProgress.position/currentProgress.duration*100)+'%'}}/></span>
+                    {currentEpisodeTitle&&<b>{currentEpisodeTitle}</b>}{sourceRemaining}
+                  </div>}
                   <div className="detail-actions">
                     {primaryPlay}
-                    {isWebOS&&<button className="button secondary" aria-expanded={sourcesOpen} onClick={openSourceSheet}><ListVideo size={18}/> {sourcesOpen?'Hide sources':'Other sources'}</button>}
-                    <button className={`button secondary${inLibrary?' is-saved':''}`} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Clock size={18}/>} Watch later</button>
+                    {sourceAction(false)}
+                    <button className={`button secondary${inLibrary?' is-saved':''}`} aria-label={inLibrary?'Remove from Watch later':'Add to Watch later'} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Bookmark size={18}/>} {inLibrary?'Saved':'Watch later'}</button>
                     {selected.type==='movie'&&<button className={`button secondary ${currentProgress?.completed?'is-saved':''}`} aria-pressed={!!currentProgress?.completed} onClick={()=>toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed?<Check size={18}/>:<CircleCheck size={18}/>} {currentProgress?.completed?'Watched':'Mark as watched'}</button>}
                   </div>
-                </div>
-                {detailLoading&&!selected.description
-                  ?<div className="description-block description-skeleton" aria-hidden="true"><span/><span/><span/></div>
-                  :<Description text={selected.description||'Install a metadata extension to load the full description and episode information.'}/>}
-                <div className="resource-tags">{selected.genres?.map(g=><span key={g}>{g}</span>)}</div>
+                </header>
 
                 {selected.type!=='movie'&&<EpisodeList meta={selected} episode={episode} history={history} onSelect={chooseEpisode} onToggleWatched={toggleWatched} onMarkPrevious={markPreviousWatched} onMarkAll={()=>markPreviousWatched()} onMarkAllUnwatched={markAllUnwatched} onMarkSeason={markSeasonWatched}/>}
-                <TitleCast meta={selected} onSelect={person=>{closeDetail();onOpenActor(person);}}/>
                 </>}
-                {(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode||selected.id} kind={qualityFor} key={`${selected.type}:${episode||selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} expanded={sourcesOpen} onExpand={openSourceSheet} recommended={quickSource&&usableSource(quickSource)?quickSource:undefined} onPlay={startPlayback} onRetry={episodeWait?reloadDetails:retryStreams} onManage={()=>{closeDetail();onManageExtensions();}}/>}
+                {(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode||selected.id} kind={qualityFor} key={`${selected.type}:${episode||selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} expanded={sourcesOpen} onChooseQuality={selected.type==='movie'?openSourceSheet:undefined} recommended={quickSource&&usableSource(quickSource)?quickSource:undefined} onPlay={startPlayback} onRetry={episodeWait?reloadDetails:retryStreams} onManage={()=>{closeDetail();onManageExtensions();}}/>}
+                {!sourceSheetActive&&<TitleCast meta={selected} onSelect={person=>{closeDetail();onOpenActor(person);}}/>}
                 {!sourceSheetActive&&moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} onToggleSave={()=>onToggleSave(meta)} onToggleWatched={()=>onToggleWatched(meta)} onClick={()=>void open(meta,{rowKey:undefined})}/>)}</MediaShelf>}
               </div>
             </>}

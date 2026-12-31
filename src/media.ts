@@ -8,6 +8,8 @@ export type Stream = { fileIdx?:number; subtitleTrack?: {url:string;label:string
 export const cinemetaUrl = 'https://v3-cinemeta.strem.io/manifest.json';
 export const kitsuUrl = 'https://kitsu.io/api/edge';
 export const titlesUrl = '/api/extensions/titles/manifest.json';
+// An open-ended catalog range only supplies a start year. Keep complete ranges intact.
+export function releaseLabel(info?:string){return info?.trim().replace(/^(\d{4})\s*[-–—]$/,'$1');}
 export function manifestUrl(input: string) {
   const url = new URL(input.trim().replace(/^stremio:\/\//i, 'https://'));
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('Enter an HTTP or HTTPS manifest URL without embedded credentials.');

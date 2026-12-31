@@ -64,6 +64,29 @@ try{
   };
   await page.goto(origin);
   await page.locator('.hero-actions').waitFor();
+  await page.locator('.hero-actions .secondary:not(.hero-save)').click();
+  const details=page.locator('.detail-dialog[open]');
+  await details.locator('.source-overview-options button').first().waitFor();
+  for(const width of [1366,390,320]){
+    await mobile(width);
+    await fit('.detail-dialog');
+    await fit('.detail-actions');
+    await details.locator('.source-overview-options button').first().click();
+    await details.locator('.source-sheet-row').first().waitFor();
+    await fit('.source-sheet-dialog');
+    assert.equal(await details.locator('.source-quality-group [aria-pressed=true]').count(),1);
+    assert.equal(await details.locator('video').count(),0);
+    const release=details.locator('.source-release-toggle').first();
+    assert.equal(await release.getAttribute('aria-expanded'),'false');
+    await release.click();
+    await details.locator('.source-release-panel').first().waitFor();
+    await page.keyboard.press('Escape');
+    await details.locator('.detail-heading').waitFor();
+    assert(await details.locator('[data-source-shortcut]').first().evaluate(el=>el===document.activeElement));
+  }
+  await details.locator('.close-dialog').click();
+  await mobile(1366);
+  console.log('PASS More info, quality shortcuts, release details, no autoplay and Back at 1366, 390 and 320px');
   const firstTitle=await page.locator('.hero-title h1').textContent();
   await button('Next featured title').click();
   assert.notEqual(await page.locator('.hero-title h1').textContent(),firstTitle);
@@ -115,6 +138,11 @@ try{
   assert.equal(await field.inputValue(),'');
   assert.equal(await items.count(),3);
   await mobile(1440);
+  await button('Filters and display').click();
+  await page.getByLabel('Sort library').selectOption('year');
+  await button('Reset filters and sorting').click();
+  assert.equal(await button('Filters and display').getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('.active-browse-filters').count(),0);
   const action=page.locator('.shelf-grid .poster-save').first();
   await action.focus();
   await action.press('ArrowDown');

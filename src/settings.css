@@ -1,6 +1,7 @@
 /* Keep one scroll area. Only the section picker changes on phones. */
 .app-settings.grouped-settings{
-  max-width:1100px;
+  max-width:1240px;
+  margin-inline:0;
   display:grid;
   grid-template-columns:224px minmax(0,1fr);
   align-items:start;
@@ -23,12 +24,42 @@
 }
 .settings-nav button:hover{background:var(--h-hover);color:var(--h-hover-ink)}
 .settings-nav button[aria-pressed=true]{background:var(--h-selected);color:var(--h-selected-ink)}
+.settings-nav button[aria-pressed=true] svg{stroke-width:2.25}
+.settings-nav button[aria-pressed=true]{font-weight:650;box-shadow:inset 0 0 0 1px #ffffff18}
 .settings-nav small{margin:18px 14px;color:var(--h-text-muted)}
 .settings-content,.settings-field{min-width:0}
 .settings-content>div+div{margin-top:20px}
 .grouped-settings .settings-content>div{margin-top:0}
 .grouped-settings .settings-card h2{font-size:20px;letter-spacing:-.025em}
 .grouped-settings .settings-card p{color:var(--h-text-secondary)}
+.grouped-settings .settings-card>h2+p{margin-top:-10px}
+.grouped-settings .theme-choice>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.grouped-settings .theme-choice>svg{flex:none}
+.grouped-settings .theme-choice[aria-pressed=true]>svg{
+  width:21px;height:21px;background:var(--user-select-ink,#ececef);
+  color:var(--user-select,#1a1b1e);border-radius:50%;padding:3px;stroke-width:3;
+}
+html:root[data-appearance] .grouped-settings .theme-choices{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,276px),1fr));gap:12px;
+}
+html:root[data-appearance] .grouped-settings .theme-choice{
+  min-height:86px;padding:14px;border-radius:var(--h-radius-card);gap:14px;
+}
+html:root[data-appearance]:not([data-custom-selection]) .grouped-settings .theme-choice[aria-pressed=true]{
+  background:linear-gradient(115deg,#ffffff10,transparent),var(--h-surface-elevated);
+  border-color:#c3c4ca;color:var(--h-text);
+}
+html:root[data-appearance] .grouped-settings .theme-choice:not([aria-pressed=true]){border-color:var(--h-divider)}
+html:root[data-appearance] .grouped-settings .theme-choice:not([aria-pressed=true]):hover{border-color:var(--h-text-muted)}
+.grouped-settings .source-palette-sample{width:88px;height:58px}
+.grouped-settings .source-palette-sample>span{padding:7px;gap:4px}
+.grouped-settings .source-palette-sample i:first-child{width:74%}
+.grouped-settings .source-palette-choice[aria-pressed=true]>svg{color:var(--user-select,#1a1b1e)}
+.grouped-settings .settings-field{font-weight:550;line-height:1.45}
+.grouped-settings .settings-field :is(select,input){font-weight:450}
+.grouped-settings .settings-card :is(.settings-toggle,.settings-field){color:var(--h-text)}
+.grouped-settings .settings-toggle{line-height:1.45}
+.grouped-settings .panel-corner-field{border-top:1px solid var(--h-divider);padding-top:18px}
 .grouped-settings .settings-field{grid-template-columns:1fr minmax(220px,46%);align-items:center;gap:16px}
 .grouped-settings .settings-field :is(select,input){width:100%;max-width:none;min-width:0}
 .settings-help{font-size:14px;color:var(--h-text-muted);border-top:1px solid var(--h-divider)}
@@ -48,3 +79,37 @@
   .grouped-settings .settings-jump{flex:1}
   .grouped-settings .settings-card{grid-template-columns:minmax(0,1fr)}
 }
+@media(max-width:380px){
+  html:root[data-appearance] .grouped-settings .theme-choice{padding:10px;gap:10px}
+  .grouped-settings :is(.theme-sample,.source-palette-sample){width:66px}
+}
+
+/* Align the switches with the controls above them. Native inputs retain focus and keyboard behavior. */
+.grouped-settings .settings-toggle{min-height:44px;justify-content:space-between;font-weight:550;gap:18px}
+.grouped-settings .settings-toggle input[type=checkbox]{
+  appearance:none;order:1;cursor:pointer;width:44px;height:26px;min-height:0;padding:3px;
+  margin:0;border:1px solid var(--h-control-border);border-radius:16px;background:var(--h-action-secondary);color:var(--h-text-muted);
+}
+.grouped-settings .settings-toggle input::before{content:'';display:block;width:18px;height:18px;background:currentColor;border-radius:50%}
+.grouped-settings .settings-toggle input:checked{background:var(--user-select,var(--primary-action,#ddd));color:var(--user-select-ink,#141414)}
+.grouped-settings .settings-toggle input:checked::before{transform:translateX(18px)}
+.grouped-settings .settings-toggle input:focus-visible{outline:2px solid var(--h-focus);outline-offset:3px}
+.grouped-settings .settings-toggle:hover input{border-color:var(--h-text)}
+.grouped-settings .settings-help summary{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;color:var(--h-text-secondary)}
+.grouped-settings .settings-help summary::after{content:'';width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;margin:0 7px 3px}
+.grouped-settings .settings-help[open] summary::after{transform:rotate(225deg);margin:4px 7px 0}
+.grouped-settings .settings-help p{line-height:1.55;max-width:70ch}
+.grouped-settings .settings-shortcuts{gap:0}
+.grouped-settings .settings-shortcuts>div{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;padding:13px 0;border-color:var(--h-divider)}
+.grouped-settings .settings-shortcuts dd{text-align:left;color:var(--h-text-secondary);line-height:1.5}
+.grouped-settings .settings-shortcuts kbd{min-width:28px;padding:4px 7px;line-height:1.25;text-align:center;border-radius:6px;border-color:#ffffff30;box-shadow:0 2px #ffffff42}
+.grouped-settings .settings-nav button{min-height:46px}
+@media(max-width:480px){
+  .grouped-settings .settings-shortcuts>div{gap:12px;grid-template-columns:91px minmax(0,1fr)}
+  .grouped-settings .settings-shortcuts kbd{min-width:23px;padding-inline:5px}
+}
+@media(forced-colors:active){
+  .grouped-settings .settings-toggle input[type=checkbox]{appearance:auto}
+  .grouped-settings .settings-toggle input::before{display:none}
+}
+@media(prefers-reduced-motion:no-preference){.grouped-settings .settings-toggle input::before{transition:transform .16s ease}}

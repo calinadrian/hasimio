@@ -1,5 +1,5 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
-import {LoaderCircle,Play,RefreshCw,Search,SlidersHorizontal,Square,Star,Tv,X} from 'lucide-react';
+import {ChevronDown,LoaderCircle,Play,Radio,RefreshCw,Search,SlidersHorizontal,Square,Star,X} from 'lucide-react';
 import {liveChannels,type LiveChannel} from './live-tv';
 import {engineUrl} from './engine';
 import LiveVideo from './LiveVideo';
@@ -73,11 +73,13 @@ export default function LiveTV(){
     });
   }
   return <section className="live-tv-page">
-    <div className="live-tv-intro"><div><h1>Live TV</h1></div><span className="live-tv-total"><Tv size={15}/>{channels.length.toLocaleString()} channels</span></div>
-    <div className="live-tv-collections" role="group" aria-label="Channel collection">
-      <button aria-pressed={collection==='all'} onClick={()=>chooseCollection('all')}>All channels</button>
-      <button aria-pressed={collection==='top'} onClick={()=>chooseCollection('top')} title="Curated recommendations">Top 100 <span>{topCount}</span></button>
-      <button aria-pressed={collection==='favorites'} onClick={()=>chooseCollection('favorites')}><Star size={15}/>Favorites <span>{favoriteCount}</span></button>
+    <div className="live-tv-intro">
+      <div className="live-tv-title"><h1>Live TV</h1><span className="live-tv-total">{channels.length.toLocaleString()} channels</span></div>
+      <div className="live-tv-collections" role="group" aria-label="Channel collection">
+        <button aria-pressed={collection==='all'} onClick={()=>chooseCollection('all')}>All channels</button>
+        <button aria-pressed={collection==='top'} onClick={()=>chooseCollection('top')} title="Curated recommendations">Top 100 <span>{topCount}</span></button>
+        <button aria-pressed={collection==='favorites'} onClick={()=>chooseCollection('favorites')}><Star size={15}/>Favorites <span>{favoriteCount}</span></button>
+      </div>
     </div>
     {favoriteError&&<p className="live-tv-catalog-status" role="alert">{favoriteError}</p>}
     <div className="live-tv-layout" ref={layout}>
@@ -88,7 +90,7 @@ export default function LiveTV(){
             <input id={queryId} ref={queryField} type="search" aria-label="Search channels" value={query} placeholder="Search channels…" onChange={event=>setQuery(event.target.value)}/>
             {query&&<button type="button" className="live-tv-clear" aria-label="Clear channel search" onClick={()=>{setQuery('');queryField.current?.focus({preventScroll:true});}}><X size={16} aria-hidden="true"/></button>}
           </div>
-          <details className="live-tv-filter-details"><summary><SlidersHorizontal size={15}/>Filters{(source!=='all'||group)&&<span className="live-tv-filter-dot"/>}</summary>
+          <details className="live-tv-filter-details"><summary><SlidersHorizontal size={15}/>Filters{(source!=='all'||group)&&<span className="live-tv-filter-dot"/>}<ChevronDown size={16} aria-hidden="true"/></summary>
             <div className="live-tv-filters">
               <label>Source<select value={source} onChange={event=>{setSource(event.target.value);setGroup('');}}><option value="all">All sources</option><option value="Cool-eTv">Cool-eTv</option><option value="IPTV-org">IPTV-org</option></select></label>
               {source!=='Cool-eTv'&&<label>Category<select value={group} onChange={event=>setGroup(event.target.value)}><option value="">All categories</option>{groups.map(value=><option key={value} value={value}>{value}</option>)}</select></label>}
@@ -97,7 +99,9 @@ export default function LiveTV(){
           <div className="live-tv-list-heading"><span>{collection==='top'?'Recommended':collection==='favorites'?'Your favorites':'Channel guide'}</span><span role="status">{filtered.length.toLocaleString()}</span></div>
         </div>
         {loading&&<p className="live-tv-catalog-status" role="status"><LoaderCircle size={15} className="spin"/>Loading channels…</p>}
-        {error&&<div className="live-tv-catalog-status" role="status">{error}<button className="button secondary" onClick={()=>setReload(value=>value+1)}>Retry</button></div>}
+        {error&&<div className="live-tv-catalog-status catalog-warning" role="status">
+          <span>{error}</span><button className="button secondary" onClick={()=>setReload(value=>value+1)}><RefreshCw size={14} aria-hidden="true"/>Retry</button>
+        </div>}
         <ul className="live-tv-channel-list" key={collection+':'+source+':'+group}>
           {visible.map(channel=>{const rank=topRank(channel),active=selected.id===channel.id,isFavorite=favorites.includes(channel.id);return <li key={channel.id} className={active?'is-selected':''}>
             <button className="live-tv-channel-select" aria-pressed={active} onClick={()=>chooseChannel(channel)}>
@@ -176,7 +180,7 @@ function ChannelPlayer({channel,favorite,topRank,onFavorite}:{channel:LiveChanne
           <LiveVideo url={engineUrl('/api/live-tv/'+channel.id+'/'+server.id+'/index.m3u8'+(attempt?'?reconnect='+session.current+'-'+attempt:''))} onLoading={loadingChanged} onError={recover}/>
           {loading&&<div className="live-tv-loading" role="status"><LoaderCircle size={18} className="spin"/>{reconnecting?'Reconnecting': 'Opening'} {server.name.toLowerCase()}…</div>}
         </>:<div className="live-tv-idle">
-          <Tv size={44} strokeWidth={1.25} aria-hidden="true"/>
+          <Radio size={44} strokeWidth={1.5} aria-hidden="true"/>
           {server.supported===false
             ?<p>This format can’t play here. Choose another stream or channel.</p>
             :<button className="button primary" onClick={()=>open()}><Play size={17} fill="currentColor"/>Watch channel</button>}

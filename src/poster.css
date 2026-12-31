@@ -95,9 +95,9 @@
 @media(hover:none){.poster-remove,.poster-info{opacity:1}.poster-save{display:none}}
 
 /* Card dropdown menu (Library / Watch later), portaled to avoid clipping inside horizontal shelves. */
-.poster-menu{position:fixed;z-index:1000;width:208px;padding:6px;display:grid;gap:2px;background:#1a1a1af7;border:1px solid #383838;border-radius:12px;box-shadow:0 16px 42px #000c;color:#ededed}
+.poster-menu{position:fixed;z-index:1000;width:min(236px,calc(100vw - 20px));padding:6px;display:grid;gap:2px;background:var(--h-surface-elevated);border:1px solid #ffffff24;border-radius:var(--h-radius-card);box-shadow:0 16px 42px #000b;color:var(--h-text)}
 .poster-menu-item{display:flex;align-items:center;gap:6px;width:100%;min-height:42px;padding:8px;border-radius:8px;background:transparent;color:#dedede;font-size:14px;font-weight:500;text-align:left;line-height:1.3}
-.poster-menu-item:hover,.poster-menu-item:focus-visible{background:#303030;color:#fff}
+.poster-menu-item:hover,.poster-menu-item:focus-visible{background:var(--h-hover);color:var(--h-hover-ink)}
 .poster-menu-item[aria-checked="true"]{color:#fff;font-weight:600}
 .poster-menu-item>svg:first-child{color:#a8a8a8;flex:none}
 .poster-menu-item:hover>svg:first-child,.poster-menu-item:focus-visible>svg:first-child,.poster-menu-item[aria-checked="true"]>svg:first-child{color:#fff}
@@ -118,3 +118,57 @@
 :root[data-card-size=small] .poster-peek{padding:36px 9px 8px;font-size:11px}
 :root[data-card-size=small] .poster-peek>b{font-size:13px}
 @media(prefers-reduced-motion:reduce){.poster-peek,.poster-image>img{transition:none}.poster-peek{transform:none}.poster-image>img{opacity:1}}
+
+/* Keep the action, remaining time and seek position together on the still.
+   The TV builds use their own focus overlay and text below the card. */
+:root:not(.hasimio-tv,.hasimio-android-tv) .media-shelf .wide-card{
+  --inset:clamp(12px,1.15vw,20px);
+  --glyph:clamp(32px,2.7vw,46px);
+  position:relative;isolation:isolate;width:100%;
+}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card .poster-image{width:100%;border-radius:var(--h-radius-card)}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card .poster-image::before{
+  content:'';position:absolute;inset:0;height:auto;z-index:1;pointer-events:none;
+  background:linear-gradient(0deg,#060608fa,#060608ba 38px,transparent 112px);
+}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>:is(strong,.poster-meta){
+  position:absolute;left:calc(var(--inset) + var(--glyph) + 10px);right:var(--inset);
+  margin:0;color:#fff;z-index:2;pointer-events:none;text-shadow:0 1px 5px #000;
+}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>strong{
+  bottom:calc(var(--inset) + 29px);font-size:clamp(14px,1.14vw,19px);font-weight:680;line-height:1.28;
+}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>.poster-meta{
+  bottom:calc(var(--inset) + 9px);font-size:13px;color:#dadade;gap:0;
+}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card .poster-image .poster-playback-track{
+  bottom:var(--inset);left:var(--inset);right:var(--inset);height:4px;border-radius:4px;background:#ffffff45;
+}
+.wide-card .poster-playback-track>span{border-radius:inherit}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card .poster-open{
+  inset:auto auto calc(var(--inset) + 30px) var(--inset);transform:translateY(50%);
+  z-index:2;width:var(--glyph);height:var(--glyph);border-radius:50%;opacity:1;
+  border:1px solid #ffffff73;background:#18181c85;color:#fff;
+}
+.wide-card .poster-open svg{width:47%;height:47%}
+.wide-card .poster-open .lucide-play{margin-left:2px}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card:is(:hover,:focus-visible) .poster-open{background:#fff;color:#16161a}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card .poster-fallback-title{visibility:hidden}
+:root:not(.hasimio-tv,.hasimio-android-tv) .wide-card .poster-fallback-kind{margin-left:auto}
+:root:not(.hasimio-tv,.hasimio-android-tv) .poster-card .poster-image::after{
+  content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:3;box-shadow:inset 0 0 0 1px #ffffff18;
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  :root:not(.hasimio-tv,.hasimio-android-tv) .poster-card:hover .poster-image{transform:none}
+  .media-shelf .poster-image>img{transition:opacity .18s,transform .35s ease}
+  .media-shelf .poster-card:is(:hover,:focus-visible) .poster-image>img{transform:scale(1.045)}
+}
+@media(hover:none) and (max-width:760px){
+  .media-shelf .poster-slot .poster-action{opacity:1;display:inline-flex;width:36px;height:36px}
+  .media-shelf .poster-slot:has(.poster-save) .saved-mark{display:none}
+  .media-shelf .poster-save[aria-haspopup=menu]{background:#141414c9;color:#fff!important;border-color:#ffffff40}
+}
+@media(max-width:440px){
+  :root:not(.hasimio-tv,.hasimio-android-tv) .media-shelf .wide-card{--glyph:32px;--inset:11px}
+  :root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>.poster-meta{font-size:12px}
+}

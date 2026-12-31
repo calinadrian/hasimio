@@ -163,7 +163,7 @@ export default function Settings(){
       <dl className="settings-shortcuts">
         <div><dt><kbd>/</kbd></dt><dd>Focus search</dd></div>
         <div><dt><kbd>Space</kbd> / <kbd>K</kbd></dt><dd>Play or pause video</dd></div>
-        <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Seek 10 seconds in player, or move across shelves &amp; calendar days</dd></div>
+        <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Seek 10 seconds or move along shelves and calendar days</dd></div>
         <div><dt><kbd>M</kbd></dt><dd>Mute or unmute player</dd></div>
         <div><dt><kbd>F</kbd></dt><dd>Toggle fullscreen</dd></div>
         <div><dt><kbd>C</kbd></dt><dd>Open subtitle options in player</dd></div>

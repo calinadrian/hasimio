@@ -78,11 +78,11 @@ type Props={
 
 // Desktop keeps the most-used navigation in the header and puts occasional
 // display preferences behind one labeled button.
-export function DesktopBrowseTools({filter,onFilter,genre,genres,onGenre,loading,onRefresh,cardSize,library}:Props){
+export function DesktopBrowseTools({query,filter,onFilter,genre,genres,onGenre,loading,onRefresh,cardSize,library}:Props){
   const [open,setOpen]=useState(false);
   const root=useRef<HTMLDivElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
-  const changed=genre!=='All genres'||library&&library.status!=='all';
+  const changed=genre!=='All genres'||library&&(library.status!=='all'||library.sort!=='added');
   useEffect(()=>{
     if(!open)return;
     const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))setOpen(false);};
@@ -91,8 +91,9 @@ export function DesktopBrowseTools({filter,onFilter,genre,genres,onGenre,loading
   },[open]);
   return <>
     <div className="media-tabs filter-bar" role="group" aria-label="Media type">
-      {types.map(({name})=><button key={name} onClick={()=>onFilter(name)} aria-pressed={name===filter}>
-        {name==='All'&&!library?'For you':name}
+      {types.map(({name,icon:Icon})=><button key={name} onClick={()=>onFilter(name)} aria-pressed={name===filter}>
+        <Icon size={17} aria-hidden="true"/>
+        {name==='All'&&!library&&!query.trim()?'For you':name}
       </button>)}
     </div>
     <div className="view-tools" ref={root} onBlur={event=>{
@@ -120,6 +121,10 @@ export function DesktopBrowseTools({filter,onFilter,genre,genres,onGenre,loading
             <option value="added">Recently added</option><option value="watched">Last watched</option><option value="name">Title A–Z</option><option value="year">Release year</option>
           </select></label>
         </>}
+        {changed&&<button className="view-reset" onClick={()=>{
+          onGenre('All genres');library?.onSort('added');library?.onStatus('all');
+          trigger.current?.focus();setOpen(false);
+        }}>Reset filters{library?' and sorting':''}</button>}
         {cardSize&&<div className="view-size">Card size<CardSizeControl value={cardSize}/></div>}
         {!library&&<button className="view-refresh" disabled={loading} onClick={onRefresh}><RefreshCw size={16} className={loading?'spin':''}/>Refresh catalogs</button>}
       </div>}
@@ -130,9 +135,10 @@ export function DesktopBrowseTools({filter,onFilter,genre,genres,onGenre,loading
 export function DesktopBrowseHeading({library,query,genre,onGenre}:Props){
   return <>
     {library?<LibraryHeader library={library}/>:query&&<div className="section-intro results-header"><h1>Results for “{query}”</h1></div>}
-    {(genre!=='All genres'||library&&library.status!=='all')&&<div className="active-browse-filters">
+    {(genre!=='All genres'||library&&(library.status!=='all'||library.sort!=='added'))&&<div className="active-browse-filters">
       {genre!=='All genres'&&<button onClick={()=>onGenre('All genres')} aria-label={'Remove '+genre+' filter'}>{genre}<X size={15}/></button>}
       {library&&library.status!=='all'&&<button onClick={()=>library.onStatus('all')}>{{watching:'Watching',unstarted:'Not started',finished:'Finished'}[library.status]}<X size={15}/></button>}
+      {library&&library.sort!=='added'&&<button onClick={()=>library.onSort('added')} aria-label="Reset sorting to recently added">Sorted by {{watched:'last watched',name:'title',year:'release year'}[library.sort]}<X size={15}/></button>}
     </div>}
   </>;
 }

@@ -58,14 +58,15 @@ html.hasimio-tv .caption-version-meta{font-size:13px}
 /* ---------- Shell: collapsed icon rail ---------- */
 /* The rail stays 76px wide so content gets the screen. It widens over the
    content only while the remote is inside it. */
-.hasimio-tv .sidebar{top:0;bottom:0;left:0;width:var(--rail);padding:18px 12px 16px;overflow:hidden}
+.hasimio-tv .sidebar{top:0;bottom:0;left:0;width:var(--rail);padding:18px 12px 16px;overflow:hidden;border-right:1px solid #ffffff14}
 .hasimio-tv .sidebar:focus-within{width:var(--rail-open);box-shadow:16px 0 40px #000c;z-index:12}
 .hasimio-tv .brand{font-size:0;padding-left:8px;min-height:36px}
-.hasimio-tv .brand-symbol{margin-right:0}
 .hasimio-tv .sidebar:focus-within .brand{font-size:26px}
-.hasimio-tv .sidebar:focus-within .brand-symbol{margin-right:9px}
 .hasimio-tv nav{margin-top:28px}
-.hasimio-tv .nav-item{min-height:48px;padding:12px 14px;white-space:nowrap}
+.hasimio-tv .nav-item{min-height:48px;padding:12px 14px;white-space:nowrap;border-radius:12px}
+.hasimio-tv .sidebar .nav-item.active:not(:focus){background:var(--user-select,#ffffff1a);color:var(--user-select-ink,#fff);box-shadow:inset 3px 0 0 currentColor}
+.hasimio-tv .sidebar .nav-item span{font-weight:600;letter-spacing:-.01em}
+.hasimio-tv .sidebar .brand-mark{flex:none;margin-right:12px}
 .hasimio-tv .nav-item>svg{flex:none}
 .hasimio-tv .sidebar:not(:focus-within) .nav-item>span,.hasimio-tv .sidebar:not(:focus-within) .nav-item>small{display:none}
 .hasimio-tv .sidebar .sync-status,.hasimio-tv .sidebar .version{display:none}
@@ -127,7 +128,7 @@ html.tv-spotlight .page-content{padding-bottom:260px}
 /* The rail stays dim while the remote is elsewhere. */
 .hasimio-tv .sidebar:not(:focus-within) .nav-item{color:#6a6a6a}
 .hasimio-tv .sidebar:not(:focus-within) .nav-item.active{background:#161616;color:#b3b3b3}
-.hasimio-tv .sidebar:not(:focus-within) .brand-symbol{background:#7a7a7a}
+.hasimio-tv .sidebar:not(:focus-within) .brand-mark{color:#989898}
 .hasimio-tv .sidebar:not(:focus-within) .profile-avatar{opacity:.7}
 
 /* ---------- Poster shelves: about seven posters per row ---------- */
@@ -155,9 +156,12 @@ html.tv-spotlight .page-content{padding-bottom:260px}
 /* Blur is stripped on the TV, so overlays need solid fills to stay legible. */
 .hasimio-tv .detail-dialog::backdrop{background:#0a0a0ae6}
 .hasimio-tv .detail-dialog.scrolled .dialog-bar{background:#1c1c1c;z-index:20}
-.hasimio-tv .detail-poster{height:225px}
-.hasimio-tv .detail-actions{grid-column:2;align-items:center}
-.hasimio-tv .detail-heading.no-poster .detail-actions{grid-column:1}
+.hasimio-tv .detail-content .detail-heading{min-height:380px;padding:84px 40px 30px}
+.hasimio-tv .detail-heading .detail-title h2{font-size:48px}
+.hasimio-tv .detail-heading .detail-meta-line,.hasimio-tv .detail-heading .description-block .description{font-size:18px}
+.hasimio-tv .detail-heading .detail-actions{align-items:center}
+.hasimio-tv .detail-heading .detail-actions .button{font-size:17px;min-height:50px}
+.hasimio-tv .detail-heading .detail-actions .button.secondary{background:#19191c}
 .hasimio-tv .source-play{align-self:center;flex-shrink:0}
 .hasimio-tv .stream-picker-heading,.hasimio-tv .quality-source,.hasimio-tv .source-toolbar{align-items:center}
 .hasimio-tv .button,.hasimio-tv .cinema-big-play,.hasimio-tv .cinema-icon,.hasimio-tv .icon-button{display:inline-flex;align-items:center;justify-content:center;text-align:center}

@@ -96,13 +96,13 @@ export function sourceTrackInfo(stream:Stream,videoId:string){
   if(verified){
     const audio=verified.audio.map(track=>trackLabel(track));
     const subtitles=verified.subtitles.map(track=>trackLabel(track,'Subtitle'));
-    return {audioNames:languageNames(audio),subtitleNames:languageNames(subtitles),audioCount:audio.length,subtitleCount:subtitles.length,audio:`${audio.length} audio / dub ${audio.length===1?'track':'tracks'}`,subtitles:`${subtitles.length} subtitle ${subtitles.length===1?'track':'tracks'}`,verified:true,detail:[...audio,...subtitles].join('\n')};
+    return {audioLabels:audio,subtitleLabels:subtitles,audioNames:languageNames(audio),subtitleNames:languageNames(subtitles),audioCount:audio.length,subtitleCount:subtitles.length,audio:`${audio.length} audio / dub ${audio.length===1?'track':'tracks'}`,subtitles:`${subtitles.length} subtitle ${subtitles.length===1?'track':'tracks'}`,verified:true,detail:[...audio,...subtitles].join('\n')};
   }
   const text=`${stream.filename||''} ${stream.title||''}`.replaceAll('_','.');
   const multiAudio=/\b(?:dual[ ._-]*audio|multi[ ._-]*(?:audio|dub)|dual[ ._-]*dub)\b/i.test(text);
   const multiSubs=/\b(?:multi[ ._-]*(?:sub|subs|subtitles))\b/i.test(text);
   const subs=multiSubs||/\b(?:e[ ._-]*sub|eng[ ._-]*subs?|english[ ._-]*subs?|soft[ ._-]*subs?|hard[ ._-]*subs?|subbed)\b/i.test(text);
-  return {audioNames:[] as string[],subtitleNames:[] as string[],audioCount:0,subtitleCount:0,audio:multiAudio?'Multiple dubs · release tag':'Audio check pending',subtitles:multiSubs?'Multiple subs · release tag':subs?'Subtitles · release tag':'Subtitle check pending',verified:false,detail:'Release tags are unverified. Exact tracks are checked automatically before playback.'};
+  return {audioLabels:[] as string[],subtitleLabels:[] as string[],audioNames:[] as string[],subtitleNames:[] as string[],audioCount:0,subtitleCount:0,audio:multiAudio?'Multiple dubs · release tag':'Audio check pending',subtitles:multiSubs?'Multiple subs · release tag':subs?'Subtitles · release tag':'Subtitle check pending',verified:false,detail:'Release tags are unverified. Exact tracks are checked automatically before playback.'};
 }
 export function srtToVtt(text:string){return `WEBVTT\n\n${text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g,'$1.$2')}`;}
 function timestamp(value:string){const parts=value.split(':').map(Number);if(parts.length<2||parts.length>3||parts.some(n=>!Number.isFinite(n)||n<0))return NaN;return parts.reduce((total,n)=>total*60+n,0);}

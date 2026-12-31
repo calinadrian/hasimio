@@ -29,3 +29,12 @@ html:not(.hasimio-tv) .media-shelf:first-of-type,html:not(.hasimio-tv) .shelf-gr
 .detail-browse .icon-button:hover:not(:disabled){background:#484848}
 @media(max-width:760px){.media-shelf .row-heading>span:not(.shelf-status){display:none}.media-shelf .shelf-status{font-size:12px}.shelf-arrow{width:44px;height:44px}.detail-browse{gap:4px}}
 @media(hover:none){.media-shelf .shelf-controls{display:none}}
+@media(max-width:440px){
+  .media-shelf .row-heading{gap:6px;flex-wrap:nowrap}
+  .media-shelf .row-heading h3{min-width:0;font-size:clamp(17px,5vw,20px);overflow-wrap:anywhere}
+  .media-shelf .shelf-heading-button{gap:4px;line-height:1.25}
+  .media-shelf .shelf-heading-button svg{flex:none}
+  .media-shelf .shelf-status:empty{display:none}
+  .media-shelf .shelf-controls{margin-left:auto;gap:3px}
+  .media-shelf .shelf-status:not(:empty){font-size:0}
+}

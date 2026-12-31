@@ -1,5 +1,5 @@
-/* Approved episode section. Everything outside this detail section retains its existing theme. */
-.episode-list.episode-redesign{margin:24px 0 6px;padding-top:var(--h-space-6);border-top:1px solid var(--h-divider);position:relative}
+/* Episodes use numbered tiles when the provider has no stills. */
+.episode-list.episode-redesign{margin:4px 0 6px;padding-top:var(--h-space-4);border-top:0;position:relative}
 .episode-redesign .episode-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .episode-redesign .episode-toolbar h3{margin:0;font:650 24px/1.2 'Manrope Variable',Manrope,sans-serif;letter-spacing:-.7px;color:var(--text-strong)}
 .episode-redesign .episode-menu-anchor{position:relative;display:inline-flex;min-width:0}
@@ -27,32 +27,44 @@
 .episode-redesign .episode-popup hr{border:0;border-top:1px solid var(--h-divider);margin:6px}
 .episode-redesign .episode-summary{display:flex;align-items:center;gap:10px;margin:12px 0 13px;color:var(--h-text-muted);font-size:13px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
  .episode-redesign .episode-summary strong{color:var(--h-text);font-weight:650}
-.episode-redesign .episode-summary-meter{width:62px;height:4px;border-radius:var(--h-radius-micro);overflow:hidden;background:var(--h-divider)}
+.episode-redesign .episode-summary-meter{flex:1;order:1;height:3px;border-radius:var(--h-radius-micro);overflow:hidden;background:var(--h-divider)}
 .episode-redesign .episode-summary-meter>span{display:block;height:100%;background:var(--media-accent,var(--h-text))}
 .episode-redesign .episode-summary-dot{color:#808080}
-.episode-list.episode-redesign .episode-rows{display:grid;grid-template-columns:minmax(0,1fr);row-gap:5px;list-style:none;padding:0;margin:0;border:0;border-radius:0;background:transparent}
-.episode-list.episode-redesign .episode-rows>li{position:relative;display:flex;align-items:center;gap:2px;min-height:87px;margin:0;border:0;border-top:1px solid transparent;border-radius:var(--h-radius-control);box-shadow:none;background:transparent}
-/* Straight dividers live in the 5px gap, not on the rounded row. The 1px
-   transparent top border preserves the existing row height. */
-.episode-list.episode-redesign .episode-rows>li+li::before{content:"";position:absolute;top:-4px;inset-inline:12px;height:1px;background:var(--h-divider);pointer-events:none;border-radius:0}
+.episode-list.episode-redesign .episode-rows{display:grid;grid-template-columns:minmax(0,1fr);row-gap:8px;list-style:none;padding:0;margin:0;border:0;border-radius:0;background:transparent}
+.episode-list.episode-redesign .episode-rows>li{position:relative;display:flex;align-items:center;gap:2px;min-height:87px;margin:0;border:0;border-radius:var(--h-panel-corner,var(--h-radius-card));box-shadow:none;background:var(--media-subpanel)}
+.episode-list.episode-redesign .episode-rows>li.is-upcoming{background:transparent;border:1px dashed var(--h-divider)}
 .episode-list.episode-redesign .episode-rows>li:hover:not(.is-current):not(.is-upcoming){background:var(--h-hover);color:var(--h-hover-ink)}
 .episode-list.episode-redesign .episode-rows>li:hover:not(.is-current):not(.is-upcoming) :is(.episode-kicker,.episode-redesign-text strong,.episode-redesign-text small,.episode-redesign-text small b,.episode-redesign-synopsis){color:var(--h-hover-ink)}
-.episode-list.episode-redesign .episode-rows>li.is-current{background:var(--media-control,var(--h-surface-container));box-shadow:inset 0 0 0 1px var(--media-quality-border,var(--h-control-border));border-radius:var(--h-radius-control);border-top-color:transparent}
-.episode-list.episode-redesign .episode-rows>li>.episode-select{flex:1;align-self:stretch;min-height:87px;display:grid;align-items:center;gap:17px;grid-template-columns:minmax(0,1fr);padding:11px 12px;text-align:left;min-width:0;color:var(--h-text);background:transparent;border:0;border-radius:var(--h-radius-control)}
+.episode-list.episode-redesign .episode-rows>li.is-current{background:var(--media-control,var(--h-surface-container));box-shadow:inset 0 0 0 1px var(--media-quality-border,var(--h-control-border))}
+.episode-list.episode-redesign .episode-rows>li>.episode-select{flex:1;align-self:stretch;min-height:87px;display:grid;align-items:center;gap:16px;grid-template-columns:52px minmax(0,1fr);padding:11px 12px;text-align:left;min-width:0;color:var(--h-text);background:transparent;border:0;border-radius:var(--h-radius-control)}
 .episode-list.episode-redesign .episode-rows.with-stills>li>.episode-select{grid-template-columns:minmax(88px,116px) minmax(0,1fr)}
 .episode-list.episode-redesign .episode-rows>li>.episode-select:disabled{cursor:default;opacity:1;color:#ccc}
 .episode-list.episode-redesign .episode-still{display:grid;place-items:center;position:relative;min-width:0;width:100%;aspect-ratio:16/9;border-radius:var(--h-radius-control);overflow:hidden;background:var(--h-surface-container);color:var(--h-text-muted);font-size:11px}
 .episode-list.episode-redesign .episode-still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .episode-redesign .is-upcoming .episode-still img{opacity:.7}
+.episode-list.episode-redesign .episode-rows:not(.with-stills) .episode-still{
+  aspect-ratio:1;background:linear-gradient(145deg,#ffffff0c,transparent);border:1px solid var(--media-stroke)
+}
+.episode-list.episode-redesign .episode-still .episode-number{
+  background:transparent;padding:0;width:auto;height:auto;
+  font:700 19px/1 'Manrope Variable',sans-serif;color:var(--h-text-secondary);letter-spacing:-.03em;
+}
+.episode-redesign .episode-still img[hidden]{display:none}
+.episode-list.episode-redesign .episode-still img:not([hidden])+.episode-number{
+  position:absolute;bottom:5px;left:5px;color:white;font-size:12px;padding:4px 6px;border-radius:4px;background:#000a;
+}
+.episode-redesign .episode-kicker b{margin-left:8px;font-size:10px;letter-spacing:.08em;color:var(--h-text);background:#ffffff12;padding:2px 6px;border-radius:4px}
+.episode-list .episode-rows:not(.with-stills) .episode-kicker:not(:has(b)){
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+}
 .episode-redesign .episode-redesign-text{display:grid;gap:3px;min-width:0}
 .episode-redesign .episode-kicker{font-size:11px;font-weight:700;letter-spacing:.09em;color:var(--h-text-muted);text-transform:uppercase}
 .episode-redesign .episode-redesign-text>strong{font:650 17px/1.24 'Manrope Variable',Manrope,sans-serif;letter-spacing:-.35px;overflow-wrap:anywhere;color:var(--h-text)}
 .episode-redesign .episode-redesign-text small{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;color:var(--h-text-muted);font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
 .episode-redesign .episode-redesign-text small b{color:#ddd;font-weight:550}
 .episode-redesign .episode-redesign-synopsis{font-size:13px;color:var(--h-text-muted);line-height:1.4;margin-top:2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.episode-redesign .episode-inline-progress{position:relative;display:block;width:62px;height:3px;border-radius:3px;background:#484848;overflow:hidden}
+.episode-redesign .episode-inline-progress{position:relative;display:block;width:min(185px,80%);height:3px;border-radius:3px;background:#484848;overflow:hidden}
 .episode-redesign .episode-inline-progress>span{display:block;height:100%;background:#dfdfdf}
-.episode-redesign .episode-still .episode-inline-progress{position:absolute;bottom:0;left:0;right:0;width:100%;border-radius:0;background:#0009}
 .episode-redesign .episode-upcoming-label{color:var(--h-text-muted);font-weight:550}
 .episode-list.episode-redesign .episode-watch-toggle,.episode-list.episode-redesign .episode-watch-toggle[aria-pressed=true]{flex:none;display:grid;place-items:center;width:var(--h-height-interactive);height:var(--h-height-interactive);min-height:var(--h-height-interactive);margin:0 12px 0 3px;padding:0;border:0;border-radius:var(--h-radius-round);background:transparent;color:var(--h-text-muted);line-height:1}
 .episode-list.episode-redesign .episode-watch-toggle::before{content:none}
@@ -77,9 +89,8 @@
   .episode-redesign .episode-season-trigger,.episode-redesign .episode-manage-trigger{gap:6px;padding:8px;font-size:13px;min-height:44px}
   .episode-redesign .episode-summary{gap:7px;font-size:12px}
   .episode-redesign .episode-summary-meter{width:39px}
-  .episode-list.episode-redesign .episode-rows>li+li::before{inset-inline:8px}
   .episode-list.episode-redesign .episode-rows>li,.episode-list.episode-redesign .episode-rows>li>.episode-select{min-height:76px}
-  .episode-list.episode-redesign .episode-rows>li>.episode-select{gap:10px;padding:10px 5px}
+  .episode-list.episode-redesign .episode-rows>li>.episode-select{gap:10px;padding:10px 5px 10px 10px;grid-template-columns:38px minmax(0,1fr)}
   .episode-list.episode-redesign .episode-rows.with-stills>li>.episode-select{grid-template-columns:77px minmax(0,1fr)}
   .episode-redesign .episode-redesign-text>strong{font-size:15px}
   .episode-redesign .episode-redesign-text small{font-size:12px;gap:3px 5px}
@@ -88,8 +99,13 @@
   .episode-redesign .episode-watch-check{width:36px;height:36px}
 }
 @media(max-width:380px){
-  .episode-redesign .episode-toolbar h3{font-size:20px}
+  .episode-redesign .episode-toolbar h3{font-size:20px;flex-basis:100%}
+  .episode-redesign .episode-toolbar{row-gap:12px}
+  .episode-redesign .episode-toolbar h3:nth-last-child(2){flex-basis:auto}
   .episode-redesign .episode-toolbar{column-gap:6px}
+  .episode-list.episode-redesign .episode-rows:not(.with-stills)>li>.episode-select{grid-template-columns:minmax(0,1fr)}
+  .episode-list.episode-redesign .episode-rows:not(.with-stills) .episode-still{display:none}
+  .episode-list .episode-rows:not(.with-stills) .episode-kicker:not(:has(b)){position:static;clip-path:none;width:auto;height:auto}
   .episode-redesign .episode-season-trigger,.episode-redesign .episode-manage-trigger{font-size:12px;gap:4px;padding-inline:6px}
   .episode-redesign .episode-season-popup{min-width:166px}
   .episode-redesign .episode-watch-popup{min-width:225px}

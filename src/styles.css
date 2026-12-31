@@ -127,11 +127,6 @@
 /* Collapsed source list and season chips */
 .source-title:empty{display:none}
 .source-title:empty+.source-facts{margin-top:0}
-.sources-toggle{width:100%;min-height:62px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:14px 18px;background:#2b2b2b;border:1px solid #3a3a3a;border-radius:5px;text-align:left;font-size:15px;color:#c8c8c8}
-.sources-toggle strong{color:#ededed;font-weight:600}
-.sources-toggle-checking{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:13px;color:#a8a8a8}
-.sources-toggle>span:last-child{display:inline-flex;align-items:center;gap:6px;color:#ededed;font-weight:600}
-.sources-toggle:hover{background:#343434;border-color:#565656}
 .season-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .season-tabs button{min-height:36px;padding:6px 12px;border-radius:4px;font-size:14px;color:#c5c5c5;background:#2e2e2e;border:1px solid #444}
 .season-tabs button:hover{background:#383838}
