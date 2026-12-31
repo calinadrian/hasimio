@@ -68,23 +68,28 @@ async function run({origin,folder,show,addon}){
  const equalGeometry=async(count=6)=>{const m=await measurements();const layout=await js('(()=>{const toolbar=document.querySelector(".source-sheet-toolbar"),group=toolbar.querySelector(".source-quality-group"),sort=toolbar.querySelector(".source-sort-field .media-choice-trigger"),q=group.querySelector("button").getBoundingClientRect(),g=group.getBoundingClientRect(),s=sort.getBoundingClientRect();return {labels:toolbar.querySelectorAll(".source-field-label").length,text:toolbar.innerText,group:group.getAttribute("aria-label"),sort:sort.getAttribute("aria-label"),sameRow:s.left>=g.right,centerDelta:Math.abs(q.top+q.height/2-s.top-s.height/2),heightDelta:Math.abs(q.height-s.height),stackGap:s.top-g.bottom,viewport:window.innerWidth}})()');assert.equal(layout.labels,0,"No residual label boxes");assert(!layout.text.split(String.fromCharCode(10)).some(v=>["Quality","Sort by"].includes(v.trim())),"No visible redundant labels");assert.equal(layout.group,"Quality");assert.match(layout.sort,/^Sort sources: /);assert(layout.heightDelta<1,"Matched quality and sort control heights: "+JSON.stringify(layout));if(layout.viewport>=900){assert(layout.sameRow&&layout.centerDelta<1,"Desktop center-aligned quality buttons and sort dropdown: "+JSON.stringify(layout));}else if(!layout.sameRow){assert(layout.stackGap>=5,"Spaced mobile controls: "+JSON.stringify(layout));}assert.equal(m.tabs.length,count);assert(m.tabs.every(t=>Math.abs(t.w-m.tabs[0].w)<1&&Math.abs(t.h-m.tabs[0].h)<1&&t.offset<1&&t.countOffset<1&&t.stackGap>=0&&t.markGap>=0&&Math.abs(t.line1-m.tabs[0].line1)<1&&Math.abs(t.line2-m.tabs[0].line2)<1),'Equal quality geometry: names above centered counts, independent check: '+JSON.stringify(m.tabs));assert(m.tabs.slice(1).every((t,i)=>Math.abs(t.y-m.tabs[i].y)>1||t.x-(m.tabs[i].x+m.tabs[i].w)>=5.5),'Visible separation between adjacent quality tabs');assert(m.rows.every(r=>Math.abs(r.h-m.rows[0].h)<1),'Equal row content heights: '+JSON.stringify(m.rows));return m};
  const pointer=async(selector,index=0)=>{const pos=await js('(()=>{const r=document.querySelectorAll('+JSON.stringify(selector)+')['+index+'].getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()');win.webContents.sendInputEvent({type:'mouseMove',x:pos.x,y:pos.y});await sleep(330)};
  const checkInset=async(palette,qualityCount=6)=>{
-   const m=await equalGeometry(qualityCount),graphite=palette==='graphite',base=graphite?'rgb(68, 72, 78)':'rgb(75, 80, 86)',hover=graphite?'rgb(50, 53, 58)':'rgb(57, 61, 66)',selectedHover=graphite?'rgb(80, 84, 90)':'rgb(87, 91, 97)',focus=graphite?'rgb(44, 48, 52)':'rgb(48, 52, 56)';
+   const m=await equalGeometry(qualityCount),graphite=palette==='graphite',base='rgb(73, 61, 40)',hover=graphite?'rgb(50, 53, 58)':'rgb(57, 61, 66)',selectedHover='rgb(89, 74, 48)',focus=graphite?'rgb(44, 48, 52)':'rgb(48, 52, 56)';
    const selector='.source-quality-group button';
    await pointer('.source-compact-copy');
    assert.equal(await style('.source-quality-group','backgroundColor'),'rgba(0, 0, 0, 0)');
    assert.equal(await style('.source-quality-group','borderTopColor'),'rgba(0, 0, 0, 0)');
    const tabs=await js('[...document.querySelectorAll(".source-quality-group button")].map(b=>({selected:b.getAttribute("aria-pressed")==="true",color:getComputedStyle(b).backgroundColor,border:getComputedStyle(b).borderLeftWidth}))');
-   assert(tabs.every(t=>t.border==='0px'&&t.color===(t.selected?base:'rgba(0, 0, 0, 0)')),'Exact selected Inset, no inactive segment boxes: '+JSON.stringify(tabs));
+   assert(tabs.every(t=>t.border==='0px'&&t.color===(t.selected?base:'rgba(0, 0, 0, 0)')),'Selected quality fill and clear inactive options: '+JSON.stringify(tabs));
    assert.match(await js('[...document.querySelectorAll(".source-quality-group button")].find(b=>b.querySelector(".source-quality-label").textContent==="4K").querySelector("small").textContent'),/^101$/);
    const active=tabs.findIndex(t=>t.selected),inactive=active+1<tabs.length?active+1:active-1;
-   await pointer(selector,inactive);assert.equal(await js('getComputedStyle(document.querySelectorAll(".source-quality-group button")['+inactive+']).backgroundColor'),'rgba(0, 0, 0, 0)');assert.notEqual(await js('getComputedStyle(document.querySelectorAll(".source-quality-group button")['+inactive+']).boxShadow'),'none');assert.equal(await style('.source-quality-group button[aria-pressed=true]','backgroundColor'),base);
+   await pointer(selector,inactive);
+   const preview=await js('(()=>{const b=document.querySelectorAll(".source-quality-group button")['+inactive+'];const s=getComputedStyle(b);return [s.color,s.backgroundColor,s.boxShadow]})()');
+   assert.equal(preview[0],'rgb(255, 223, 159)');
+   assert.notEqual(preview[1],base);
+   assert.equal(preview[2],'none');
+   assert.equal(await style('.source-quality-group button[aria-pressed=true]','backgroundColor'),base);
    await shot('sources-'+palette+'-adjacent-quality-hover-'+qualityCount+'.png');
    await pointer(selector,active);assert.equal(await style('.source-quality-group button[aria-pressed=true]','backgroundColor'),selectedHover);
    await pointer('.source-compact-copy');
    assert.deepEqual((await equalGeometry(qualityCount)).tabs,m.tabs);
-   // Only the hovered row has the visibly chromatic sea-glass treatment; neighbors and selected quality stay unchanged.
+   // The hovered row highlights its Play action; neighbors and selected quality stay unchanged.
    await pointer('.source-sheet-row',1);
-   const rowHover=await js('(()=>{const all=[...document.querySelectorAll(".source-sheet-row")];return {hovered:all.findIndex(r=>r.matches(":hover")),backgrounds:all.slice(0,3).map(r=>getComputedStyle(r).backgroundColor),strokes:all.slice(0,3).map(r=>getComputedStyle(r).borderBottomColor),actions:all.slice(0,3).map(r=>getComputedStyle(r.querySelector(".source-sheet-play")).borderColor)}})()');
+   const rowHover=await js('(()=>{const all=[...document.querySelectorAll(".source-sheet-row")];return {hovered:all.findIndex(r=>r.matches(":hover")),backgrounds:all.slice(0,3).map(r=>getComputedStyle(r).backgroundColor),strokes:all.slice(0,3).map(r=>getComputedStyle(r).borderBottomColor),actions:all.slice(0,3).map(r=>getComputedStyle(r.querySelector(".source-sheet-play")).backgroundColor)}})()');
    assert.equal(rowHover.hovered,1);assert.deepEqual(rowHover.backgrounds,['rgba(0, 0, 0, 0)',hover,'rgba(0, 0, 0, 0)']);assert.notEqual(base,hover);assert.equal(await style('.source-quality-group button[aria-pressed=true]','backgroundColor'),base);assert.notEqual(rowHover.strokes[0],rowHover.strokes[1]);assert.equal(rowHover.strokes[0],rowHover.strokes[2]);assert.notEqual(rowHover.actions[0],rowHover.actions[1]);assert.equal(rowHover.actions[0],rowHover.actions[2]);
    await shot('sources-'+palette+'-hover-'+qualityCount+'.png');
    await pointer('.source-sheet-row',2);
@@ -121,15 +126,16 @@ async function run({origin,folder,show,addon}){
  const openLibrary=async()=>{await wait('!!document.querySelector(\'.nav-item[aria-label="Library"]\')');await click('.nav-item[aria-label="Library"]');await wait('[...document.querySelectorAll(".poster-card")].some(e=>e.textContent.includes("The Salt Archive"))');await js('[...document.querySelectorAll(".poster-card")].filter(e=>e.textContent.includes("The Salt Archive")).at(-1).click()');await wait('!!document.querySelector(".sources-toggle")')};
  const checkDetail=async(palette)=>{
    await wait('!document.querySelector(".detail-actions .button.primary").disabled');await pointer('.detail-title h2');await sleep(250);
-   const main=palette==='graphite'?'rgb(80, 84, 90)':'rgb(86, 91, 97)';
-   const mainInk=palette==='graphite'?'rgb(245, 245, 246)':'rgb(245, 246, 247)';
+   const main='rgb(245, 241, 231)';
+   const mainInk='rgb(23, 23, 20)';
    assert(await js('document.documentElement.classList.contains("hasimio-detail-open")'));
    assert.equal(await js('document.querySelector(".detail-dialog").dataset.sourcePalette'),palette);
    assert.equal(await style('.detail-actions .button.primary','backgroundColor'),main);
    assert.equal(await style('.detail-actions .button.primary','color'),mainInk);
    assert.equal(await style('.detail-actions .button.primary','backgroundImage'),'none');
    assert.equal(await style('.detail-actions .button.primary','borderRadius'),'8px');
-   assert.equal(await style('.detail-actions .button.secondary','backgroundColor'),'rgba(0, 0, 0, 0)');
+   assert.equal(await style('.detail-actions .button.secondary','borderTopColor'),'rgba(0, 0, 0, 0)');
+   assert.notEqual(await style('.detail-actions .button.secondary','backgroundColor'),main);
    assert.equal(await style('.detail-actions .button.secondary','borderRadius'),'8px');
    assert.equal(await style('.close-dialog','borderRadius'),'50%');
    assert.equal(await style('.detail-dialog','scrollbarGutter'),'auto');assert.equal(await style('.detail-dialog','scrollbarWidth'),'none');
@@ -158,15 +164,15 @@ async function run({origin,folder,show,addon}){
  };
  const checkSourceControls=async(palette)=>{
    await wait('!document.querySelector(".source-compact-play").disabled');await pointer('.source-compact-copy');await sleep(250);
-   const main=palette==='graphite'?'rgb(80, 84, 90)':'rgb(86, 91, 97)';
-   const mainInk=palette==='graphite'?'rgb(245, 245, 246)':'rgb(245, 246, 247)';
+   const main='rgb(245, 241, 231)';
+   const mainInk='rgb(23, 23, 20)';
    assert.equal(await style('.source-compact-play','backgroundColor'),main);
    assert.equal(await style('.source-compact-play','color'),mainInk);
    assert.equal(await style('.source-compact-play','backgroundImage'),'none');
    assert.equal(await style('.source-compact-play','borderRadius'),'8px');
-   assert.equal(await style('.source-sheet-play','backgroundColor'),'rgba(0, 0, 0, 0)');
+   assert.equal(await style('.source-sheet-play','borderTopColor'),'rgba(0, 0, 0, 0)');
    assert.equal(await style('.source-sheet-play','borderRadius'),'8px');
-   assert.equal(await style('.source-refresh','backgroundColor'),'rgba(0, 0, 0, 0)');
+   assert.equal(await style('.source-refresh','borderTopColor'),'rgba(0, 0, 0, 0)');
    assert.equal(await style('.source-refresh','borderRadius'),'8px');
    assert.equal(await style('.close-dialog','borderRadius'),'50%');
    assert(await js('document.querySelector(".source-title-back").getBoundingClientRect().height<=44'));
@@ -273,7 +279,7 @@ async function run({origin,folder,show,addon}){
   await click('.cinema-episode-season .media-choice-trigger');await click('[data-media-choice="2"]');assert.equal(await js('document.querySelectorAll(".cinema-episode-item").length'),12);
   await byText('.cinema-episode-item','The Ferryman');await wait('!document.querySelector(".cinema-menu")');await click('[aria-label="Episode list"]');assert.equal(await js('document.querySelector(".cinema-episode-item.is-current .cinema-episode-num").textContent'),'E4');
   win.setContentSize(390,844);await sleep(300);assert(await js('document.querySelector(".cinema-menu").scrollWidth<=document.querySelector(".cinema-menu").clientWidth'));await shot('cinema-mobile-mineral.png');
-  console.log('PASS: shared Outline actions/round close, deeper paired palettes, one modal scroll owner in title/Sources, responsive focus and restored context; centered stacked names and 1/2/3-digit counts, equal size, independent check, 6px spacing, outline-only adjacent hover, neutral selected fill and distinct row hover/focus in both palettes (5 and 6 qualities, actual 1056×708 and 1265×720); matched tab centers/sizes and stable row heights (single, dual, many languages, long/error metadata, all six qualities, narrow and TV-style layouts); real title entry and compact back, actual source filters/sort/details and verified tracks, default Graphite + durable Mineral selection, no horizontal overflow, Cinema selected and upcoming states, keyboard menus, overlay scrollbar zero gutter, equal insets and no layout shift. QA screenshots:',folder);
+  console.log('PASS: borderless title actions and round close, paired palettes, one modal scroll owner in title/Sources, responsive focus and restored context; centered stacked names and 1/2/3-digit counts, equal size, independent check, 6px spacing, subtle adjacent hover, warm selected fill and distinct row hover/focus in both palettes (5 and 6 qualities, actual 1056×708 and 1265×720); matched tab centers/sizes and stable row heights (single, dual, many languages, long/error metadata, all six qualities, narrow and TV-style layouts); real title entry and compact back, actual source filters/sort/details and verified tracks, default Graphite + durable Mineral selection, no horizontal overflow, Cinema selected and upcoming states, keyboard menus, overlay scrollbar zero gutter, equal insets and no layout shift. QA screenshots:',folder);
   app.exit(0);
  }catch(e){console.error(e);console.error(await js('document.body.innerText.slice(0,850)').catch(()=>''));app.exit(1)}
 }

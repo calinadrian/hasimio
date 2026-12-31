@@ -1,7 +1,7 @@
-import {useEffect,useId,useRef,useState,useSyncExternalStore,type CSSProperties} from 'react';
+import {useEffect,useId,useRef,useState,useSyncExternalStore,type CSSProperties,type KeyboardEvent} from 'react';
 import MediaChoiceMenu from './MediaChoiceMenu';
 import {playbackSourceKey} from './quick-play';
-import {CircleAlert,ArrowUpRight,AudioLines,BadgeCheck,Captions,Check,ChevronDown,ChevronRight,ExternalLink,HardDrive,ListVideo,LoaderCircle,Play,Puzzle,RefreshCw,Signal} from 'lucide-react';
+import {CircleAlert,ArrowUpRight,AudioLines,BadgeCheck,Captions,Check,ChevronDown,ArrowRight,ExternalLink,HardDrive,ListVideo,LoaderCircle,Play,Puzzle,RefreshCw,Signal} from 'lucide-react';
 import {type Stream,safeHttp} from './media';
 import {EngineUnreachableError,inspectionWorkers,inspectStreamTracks} from './source-inspection';
 import {EnginePanel,useEngine} from './EngineStatus';
@@ -41,6 +41,25 @@ function ReleaseTracks({label,tracks}:{label:'Audio'|'Subtitles';tracks:string[]
     <strong><Icon size={16} aria-hidden="true"/>{label} <small>{tracks.length} {tracks.length===1?'track':'tracks'}</small></strong>
     {tracks.length?<ul>{tracks.map((track,index)=><li key={index}>{track}</li>)}</ul>:<p>None in this file</p>}
   </section>;
+}
+/** Both the title shortcuts and the selected Sources filter support the same keys. */
+function moveQualityFocus(event:KeyboardEvent<HTMLDivElement>){
+  const key=event.key;
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(key))return;
+  const buttons=Array.from(event.currentTarget.querySelectorAll('button'));
+  const current=buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if(current<0)return;
+  event.preventDefault();
+  event.stopPropagation();
+  const next=key==='Home'?0:key==='End'?buttons.length-1:(current+(key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
+  buttons[next]?.focus();
+}
+function QualityWarning({error,loading,onRetry}:{error:string;loading:boolean;onRetry:()=>void}){
+  return <div className="quality-warning">
+    <CircleAlert size={15} aria-hidden="true"/>
+    <span role="status">{error}</span>
+    <button type="button" disabled={loading} onClick={onRetry}><RefreshCw size={14} aria-hidden="true"/>Retry</button>
+  </div>;
 }
 function SourceNotice({episodes,loading,error,onRetry,onManage}:{
   episodes?:EpisodeWait;loading:boolean;error:string;onRetry:()=>void;onManage:()=>void;
@@ -129,26 +148,32 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
   // to watch engine changes and preserve the chosen quality on return.
   const recommendedQuality=recommended?describeStream(recommended).quality:undefined;
   if(!open&&onChooseQuality)return <section className="source-overview" aria-label="Available qualities">
-    <div><h3>Available qualities</h3>{loading&&<LoaderCircle className="spin" size={16} aria-label="Checking more sources"/>}</div>
-    <div className={`source-overview-options${qualities.length>4?' many':''}`}>
+    <div className="quality-heading">
+      <h3>Video quality</h3>
+      {loading&&<LoaderCircle className="spin" size={16} aria-label="Checking more sources"/>}
+    </div>
+    <div className="source-overview-options" role="group" aria-label="Browse sources by quality"
+      style={{'--quality-count':qualities.length} as CSSProperties} onKeyDown={moveQualityFocus}>
       {qualities.map(q=>{
         const {count,min,max}=tiers.get(q)!;
         const low=formatSize(min),high=formatSize(max);
         const sizes=max>0?low===high?low:`${low} – ${high}`:undefined;
-        return <button key={q} type="button" className={q===recommendedQuality?'recommended':undefined} data-source-shortcut={q} onClick={()=>{setChosen(q);onChooseQuality(q);}}>
-          <span className="quality-overview-copy">
-            <strong>{qualityLabel(q)}{q===recommendedQuality&&<span className="quality-recommended" title="Recommended for automatic playback">
-              <BadgeCheck size={16} aria-label="Recommended quality"/><span aria-hidden="true">Recommended</span>
-            </span>}</strong>
-            <small>{sourceCount(count)}</small>
-            {sizes&&<small className="quality-size"><HardDrive size={13} aria-hidden="true"/>{sizes}</small>}
+        const suggested=q===recommendedQuality;
+        const label=[qualityLabel(q),sourceCount(count),sizes,suggested?'Recommended for automatic playback':''].filter(Boolean).join(', ');
+        return <button key={q} type="button" className={suggested?'recommended':undefined} data-source-shortcut={q}
+          aria-label={label} title={label} onClick={()=>{setChosen(q);onChooseQuality(q);}}>
+          <span className="quality-name">
+            <strong>{q==='Other'?<><span className="quality-long">Unspecified</span><span className="quality-short">Other</span></>:q}</strong>
+            {suggested&&<BadgeCheck className="quality-recommended" size={16} aria-hidden="true"/>}
+            <span className="quality-count">{count.toLocaleString()}<span>{count===1?' source':' sources'}</span></span>
           </span>
-          <ChevronRight size={17} aria-hidden="true"/>
+          {sizes&&<small className="quality-size">{sizes}</small>}
+          <ArrowRight className="quality-arrow" size={15} aria-hidden="true"/>
         </button>;
       })}
     </div>
     {engine.state!=='ready'&&<EnginePanel engine={engine}/>}
-    {error&&engine.state==='ready'&&<p className="source-partial-error" role="status">{error}</p>}
+    {error&&engine.state==='ready'&&<QualityWarning error={error} loading={loading} onRetry={onRetry}/>}
   </section>;
   if(!open&&!error&&engine.state==='ready')return null;
   return <section className="stream-picker source-redesign" data-source-palette={preferences.sourcePalette} data-custom-media={hasColors(preferences.customColors)} data-custom-row={preferences.customColors?.hover||preferences.customColors?.surface?'true':undefined} style={mediaAppearance(preferences.customColors,preferences.sourcePalette)} aria-label="Playback sources">
@@ -157,13 +182,9 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
       (episodes||engine.state==='ready'||loading)&&<SourceNotice episodes={episodes} loading={loading} error={error} onRetry={onRetry} onManage={onManage}/>
     :<>
     {open&&loading&&options.length>0&&<p className="loading" role="status"><LoaderCircle size={16} className="spin"/> Checking remaining extensions. You can play now.</p>}
-    {error&&options.length>0&&engine.state==='ready'&&<p className="source-partial-error" role="status">{error}</p>}
+    {error&&options.length>0&&engine.state==='ready'&&<QualityWarning error={error} loading={loading} onRetry={onRetry}/>}
     {open&&<div className="source-sheet" ref={sheet}>
-      <div className="source-sheet-toolbar" role="group" aria-label="Choose quality and sort sources"><div className="source-quality-field" style={{'--quality-count':qualities.length} as CSSProperties}><div className="source-quality-group" role="group" aria-label="Quality" onKeyDown={event=>{
-        if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-        const buttons=Array.from(event.currentTarget.querySelectorAll('button')),index=buttons.indexOf(document.activeElement as HTMLButtonElement);
-        if(index<0)return;event.preventDefault();event.stopPropagation();buttons[event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length]?.focus();
-      }}>{qualities.map(q=>{
+      <div className="source-sheet-toolbar" role="group" aria-label="Choose quality and sort sources"><div className="source-quality-field" style={{'--quality-count':qualities.length} as CSSProperties}><div className="source-quality-group" role="group" aria-label="Quality" onKeyDown={moveQualityFocus}>{qualities.map(q=>{
         const count=tiers.get(q)!.count;
         return <button type="button" key={q} aria-pressed={quality===q}
           aria-label={`${qualityLabel(q)}, ${sourceCount(count)}`} onClick={()=>{showFirstResult();setChosen(q);}}>

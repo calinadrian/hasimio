@@ -295,6 +295,58 @@ try{
   await fit('.update-panel');
   assert.equal(await page.locator('.settings-jump').inputValue(),'updates');
   console.log('PASS Windows six-week calendar fit, tracked titles, unfinished films, activity, achievement views and Settings updates');
+  // Multi-provider titles can expose all six quality tiers, plus a partial failure.
+  const movie={...library[0],id:'tt0123456',name:'Quality comparison'};
+  const tiers=['720p','1080p','2K','4K','SD','Other'];
+  let failProvider=true;
+  await page.route('**/api/streaming/health*',route=>route.fulfill({json:{available:true,apiVersion:1,engineVersion:'1.0.4'}}));
+  await page.route('**/stream/movie/tt0123456.json*',route=>{
+    if(failProvider&&route.request().url().includes('torrentdownloads'))return route.fulfill({status:503,json:{}});
+    if(!route.request().url().includes('/torrentio/'))return route.fulfill({json:{streams:[]}});
+    const streams=tiers.flatMap((quality,j)=>Array.from({length:j===1?101:2},(_,i)=>({
+      quality,name:quality,title:'Fixture '+i,sizeBytes:j===4?undefined:(i+1)*1024**3,
+      url:'https://example.invalid/'+quality+'/'+i+'.mp4',
+    })));
+    return route.fulfill({json:{streams}});
+  });
+  await page.evaluate(m=>localStorage.setItem('hasimio:library',JSON.stringify([m])),movie);
+  await page.setViewportSize({width:1366,height:900});
+  await page.reload();
+  await button('Library').click();
+  await page.locator('.poster-card').first().click();
+  const shortcuts=details.locator('[data-source-shortcut]');
+  await shortcuts.nth(5).waitFor();
+  await details.locator('.quality-warning').waitFor();
+  assert.match(await shortcuts.nth(1).getAttribute('aria-label'),/1080p, 101 sources, 1\.0 GB – 101\.0 GB/);
+  assert.equal(await shortcuts.nth(4).locator('.quality-size').count(),0);
+  for(const width of [1366,1056,955,820,760,390,320]){
+    await mobile(width);
+    await fit('.source-overview-options');
+    const boxes=await shortcuts.evaluateAll(buttons=>buttons.map(b=>{
+      const r=b.getBoundingClientRect();
+      return {y:r.y,height:r.height,fit:b.scrollWidth<=b.clientWidth+1&&[...b.children].every(c=>{
+        const box=c.getBoundingClientRect();
+        return !box.width||(box.left>=r.left-1&&box.right<=r.right+1);
+      })};
+    }));
+    assert(boxes.every(box=>box.fit&&box.height>=44),'Quality fit at '+width+': '+JSON.stringify(boxes));
+    if(width>=955)assert(boxes.every(box=>box.y===boxes[0].y&&box.height<=64),'Single compact quality row at '+width);
+    if(width<=390)assert.equal(new Set(boxes.map(box=>box.y)).size,6);
+  }
+  await mobile(1366);
+  failProvider=false;
+  await details.locator('.quality-warning button').click();
+  await details.locator('.quality-warning').waitFor({state:'detached'});
+  await shortcuts.first().focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await details.locator('.source-quality-group [aria-pressed=true]').waitFor();
+  assert.match(await details.locator('.source-quality-group [aria-pressed=true]').getAttribute('aria-label'),/^SD,/);
+  assert.equal(await details.locator('video').count(),0);
+  await page.keyboard.press('Escape');
+  await details.locator('[data-source-shortcut="SD"]:focus').waitFor();
+  console.log('PASS six quality shortcuts, counts and file sizes, partial failure retry, keyboard selection and restored focus');
   assert.deepEqual(errors,[]);
 }finally{
   await browser?.close();

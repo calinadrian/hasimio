@@ -248,7 +248,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
       if(request!==streamRequest.current)return;
       setStreams(state.streams);setStreamLoading(state.pending>0);
       if(state.pending===0&&!state.failed.length)storeStreams(cacheKey,state.streams);
-      setStreamError(state.pending===0&&state.failed.length?`Couldn’t load sources from ${state.failed.join(', ')}. Retry to check again.`:'');
+      setStreamError(state.pending===0&&state.failed.length?`Couldn’t load sources from ${state.failed.join(', ')}.`:'');
     });
     return()=>controller.abort();
     // Keyed by what is searched: when an anime's seasons merge, the title's ID can change while the episode
