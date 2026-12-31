@@ -27,6 +27,7 @@ type LibraryOptions={
 
 const searchLabels:Record<string,string>={
   Library:'Search your library',
+  'Live TV':'Search channels',
   Progress:'Search within Progress',
   Achievements:'Search achievements',
 };
@@ -36,7 +37,7 @@ export function SearchBox({page,value,onChange}:{page:string;value:string;onChan
   const clear=()=>{onChange('');field.current?.focus();};
   return <div className="search" role="search" onClick={()=>field.current?.focus()}>
     <Search size={18} aria-hidden="true"/>
-    <input ref={field} aria-label={label} aria-keyshortcuts="/" autoComplete="off" placeholder={label+'…'} value={value}
+    <input ref={field} type={page==='Live TV'?'search':'text'} aria-label={label} aria-keyshortcuts="/" autoComplete="off" placeholder={label+'…'} value={value}
       onChange={event=>onChange(event.target.value)}
       onKeyDown={event=>{
         if(event.key!=='Escape'||event.nativeEvent.isComposing)return;

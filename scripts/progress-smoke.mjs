@@ -65,7 +65,7 @@ app.whenReady().then(async()=>{
  await click('document.querySelector(".episode-manage-trigger")');
  await click('document.querySelector(".episode-season-trigger")');
  assert.equal(await js('document.activeElement.getAttribute("aria-checked")'),"true");
- assert.equal(await js('getComputedStyle(document.querySelector(".episode-season-option[aria-checked=true]")).backgroundColor'),"rgba(0, 0, 0, 0)");
+ assert.equal(await js('getComputedStyle(document.querySelector(".episode-season-option[aria-checked=true]")).backgroundColor'),"rgb(181, 18, 42)");
  await js('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true,cancelable:true}))');
  assert.match(await js('document.activeElement.textContent'),/Season 2/);
  await js('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');

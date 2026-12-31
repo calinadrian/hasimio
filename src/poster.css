@@ -122,8 +122,9 @@
 /* Keep the action, remaining time and seek position together on the still.
    The TV builds use their own focus overlay and text below the card. */
 :root:not(.hasimio-tv,.hasimio-android-tv) .media-shelf .wide-card{
-  --inset:clamp(12px,1.15vw,20px);
-  --glyph:clamp(32px,2.7vw,46px);
+  container-type:inline-size;
+  --inset:14px;
+  --glyph:36px;
   position:relative;isolation:isolate;width:100%;
 }
 :root:not(.hasimio-tv,.hasimio-android-tv) .wide-card .poster-image{width:100%;border-radius:var(--h-radius-card)}
@@ -136,7 +137,7 @@
   margin:0;color:#fff;z-index:2;pointer-events:none;text-shadow:0 1px 5px #000;
 }
 :root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>strong{
-  bottom:calc(var(--inset) + 29px);font-size:clamp(14px,1.14vw,19px);font-weight:680;line-height:1.28;
+  bottom:calc(var(--inset) + 29px);font-size:15px;font-weight:650;line-height:1.28;
 }
 :root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>.poster-meta{
   bottom:calc(var(--inset) + 9px);font-size:13px;color:#dadade;gap:0;
@@ -171,4 +172,8 @@
 @media(max-width:440px){
   :root:not(.hasimio-tv,.hasimio-android-tv) .media-shelf .wide-card{--glyph:32px;--inset:11px}
   :root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>.poster-meta{font-size:12px}
+}
+@container (max-width:330px){
+ :root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>strong{font-size:14px}
+ :root:not(.hasimio-tv,.hasimio-android-tv) .wide-card>.poster-meta{font-size:12px}
 }

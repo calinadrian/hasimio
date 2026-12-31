@@ -53,9 +53,7 @@ import './custom-appearance.css';
 import './ui-page-consistency.css';
 import './panel-corners.css';
 import './desktop.css';
-import {ink} from './custom-colors';
-import {paletteDefaults,paletteTokens} from './interface-palette';
-import './interface-palette.css';
+import {applyInterfaceTheme} from './interface-palette';
 
 import {useAddons,useLibrary} from './use-saved-list';
 
@@ -101,30 +99,7 @@ export default function App() {
     document.documentElement.dataset.panelCorners=preferences.panelCorners;
     return ()=>{delete document.documentElement.dataset.panelCorners;};
   },[preferences.panelCorners]);
-  React.useLayoutEffect(()=>{
-    document.documentElement.dataset.appearance=isWebOS?'oled':preferences.appearance;
-    return ()=>{delete document.documentElement.dataset.appearance;};
-  },[preferences.appearance]);
-  React.useLayoutEffect(()=>{
-    const root=document.documentElement;
-    const crimson=preferences.interfaceTheme!=='classic';
-    const tokens=paletteTokens(preferences.interfacePalette??paletteDefaults);
-    if(crimson){
-      root.dataset.palette='crimson';
-      for(const [key,value] of Object.entries(tokens))root.style.setProperty(key,value);
-    }
-    const set=(role:'selection'|'hover',value?:string)=>{
-      const flag=role==='selection'?'data-custom-selection':'data-custom-hover',token=role==='selection'?'--user-select':'--user-hover';
-      if(value){root.setAttribute(flag,'true');root.style.setProperty(token,value);root.style.setProperty(token+'-ink',ink(value));}
-      else{root.removeAttribute(flag);root.style.removeProperty(token);root.style.removeProperty(token+'-ink');}
-    };
-    if(!crimson){set('selection',preferences.customColors?.selection);set('hover',preferences.customColors?.hover);}
-    return ()=>{
-      delete root.dataset.palette;
-      for(const key of Object.keys(tokens))root.style.removeProperty(key);
-      set('selection');set('hover');
-    };
-  },[preferences.interfaceTheme,preferences.interfacePalette,preferences.customColors?.selection,preferences.customColors?.hover]);
+  React.useLayoutEffect(()=>applyInterfaceTheme(preferences),[preferences]);
   const progressVersion=useSyncExternalStore(subscribeProgress,progressSnapshot);
   const storedHistory=useMemo(()=>playbackHistory(progressVersion),[progressVersion]);
   useEffect(()=>{upgradeCreditsBookmarks();deviceSync.start();},[]);
@@ -139,6 +114,7 @@ export default function App() {
   useEffect(()=>{const update=()=>setHiddenContinue(continueHidden());window.addEventListener('hasimio:remote-data',update);return()=>window.removeEventListener('hasimio:remote-data',update);},[]);
   const [becauseResults,setBecauseResults]=useState<{source:Meta;items:Meta[]}[]>([]);
   const morePending=useRef(new Set<string>());
+  const [liveQuery,setLiveQuery]=useState('');
   const [progressQuery,setProgressQuery]=useState('');
   const [achievementsQuery,setAchievementsQuery]=useState('');
   const [resumeOnly,setResumeOnly]=useState(false);
@@ -185,7 +161,7 @@ export default function App() {
     const frame = requestAnimationFrame(() => window.scrollTo({top:savedY,behavior:'instant'}));
     return () => cancelAnimationFrame(frame);
   },[page]);
-  const searchPage = page === 'Discover' || page === 'Library' || page === 'Progress' || page === 'Achievements';
+  const searchPage = page === 'Live TV' || page === 'Discover' || page === 'Library' || page === 'Progress' || page === 'Achievements';
   useEffect(() => {if (!searchPage) setTvKeyboard(false);},[searchPage]);
   useEffect(() => {
     if (!isWebOS) return;
@@ -270,10 +246,11 @@ export default function App() {
     return () => { live = false; controller.abort(); clearTimeout(timer); clearTimeout(flush); clearTimeout(retry); clearTimeout(store); };
   },[addons,catalogQuery,catalogFilter,refresh]);
 
-  const searchText=page==='Progress'?progressQuery:page==='Achievements'?achievementsQuery:query;
+  const searchText=page==='Live TV'?liveQuery:page==='Progress'?progressQuery:page==='Achievements'?achievementsQuery:query;
   function changeSearch(value:string){
     if(value.trim()!==searchText.trim())window.scrollTo({top:0,behavior:'instant'});
     setCollectionKey(undefined);
+    if(page==='Live TV'){setLiveQuery(value);return;}
     if(page==='Progress'){setProgressQuery(value);return;}
     if(page==='Achievements'){setAchievementsQuery(value);return;}
     setQuery(value);
@@ -292,7 +269,7 @@ export default function App() {
     if(page==='Library'){setLibraryStatus('all');setResumeOnly(false);}
     window.scrollTo({top:0,behavior:'instant'});
   }
-  function closeKeyboard() {setTvKeyboard(false);requestAnimationFrame(()=>{const typed=page==='Progress'?progressQuery:page==='Achievements'?achievementsQuery:query;(typed.trim()?document.querySelector<HTMLElement>('.page-content .poster-card')??document.querySelector<HTMLElement>('.page-content button'):document.querySelector<HTMLElement>('nav button.active'))?.focus();});}
+  function closeKeyboard() {setTvKeyboard(false);requestAnimationFrame(()=>{const typed=searchText;(typed.trim()?document.querySelector<HTMLElement>('.page-content .poster-card,.live-tv-channel-select,.progress-row,.progress-movie,.ach-next-title')??document.querySelector<HTMLElement>('.page-content button'):document.querySelector<HTMLElement>('nav button.active'))?.focus();});}
   const toggleSave=useCallback((meta:Meta) => {
     const index=storedLibrary.findIndex(m=>sameTitle(m,meta));
     if(index<0){
@@ -625,7 +602,7 @@ export default function App() {
   const manageExtensions = useCallback(() => setPage('Extensions'),[]);
   const navigate = (name:string) => {
     if(!navigating && name===page && (page==='Discover'||page==='Library') && (collectionKey||query||filter!=='All'||genre!=='All genres'||(page==='Library'&&(libraryStatus!=='all'||resumeOnly)))){resetBrowse();return;}
-    if (!navigating && name === page && !collectionKey && !query && !progressQuery && !achievementsQuery && filter === 'All' && genre === 'All genres') {
+    if (!navigating && name === page && !collectionKey && !query && !progressQuery && !liveQuery && !achievementsQuery && filter === 'All' && genre === 'All genres') {
       window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
       return;
     }
@@ -635,7 +612,7 @@ export default function App() {
       if(page==='Library')delete visibleCounts.current.libraryGrid;
     }
     startNavigation(()=>{
-      setPage(name);setResumeOnly(false);setCollectionKey(undefined);setQuery('');setProgressQuery('');setAchievementsQuery('');setFilter('All');setGenre('All genres');setLibraryStatus('all');
+      setPage(name);setResumeOnly(false);setCollectionKey(undefined);setQuery('');setLiveQuery('');setProgressQuery('');setAchievementsQuery('');setFilter('All');setGenre('All genres');setLibraryStatus('all');
     });
   };
   const collection=shownRows.find(item=>item.row.key==='library')?.items??[];
@@ -667,11 +644,11 @@ export default function App() {
       {desktop&&!browsing&&page!=='Sync devices'&&<button className="desktop-sync" title={syncLabel} onClick={()=>navigate('Sync devices')}><MonitorSmartphone size={17}/>Sync devices</button>}
     </header>
     {billboard && heroElement}
-    <div className={`page-content${billboard ? ' after-billboard' : ''}`}>
+    <div className={`page-content${billboard ? ' after-billboard' : ''}${page==='Live TV'?' guide-page':''}`}>
       {page!=='Settings'&&page!=='Extensions'&&page!=='Calendar'&&page!=='Progress'&&page!=='Library'&&<UpdateBanner state={update}/>}
       {libraryIssue&&<div role="alert" className="storage-warning">{libraryIssue}{retryLibrary&&<button className="button secondary" onClick={retryLibrary}>Retry</button>}</div>}
       {addonsIssue&&<div role="alert" className="storage-warning">{addonsIssue}{retryAddons&&<button className="button secondary" onClick={retryAddons}>Retry</button>}</div>}
-      {isWebOS && tvKeyboard && searchPage && <SearchKeyboard value={page==='Progress'?progressQuery:page==='Achievements'?achievementsQuery:query} onChange={changeSearch} onDone={closeKeyboard}/>}
+      {isWebOS && tvKeyboard && searchPage && <SearchKeyboard value={searchText} onChange={changeSearch} onDone={closeKeyboard}/>}
       {isWebOS && showHero && (featured || loading) && heroElement}
       {(page === 'Discover' || page === 'Library') && <>
       {desktop?<DesktopBrowseHeading {...browseTools}/>:<BrowseControls key={page} {...browseTools}/>}
@@ -723,7 +700,7 @@ export default function App() {
       </>}
       {page==='Actor'&&actor&&<ActorTitles person={actor} saved={saved} progressOf={cardProgress} onOpen={openTitle} onToggleSave={toggleSave} onToggleWatched={toggleCardWatched} onBack={()=>setPage('Discover')}/>}
       <React.Suspense fallback={<div className="loading" role="status"><LoaderCircle className="spin" size={17}/> Loading…</div>}>
-      {page === 'Live TV' && <LiveTV/>}
+      {page === 'Live TV' && <LiveTV query={liveQuery} setQuery={setLiveQuery}/>}
       {page === 'Settings' && <Settings updateState={update}/>}
       {page === 'Sync devices' && <SyncDevices/>}
       {page === 'Progress' && <Progress onImported={(items,message)=>{setProgressMetadata(previous=>[...previous,...items.map(englishMeta).filter(item=>!previous.some(meta=>meta.id===item.id&&meta.type===item.type))]);notify(message);}} searchQuery={progressQuery} onSearchChange={setProgressQuery} loading={progressLoading} onRefresh={()=>setProgressRefresh(value=>value+1)} history={history} titles={knownTitles} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}

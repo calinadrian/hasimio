@@ -1,12 +1,12 @@
-## Hasimio TV 1.0.1
+## Hasimio TV 1.0.6
 
-- Resume advances past completed episodes and remembers seeks back to the start.
-- Browsing keeps previously loaded titles when a catalog refresh fails.
-- Watch history and saved titles handle interrupted transfers more reliably.
-- Live TV shows when a channel is reconnecting or cannot play on this device.
+## Appearance and playback
+- Choose Crimson, Cinema or OLED black in Settings → Appearance. Preview and save five colors separately for each theme.
+- More Info, video qualities, Sources, episode menus, cast controls and the player share the same button colors and focus states.
+- Continue Watching uses smaller titles and play buttons.
 
-Existing installations with the signed updater can update in the app.
-
-Download the IPK below. Enable Developer Mode on your LG TV and install the package using the webOS CLI.
-
-[Installation steps](https://github.com/calinadrian/hasimio#lg-tv)
+## Library, Progress and Live TV
+- Browse the Live TV guide with page controls that fit the window.
+- Search Live TV channels from the header and switch servers without leaving the guide.
+- Cool-ETV checks for server changes automatically. Some stations use incompatible players and may still be unavailable.
+- Achievements now count completed collections only. Your watch history stays intact.

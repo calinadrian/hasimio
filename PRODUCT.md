@@ -19,7 +19,7 @@ The user requests a neutral grey/black app throughout: charcoal navigation and g
 
 ## Live TV
 
-Live TV has a dedicated sidebar entry with a channel selector for Cartoon Network, A1 and TLC from Cool-eTv. Cartoon Network and A1 each offer Server 1 and Server 2; TLC offers one server. A1 uses `https://www.cool-etv.net/ch/an1.htm` and `https://www.cool-etv.net/ch/an1-s2.htm`; TLC uses `https://www.cool-etv.net/ch/tlc-s1.htm`. Cartoon Network uses `https://www.cool-etv.net/ch/cartoon.htm` and `https://www.cool-etv.net/ch/cartoon-s2.htm`. Watch channel plays only the channel video in Hasimio, using native HLS where supported or hls.js. The local service resolves the source without executing provider scripts and proxies bounded, channel-specific allowlisted playlists and segments. Provider pages and advertising scripts are not embedded. Changing channels stops playback and resets the server selection. Switching servers, Reload and Stop remain available. Live TV does not record watch progress; provider availability can change.
+Live TV includes a paged, searchable guide with favorites, Top 100 and filters. Cool-ETV server listings update from the public station directory for Cartoon Network, A1, TLC, Prima TV and Pro TV. The local service accepts only supported channel pages, player hosts and channel-specific video paths. It never executes provider scripts or displays the provider site. The app keeps the previous server list when refresh fails. Native HLS or hls.js plays compatible streams. The guide remains available if a channel cannot play.
 
 ## Unified Player
 

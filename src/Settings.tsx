@@ -1,5 +1,5 @@
 import PaletteEditor from './PaletteEditor';
-import CustomAppearance from './CustomAppearance';
+import {themeColors,themeKeys,selectedTheme} from './interface-palette';
 import {playerSettings,savePlayerSettings,preferredQualities,preferredQualityFor,qualityKeys,type PreferredQuality,type PlayerSettings} from './preferences';
 import {languageName,subtitleLanguages} from './playback-tracks';
 import {usePlayerSettings} from './use-player-settings';
@@ -64,7 +64,8 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
   const [saveFailed,setSaveFailed]=useState(false);
   const settings=usePlayerSettings();
   const engine=useEngine();
-  const crimson=settings.interfaceTheme!=='classic';
+  const theme=selectedTheme(settings);
+  const crimson=theme==='crimson';
   const profile=currentProfile();
   const languages=[...new Set([settings.subtitleLanguage,...(settings.audioLanguage?[settings.audioLanguage]:[]),...subtitleLanguages])].sort((a,b)=>languageName(a).localeCompare(languageName(b)));
   const update=(next:Partial<PlayerSettings>)=>{
@@ -91,7 +92,7 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
     <div id="settings-appearance" hidden={hide('appearance')}>
     <section className="settings-card appearance-settings" aria-label="Appearance">
       <h2>Appearance</h2>
-      {!isWebOS&&<div className="theme-choices" role="group" aria-label="Choose a theme">
+      <div className="theme-choices" role="group" aria-label="Choose a theme">
         <button type="button" className="theme-choice crimson" aria-pressed={crimson} onClick={()=>update({interfaceTheme:'crimson'})}>
           <span className="theme-sample" aria-hidden="true"><i/><i/><i/></span>
           <span><strong>Crimson</strong><small>Red, ivory and charcoal</small></span>
@@ -101,33 +102,21 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
           aria-pressed={!crimson&&settings.appearance===appearance} onClick={()=>update({appearance,interfaceTheme:'classic'})}>
           <span className="theme-sample" aria-hidden="true"><i/><i/><i/></span>
           <span><strong>{appearance==='cinema'?'Cinema':'OLED black'}</strong>
-            <small>{appearance==='cinema'?'Charcoal with soft contrast':'True black with dimmer controls'}</small>
+            <small>{appearance==='cinema'?'Amber and warm charcoal':'Ice blue on pure black'}</small>
           </span>
           {!crimson&&settings.appearance===appearance&&<Check size={18}/>}
         </button>)}
-      </div>}
-      {crimson&&<label className="settings-field playback-palette-field">Playback palette
+      </div>
+      <label className="settings-field playback-palette-field">Playback palette
         <select value={settings.sourcePalette} onChange={event=>update({sourcePalette:event.target.value==='mineral'?'mineral':'graphite'})}>
           <option value="graphite">Graphite</option><option value="mineral">Mineral</option>
         </select>
-      </label>}
+      </label>
       <label className="settings-field panel-corner-field">Panel corners<select value={settings.panelCorners} onChange={event=>update({panelCorners:event.target.value==='rounded'?'rounded':'square'})}>
         <option value="square">Square</option><option value="rounded">Rounded</option>
       </select></label>
     </section>
-    {crimson&&<PaletteEditor value={settings.interfacePalette} onSave={interfacePalette=>update({interfacePalette})}/>}
-    {!crimson&&<section className="settings-card source-palette-settings" aria-label="Playback palette">
-      <h2>Playback palette</h2>
-      <p>Choose the base surfaces for sources and episodes.</p>
-      <div className="theme-choices" role="group" aria-label="Choose a playback palette">
-        {(['graphite','mineral'] as const).map(sourcePalette=><button type="button" className="theme-choice source-palette-choice" key={sourcePalette} aria-pressed={settings.sourcePalette===sourcePalette} onClick={()=>update({sourcePalette})}>
-          <span className="source-palette-sample" data-source-palette={sourcePalette} aria-hidden="true"><span><i/><i/><i/></span></span>
-          <span><strong>{sourcePalette==='graphite'?'Graphite':'Mineral'}</strong><small>{sourcePalette==='graphite'?'Near-black and silver':'Cool charcoal and silver'}</small></span>
-          {settings.sourcePalette===sourcePalette&&<Check size={18}/>}
-        </button>)}
-      </div>
-    </section>}
-    {!crimson&&<CustomAppearance value={settings.customColors} palette={settings.sourcePalette} onSave={customColors=>update({customColors:Object.keys(customColors).length?customColors:undefined})}/>}
+    <PaletteEditor key={theme} theme={theme} value={themeColors(settings)} onSave={palette=>update({[themeKeys[theme]]:palette})}/>
     </div>
     <div id="settings-profile" hidden={hide('profile')}>
     <div className="settings-card">

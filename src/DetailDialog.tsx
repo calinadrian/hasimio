@@ -3,7 +3,6 @@ import React,{forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffe
 import {ArrowLeft,Bookmark,Check,ChevronLeft,ChevronRight,CircleCheck,Clapperboard,ListVideo,LoaderCircle,Play,Sparkles,Star,Tv,X} from 'lucide-react';
 import type {PlayerEpisode} from './Player';
 import type {EngineState} from './engine';
-import {mediaAppearance} from './custom-colors';
 import type {PlayerSettings} from './preferences';
 import {episodeHeading} from './player-utils';
 import {type Addon,type Meta,type Stream,defaultEpisode,demoStreams,episodeLabel,releaseLabel,supports} from './media';
@@ -282,7 +281,6 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const liveSwarm=useLiveSeeders(streams,liveCounts&&!!selected);
   // Movies, series and anime can each have their own preferred quality (Settings > Playback).
   const qualityFor=qualityKind(selected);
-  const customColors=preferences.interfaceTheme==='classic'?preferences.customColors:undefined;
   const sourcePreferences=useMemo(()=>({...preferences,preferredQuality:preferredQualityFor(preferences,qualityFor)}),[preferences,qualityFor]);
   const rankedSources=useMemo(()=>rankSources(liveCounts?withLiveSeeders(streams,liveSwarm.counts):streams,sourcePreferences,videoId),[streams,sourcePreferences,videoId,trackCacheRevision,liveSwarm.counts,liveCounts]);
   const quickSource=rankedSources[0];
@@ -531,7 +529,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
       if(playing||queuedEpisode||starting||sourceSheetActive)return;
         e.currentTarget.classList.toggle('scrolled',e.currentTarget.scrollTop>=actionThreshold.current);
     }}
-    style={sourceSheetActive?mediaAppearance(customColors,preferences.sourcePalette):titleSurface&&customColors?mediaAppearance({...customColors.selection?{selection:customColors.selection}:{},...customColors.hover?{hover:customColors.hover}:{}},preferences.sourcePalette):undefined} data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${selected?.type==='movie'?' movie-detail':''}${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
+    data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${selected?.type==='movie'?' movie-detail':''}${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
     {selected&&<>
       {!playing&&!queuedEpisode&&!starting&&<div className="dialog-bar">
         {sourceSheetActive&&<button type="button" className="source-title-back" onClick={()=>setSourcesOpen(false)}><ArrowLeft size={18}/> Title details</button>}
@@ -591,7 +589,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                   <div className="detail-actions">
                     {primaryPlay}
                     {sourceAction(false)}
-                    <button className={`button secondary${inLibrary?' is-saved':''}`} aria-label={inLibrary?'Remove from Watch later':'Add to Watch later'} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Bookmark size={18}/>} {inLibrary?'Saved':'Watch later'}</button>
+                    <button className={`button secondary${inLibrary?' is-saved':''}`} aria-pressed={inLibrary} aria-label={inLibrary?'Remove from Watch later':'Add to Watch later'} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Bookmark size={18}/>} {inLibrary?'Saved':'Watch later'}</button>
                     {selected.type==='movie'&&<button className={`button secondary ${currentProgress?.completed?'is-saved':''}`} aria-pressed={!!currentProgress?.completed} onClick={()=>toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed?<Check size={18}/>:<CircleCheck size={18}/>} {currentProgress?.completed?'Watched':'Mark as watched'}</button>}
                   </div>
                 </header>

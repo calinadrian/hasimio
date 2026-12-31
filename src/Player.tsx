@@ -18,7 +18,6 @@ const NEXT_COUNTDOWN=10;
 import type {EpisodeAction} from './next-episode';
 import './player.css';
 import {useIdleScrollbar} from './use-idle-scrollbar';
-import {mediaAppearance} from './custom-colors';
 import {usePlayerSettings} from './use-player-settings';
 import MediaChoiceMenu from './MediaChoiceMenu';
 import PlaybackLoading from './PlaybackLoading';
@@ -32,7 +31,7 @@ import {DRIFT_EVERY,driftSpot,nextPauseStageIn,pauseStage,type PauseStage} from 
 type Panel='audio'|'subtitles'|'timing'|'download'|'cast'|'settings'|'episodes';
 export type PlayerEpisode={id:string;season:number;seasonLabel:string;number:number;label:string;title?:string;watched?:boolean;durationLabel?:string;upcoming?:boolean};
 type Props={headerTracks?:HeaderTracks;startup?:PlaybackStartup;episodeLabel?:string;episodeTitle?:string;episodes?:PlayerEpisode[];onSelectEpisode?:(id:string)=>void;progressKey?:string;titleKey?:string;videoId?:string;durationHint?:number;preparedStream?:boolean;timeOffset?:number;preparedStart?:number;onSeek?:(time:number)=>void;stream:Stream;title?:string;onClose:()=>void;onRecoverAudio?:()=>void;panels?:{audio?:ReactNode;subtitles?:ReactNode};subtitleSelection?:SubtitleSelection;embeddedSubtitleLanguages?:string[];download?:{url:string;filename:string};status?:ReactNode;loading?:ReactNode;backdrop?:string;description?:string;onSources?:()=>void;onNearEnd?:()=>void;previous?:EpisodeAction;next?:EpisodeAction};
-const captionSettings=():CaptionSettings=>{const {appearance:_appearance,sourcePalette:_sourcePalette,customColors:_customColors,panelCorners:_panelCorners,showWatchedInDiscover:_showWatched,volume:_v,muted:_m,rate:_r,autoPlayNext:_a,directPlay:_dp,preferredQuality:_q,movieQuality:_mq,seriesQuality:_sq,animeQuality:_aq,audioLanguage:_audio,...captions}=playerSettings();return captions;};
+const captionSettings=():CaptionSettings=>{const {appearance:_appearance,sourcePalette:_sourcePalette,customColors:_customColors,interfaceTheme:_interfaceTheme,interfacePalette:_interfacePalette,cinemaPalette:_cinemaPalette,oledPalette:_oledPalette,panelCorners:_panelCorners,showWatchedInDiscover:_showWatched,volume:_v,muted:_m,rate:_r,autoPlayNext:_a,directPlay:_dp,preferredQuality:_q,movieQuality:_mq,seriesQuality:_sq,animeQuality:_aq,audioLanguage:_audio,...captions}=playerSettings();return captions;};
 type DesktopPointer={onPlayerPointer?:(listener:(point?:{x:number;y:number})=>void)=>()=>void};
 const desktopPointer=(globalThis as {hasimioDesktop?:DesktopPointer}).hasimioDesktop;
 const panelNames:Record<Panel,string>={audio:'Audio & dubs',subtitles:'Subtitles',timing:'Subtitle timing',download:'Download',cast:'Cast to TV',settings:'Playback settings',episodes:'Episodes'};
@@ -77,8 +76,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const [panel,setPanel]=useState<Panel>(),[visible,setVisible]=useState(true),[activity,setActivity]=useState(0),[focused,setFocused]=useState(false);
   const PanelIcon=panelIcons[panel??'settings'];
   useIdleScrollbar(menuRef,Boolean(panel));
-  const {sourcePalette,customColors:classicColors,interfaceTheme}=usePlayerSettings();
-  const customColors=interfaceTheme==='classic'?classicColors:undefined;
+  const {sourcePalette}=usePlayerSettings();
   const [pauseOnLoad,setPauseOnLoad]=useState(false);
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[subtitleError,setSubtitleError]=useState(''),[retry,setRetry]=useState(0);
   const [automaticSubtitle,setAutomaticSubtitle]=useState<SubtitleFile&{selectionKey:string}>(),[captions,setCaptions]=useState<CaptionSettings>(()=>captionSettings());
@@ -517,7 +515,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const progress=duration?Math.min(100,displayPosition/duration*100):0,buffer=duration?Math.min(100,bufferEnd/duration*100):0;
   const episodeInfo=episodeHeading(episodeLabel,episodeTitle);
   const sourceInfo=useMemo(()=>playerSourceInfo(stream,{title:name,filename:download?.filename,videoWidth:videoSize?.width,videoHeight:videoSize?.height}),[stream,name,download?.filename,videoSize?.width,videoSize?.height]);
-  return <div ref={root} data-source-palette={sourcePalette} data-custom-row={customColors?.hover||customColors?.surface?'true':undefined} data-custom-selection={customColors?.selection?'true':undefined} style={mediaAppearance(customColors,sourcePalette)} className={`cinema-player ${visible?'controls-visible':''}${rest!=='none'?' resting rest-'+rest:''}`} role="region" aria-label={`${name} video player`} tabIndex={0} onKeyDown={keyDown} onPointerDown={event=>{setFocused(false);reveal();if(panel&&!menuRef.current?.contains(event.target as Node)&&!(event.target as HTMLElement).closest('[data-player-menu]'))setPanel(undefined);}} onFocusCapture={event=>{const target=event.target as HTMLElement;setFocused(target!==event.currentTarget&&(isWebOS||target.matches(':focus-visible')));reveal();}} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setFocused(false);}}>
+  return <div ref={root} data-source-palette={sourcePalette} className={`cinema-player ${visible?'controls-visible':''}${rest!=='none'?' resting rest-'+rest:''}`} role="region" aria-label={`${name} video player`} tabIndex={0} onKeyDown={keyDown} onPointerDown={event=>{setFocused(false);reveal();if(panel&&!menuRef.current?.contains(event.target as Node)&&!(event.target as HTMLElement).closest('[data-player-menu]'))setPanel(undefined);}} onFocusCapture={event=>{const target=event.target as HTMLElement;setFocused(target!==event.currentTarget&&(isWebOS||target.matches(':focus-visible')));reveal();}} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setFocused(false);}}>
     {pip.active&&<div className="cinema-pip-drag" aria-hidden="true"/>}
     <video ref={videoRef} className="cinema-video" autoPlay={!pauseOnLoad} playsInline aria-label={name}
       onPointerDown={event=>{touch.current=event.pointerType==='touch';hiddenAtTap.current=!visible;}}

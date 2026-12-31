@@ -1,11 +1,10 @@
-/* The five profile colors are paired with readable text in interface-palette.ts.
-   Existing Cinema and OLED settings remain available without these overrides. */
-html:root[data-appearance][data-palette=crimson]{
+/* All appearances use the same semantic roles, including user-edited colors. */
+html:root[data-appearance][data-palette]{
   --bg:var(--brand-bg);--header:var(--brand-bg);--sidebar:var(--brand-bg);
   --panel:var(--brand-panel);--surface:var(--brand-raised);--field:var(--brand-soft);--well:var(--brand-panel);
   --highlight:var(--brand-text);--text:var(--brand-text);--text-strong:var(--brand-text);--muted:var(--brand-muted);
   --line:var(--brand-line);--hairline:var(--brand-line);--control-fill:var(--brand-soft);
-  --control-hover:var(--brand-raised);--primary-action:var(--brand-accent);color:var(--brand-text);
+  --control-hover:var(--brand-raised);--control-ink:var(--brand-text);--field-border:var(--brand-line);--accent:var(--brand-text);--primary-action:var(--brand-accent);color:var(--brand-text);
   --h-surface-canvas:var(--brand-bg);--h-surface-container:var(--brand-panel);--h-surface-elevated:var(--brand-soft);
   --h-text:var(--brand-text);--h-text-muted:var(--brand-muted);--h-text-secondary:var(--brand-muted);
   --h-divider:var(--brand-line);--h-control-border:var(--brand-line);
@@ -14,93 +13,124 @@ html:root[data-appearance][data-palette=crimson]{
   --h-selected:var(--brand-accent);--h-selected-ink:var(--brand-on-accent);
   --h-action-primary:var(--brand-accent);--h-action-primary-ink:var(--brand-on-accent);--h-action-primary-border:transparent;
   --h-action-primary-hover:var(--brand-hover);--h-action-primary-hover-ink:var(--brand-on-hover);
-  --h-action-secondary:var(--brand-soft);--h-action-hover:var(--brand-raised);
+  --h-action-secondary:var(--brand-raised);--h-action-hover:var(--brand-raised);
   --h-hover:var(--brand-hover);--h-hover-ink:var(--brand-on-hover);
   --h-focus:var(--brand-focus);--h-disabled-fill:var(--brand-panel);
 }
-html[data-palette=crimson] .desktop-layout{
+html[data-palette] .desktop-layout{
   --desktop-chrome:var(--brand-bg);--desktop-control:var(--brand-panel);
   --desktop-line:var(--brand-line);--desktop-muted:var(--brand-muted)
 }
-html:root[data-palette=crimson] .desktop-rail .top-nav .nav-item{color:var(--brand-muted)}
-html:root[data-palette=crimson] .desktop-rail .top-nav .nav-item.active{
+html:root[data-palette] .desktop-rail .top-nav .nav-item{color:var(--brand-muted)}
+html:root[data-palette] .desktop-rail .top-nav .nav-item.active{
   background:var(--brand-accent);color:var(--brand-on-accent);box-shadow:none
 }
-html:root[data-palette=crimson] .desktop-rail .top-nav .nav-item.active::after{display:none}
-html:root[data-palette=crimson] .rail-brand a{color:var(--brand-text)}
-html[data-palette=crimson] .brand-mark{color:var(--brand-accent)}
-html[data-palette=crimson] .media-tabs button[aria-pressed=true]::after{box-shadow:none}
-html:root[data-palette=crimson] .media-tabs button:is(:hover,[aria-pressed=true]){color:var(--brand-text)}
-html:root[data-palette=crimson] .button.primary:not(:disabled,:where(.playback-dialog *)){
+html:root[data-palette] .desktop-rail .top-nav .nav-item.active::after{display:none}
+html:root[data-palette] .rail-brand a{color:var(--brand-text)}
+html[data-palette] .brand-mark{color:var(--brand-accent)}
+html[data-palette] .media-tabs button[aria-pressed=true]::after{box-shadow:none}
+html:root[data-palette] .media-tabs button:is(:hover,[aria-pressed=true]){color:var(--brand-text)}
+html:root[data-palette] .button.primary:not(:disabled){
   background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent;box-shadow:none
 }
-html:root[data-palette=crimson] .button.primary:hover:not(:disabled,:where(.playback-dialog *)){
+html:root[data-palette] .button.primary:hover:not(:disabled){
   background:var(--brand-hover);color:var(--brand-on-hover)
 }
-html:root[data-palette=crimson][data-appearance] .button.secondary:not(:disabled,:where(.playback-dialog *)){
+html:root[data-palette][data-appearance] .button.secondary:not(:disabled){
   background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent;box-shadow:none
 }
-html:root[data-palette=crimson][data-appearance] .button.secondary:hover:not(:disabled,:where(.playback-dialog *)){
+html:root[data-palette][data-appearance] .button.secondary:hover:not(:disabled){
   background:var(--brand-hover);color:var(--brand-on-hover)
 }
-html:root[data-palette=crimson] .button.secondary[aria-pressed=true]:not(:disabled){background:var(--brand-accent);color:var(--brand-on-accent)}
-html[data-palette=crimson] :is(.settings-nav,.ach-order-toggle,.ach-segmented,.progress-filters,.progress-categories,.view-tools) [aria-pressed=true] small{color:inherit}
-html:root[data-palette=crimson] .app-settings .theme-choice[aria-pressed=true] small{color:inherit}
-html[data-palette=crimson] .theme-choice[aria-pressed=true]{color:var(--brand-on-accent)}
-html:root[data-palette=crimson] .app-settings .theme-choice[aria-pressed=true]{background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent}
-html[data-palette=crimson] .detail-dialog[data-source-palette]:not(.playback-dialog){
-  --title-highlight:var(--brand-art-text);--media-canvas:var(--brand-bg);--media-text:var(--brand-text);
-  --media-secondary:var(--brand-muted);--media-muted:var(--brand-muted);--media-stroke:var(--brand-line);
-  --h-focus:var(--brand-focus);--media-bar:var(--brand-panel)
-}
-html[data-palette=crimson] .detail-dialog .detail-title h2{color:var(--brand-art-text)}
-html[data-palette=crimson] .detail-dialog :is(.quality-heading h3,.quality-warning button){color:var(--brand-text)}
-html[data-palette=crimson] .source-overview-options button:is(:hover,:focus-visible) :is(.quality-size,.quality-count,.quality-recommended){color:inherit}
-html[data-palette=crimson] .source-overview-options .quality-recommended{color:var(--brand-text)}
-html[data-palette=crimson] .source-redesign .source-quality-group{
-  --media-quality-current:var(--brand-accent);--media-quality-ink:var(--brand-on-accent);
-  --media-quality-marker:var(--brand-on-accent);--media-quality-hover-selected:var(--brand-accent);
-  --media-source-ring:var(--brand-art-text)
-}
-html[data-palette=crimson] .source-redesign .source-quality-group button[aria-pressed=false]:hover{
-  background:var(--brand-hover);color:var(--brand-on-hover)
-}
-html[data-palette=crimson] .source-redesign .source-quality-group button[aria-pressed=false]:hover small{color:inherit}
-html[data-palette=crimson] .stream-picker.source-redesign:not([data-custom-media]) .source-sheet-row:hover .source-sheet-play{
-  background:var(--brand-hover);color:var(--brand-on-hover)
-}
-html[data-palette=crimson] .stream-picker.source-redesign:not([data-custom-media]) .source-sheet-row .source-sheet-play:is(:hover,:focus-visible){
+html:root[data-palette] .button.secondary[aria-pressed=true]:not(:disabled){background:var(--brand-accent);color:var(--brand-on-accent)}
+html[data-palette] :is(.settings-nav,.ach-order-toggle,.ach-segmented,.progress-filters,.progress-categories,.view-tools) [aria-pressed=true] small{color:inherit}
+html:root[data-palette] :is(.poster-playback-track,.detail-resume>span,.progress-row-track,.progress-upnext-track,.ach-meter-track,.ach-dialog-progress)>:first-child{background:var(--brand-accent)}
+html:root[data-palette] .cal-day.cal-today .cal-day-number{background:var(--brand-accent);color:var(--brand-on-accent)}
+html:root[data-palette] .cal-day.cal-selected{box-shadow:inset 0 0 0 2px var(--brand-accent)}
+html[data-palette] :is(.poster-meta,.count-label,.progress-row-text>small){color:var(--brand-muted)}
+html[data-palette] :is(.poster-card>strong,.progress-row-text>strong){color:var(--brand-text)}
+html:root[data-palette] .desktop-layout .desktop-spotlight .button.primary:not(:disabled){
   background:var(--brand-accent);color:var(--brand-on-accent)
 }
-html[data-palette=crimson] :is(.cinema-player,.episode-redesign)[data-source-palette]{
-  --media-main:var(--brand-accent);--media-main-ink:var(--brand-on-accent);
-  --media-main-hover:var(--brand-hover);--media-main-hover-ink:var(--brand-on-hover);
-  --media-quality-current:var(--brand-accent);--media-quality-ink:var(--brand-on-accent)
-}
-html:root[data-palette=crimson] :is(.poster-playback-track,.detail-resume>span,.progress-row-track,.progress-upnext-track,.ach-meter-track,.ach-dialog-progress)>:first-child{background:var(--brand-accent)}
-html:root[data-palette=crimson] .cal-day.cal-today .cal-day-number{background:var(--brand-accent);color:var(--brand-on-accent)}
-html:root[data-palette=crimson] .cal-day.cal-selected{box-shadow:inset 0 0 0 2px var(--brand-accent)}
-html[data-palette=crimson] :is(.poster-meta,.count-label,.progress-row-text>small){color:var(--brand-muted)}
-html[data-palette=crimson] :is(.poster-card>strong,.progress-row-text>strong){color:var(--brand-text)}
-html:root[data-palette=crimson] .detail-dialog .quality-warning button:hover{color:var(--brand-text)}
-html:root[data-palette=crimson] .desktop-layout .desktop-spotlight .button.primary:not(:disabled){
-  background:var(--brand-accent);color:var(--brand-on-accent)
-}
-html:root[data-palette=crimson] .desktop-layout .desktop-spotlight .button.primary:hover:not(:disabled){
+html:root[data-palette] .desktop-layout .desktop-spotlight .button.primary:hover:not(:disabled){
   background:var(--brand-hover);color:var(--brand-on-hover)
 }
-html:root[data-palette=crimson] .wide-card .poster-open{
+html:root[data-palette] .wide-card .poster-open{
   background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent
 }
-html:root[data-palette=crimson] .wide-card:is(:hover,:focus-visible) .poster-open{
+html:root[data-palette] .wide-card:is(:hover,:focus-visible) .poster-open{
   background:var(--brand-hover);color:var(--brand-on-hover)
 }
-html:root[data-palette=crimson] .progress-genre-bar>span{background:var(--brand-accent)}
-html[data-palette=crimson] .progress-insights .is-level-0{background:var(--brand-soft)}
-html[data-palette=crimson] .progress-insights .is-level-1{background:color-mix(in srgb,var(--brand-accent) 30%,var(--brand-raised))}
-html[data-palette=crimson] .progress-insights .is-level-2{background:color-mix(in srgb,var(--brand-accent) 65%,var(--brand-raised))}
-html[data-palette=crimson] .progress-insights .is-level-3{background:var(--brand-accent)}
-html[data-palette=crimson] .progress-insights .is-level-4{background:color-mix(in srgb,var(--brand-accent) 50%,var(--brand-text))}
-html[data-palette=crimson] .progress-upnext-play{background:var(--brand-accent);color:var(--brand-on-accent)}
+html:root[data-palette] .progress-genre-bar>span{background:var(--brand-accent)}
+html[data-palette] .progress-insights .is-level-0{background:var(--brand-soft)}
+html[data-palette] .progress-insights .is-level-1{background:color-mix(in srgb,var(--brand-accent) 30%,var(--brand-raised))}
+html[data-palette] .progress-insights .is-level-2{background:color-mix(in srgb,var(--brand-accent) 65%,var(--brand-raised))}
+html[data-palette] .progress-insights .is-level-3{background:var(--brand-accent)}
+html[data-palette] .progress-insights .is-level-4{background:color-mix(in srgb,var(--brand-accent) 50%,var(--brand-text))}
+html[data-palette] .progress-upnext-play{background:var(--brand-accent);color:var(--brand-on-accent)}
 
-html[data-palette=crimson] .progress-hero:not(:has(.progress-hero-art)){color:var(--brand-text)}
+html[data-palette] .progress-hero:not(:has(.progress-hero-art)){color:var(--brand-text)}
+
+/* Navigation, drawers and transient controls use the same interaction states. */
+html:root[data-palette] .desktop-rail .top-nav .nav-item:not(.active):hover,
+html:root[data-palette] :is(.desktop-sync,.view-trigger,.profile-menu-button,.view-refresh,.view-reset,.cal-month-controls button,.cal-month-arrows button,
+ .shelf-arrow,.icon-button,.profile-card,.poster-menu-item,.toast-action,.profile-menu-list button,.android-more button,.actor-filter button,.ach-inline-btn,
+ .cal-tracking button,.live-tv-filter-details summary,.live-tv-favorite,.live-tv-list-footer button,.progress-refresh,.person-button,.ach-rail-arrow):hover:not(:disabled){
+ background:var(--brand-hover);color:var(--brand-on-hover);border-color:transparent;box-shadow:none
+}
+html:root[data-palette] :is(.desktop-sync,.view-trigger,.cal-month-arrows .icon-button,.shelf-arrow,.ach-inline-btn,.ach-rail-arrow,.live-tv-favorite,.progress-refresh){
+ background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent
+}
+html:root[data-palette] :is(.view-picker,.profile-menu-list,.poster-menu,.android-more,.cal-tracking,.cal-month-options,.toast,.ach-dialog,.tvtime-preview){
+ background:var(--brand-panel);color:var(--brand-text);border-color:var(--brand-line)
+}
+html:root[data-palette] :is(.poster-menu-item,.profile-menu-list button,.person-button,.profile-menu-button):hover :is(small,strong,svg,.person-open){color:inherit}
+html:root[data-palette] .person-button{border-radius:var(--h-radius-card)}
+html:root[data-palette] .person-button:hover .person-avatar{box-shadow:0 0 0 2px var(--brand-on-hover)}
+html:root[data-palette] :is(.poster-menu-item,.profile-menu-list button,.profile-card,.profile-manage,.android-more button,.profile-form input){
+ border-color:var(--brand-line);color:var(--brand-text)
+}
+html:root[data-palette] .profiles-screen{background:radial-gradient(ellipse at 50% 20%,var(--brand-tint),transparent 66%),var(--brand-bg);color:var(--brand-text)}
+html[data-palette] .profiles-screen :is(h1,.profiles-brand,.profile-form label,.profile-colors legend,.profile-card strong){color:inherit}
+html[data-palette] .profiles-screen :is(.profile-help,.profiles-content>p){color:var(--brand-muted)}
+html[data-palette] .profiles-screen .profile-form input{background:var(--brand-soft)}
+html:root[data-palette] .profiles-screen .profile-card:focus-visible{background:var(--brand-tint);border-color:var(--brand-accent);outline-color:var(--h-focus)}
+html:root[data-palette] :is(.view-trigger[aria-expanded=true],.android-tabs [aria-current=page],.android-tabs .is-current,.android-more [aria-current=page],
+ .card-size-control button[aria-pressed=true],.live-tv-favorite[aria-pressed=true],.actor-filter button[aria-pressed=true],.switch.on,
+ .ach-medallion.is-unlocked,.ach-toggle-btn[aria-pressed=true] .ach-toggle-circle,.ach-node.is-watched,.ach-check-row [aria-pressed=true] .ach-toggle-circle){
+ background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent;box-shadow:none
+}
+html:root[data-palette] .live-tv-collections button[aria-pressed=true] span{background:none;color:inherit}
+html:root[data-palette] .live-tv-page .live-tv-channel-list li:not(.is-selected):hover{background:var(--brand-hover);color:var(--brand-on-hover)}
+html:root[data-palette] .ach-hero:has(.ach-hero-art) .ach-hero-lead,
+html:root[data-palette] .ach-hero .ach-overview,.ach-dialog .ach-dialog-hero{color:var(--brand-art-text)}
+html[data-palette] .ach-hero .ach-hero-art::after{background:linear-gradient(90deg,#090909eb,#09090944 72%,#09090999)}
+html[data-palette] .ach-hero .ach-hero-art{inset:0}
+html[data-palette] .ach-hero-lead>:is(p,span),html[data-palette] .ach-overview :is(dd,dt){color:inherit}
+html:root[data-palette] :is(.ach-next-title,.ach-jump-next,.person-credit a,.quality-warning button,.sync-recover-link):hover{color:var(--brand-link)}
+html:root[data-palette] .cal-day.cal-selected .cal-day-number{background:var(--brand-accent);color:var(--brand-on-accent)}
+html:root[data-palette] .cal-day:not(.cal-selected):hover{background:var(--brand-tint)}
+html:root[data-palette] .cal-day.cal-selected{background:var(--brand-tint)}
+html:root[data-palette] .cal-month-options button[aria-selected=true]{background:var(--brand-accent);color:var(--brand-on-accent)}
+html:root[data-palette] .cal-month-options button:hover:not(:disabled){background:var(--brand-hover);color:var(--brand-on-hover)}
+html[data-palette] :is(.search,.settings-field input,.install-form input,.sync-page input){color:var(--brand-text);background:var(--brand-panel);border-color:var(--brand-line)}
+html[data-palette] input::placeholder{color:var(--brand-muted)}
+html:root[data-palette] select:not([multiple]){background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent}
+html:root[data-palette] select:not([multiple]):hover:not(:disabled){background:var(--brand-hover);color:var(--brand-on-hover)}
+html:root[data-palette] select::picker-icon{color:inherit}
+html:root[data-palette] select::picker(select),html:root[data-palette] select option{background:var(--brand-panel);color:var(--brand-text);border-color:var(--brand-line)}
+html:root[data-palette] select option:checked{background:var(--brand-accent);color:var(--brand-on-accent)}
+html:root[data-palette] select option:is(:focus,:hover){background:var(--brand-hover);color:var(--brand-on-hover)}
+html:root[data-palette] select option::checkmark{color:inherit}
+html:root[data-palette] :is(.poster-slot .poster-save,.poster-slot .poster-action):hover{background:var(--brand-hover);color:var(--brand-on-hover)}
+html[data-palette] .wide-card .poster-meta,html[data-palette] .wide-card>strong{color:var(--brand-art-text)}
+html[data-palette] .wide-card .poster-image .poster-playback-track{background:#ffffff42}
+html[data-palette] .desktop-layout .desktop-spotlight{--h-text:var(--brand-art-text);--h-text-muted:#dedbd5}
+html[data-palette] .top-nav .nav-item.active small{color:inherit}
+html[data-palette] .button.secondary[aria-pressed=true]:not(:disabled),html:root[data-palette][data-appearance] .button.secondary[aria-pressed=true]:not(:disabled){
+ background:var(--brand-accent);color:var(--brand-on-accent)
+}
+html[data-palette] .palette-chip{border:1px solid var(--brand-line)}
+@media(forced-colors:active){
+ html[data-palette] :is(button,[role=button]):focus-visible{outline:2px solid Highlight}
+}

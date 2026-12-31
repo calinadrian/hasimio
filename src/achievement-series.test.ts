@@ -27,14 +27,13 @@ const watchedEpisode=(seriesId:string,season:number,episode:number,updatedAt=100
   },
 ];
 
-describe('universe, saga, milestone, and grand achievements',()=>{
-  it('defines all 56 universes and film sagas with valid IMDb IDs, unique per-universe entries, and valid milestone references',()=>{
+describe('collection achievements',()=>{
+  it('defines all 56 universes and film sagas with valid IMDb IDs, and unique per-universe entries',()=>{
     expect(MOVIE_SERIES_ACHIEVEMENTS).toHaveLength(56);
     expect(MOVIE_SERIES_ACHIEVEMENTS.filter(s=>s.category==='universe')).toHaveLength(20);
     expect(MOVIE_SERIES_ACHIEVEMENTS.filter(s=>s.category==='saga')).toHaveLength(36);
 
     const universeIds=new Set<string>();
-    const allSubIds=new Set<string>();
 
     for(const universe of MOVIE_SERIES_ACHIEVEMENTS){
       expect(universeIds.has(universe.id)).toBe(false);
@@ -47,12 +46,6 @@ describe('universe, saga, milestone, and grand achievements',()=>{
         entryIds.add(item.id);
       }
 
-      for(const sub of universe.subAchievements){
-        expect(allSubIds.has(sub.id)).toBe(false);
-        allSubIds.add(sub.id);
-        expect(sub.itemIds.length).toBeGreaterThanOrEqual(1);
-        for(const id of sub.itemIds)expect(entryIds.has(id)).toBe(true);
-      }
     }
 
     // achievementTitleMetas is deduplicated across crossover universes (e.g. MCU Spider-Man & Spider-Man Multiverse).
@@ -85,7 +78,7 @@ describe('universe, saga, milestone, and grand achievements',()=>{
     expect(orderedSeriesEntries(conjuring,'release')[0].id).toBe('tt1457767'); // The Conjuring (2013) first by release
   });
 
-  it('deduplicates crossover titles in global totals while awarding milestone credit in both universes',()=>{
+  it('deduplicates crossover titles in global totals while tracking collection progress in both universes',()=>{
     const history:ProgressMap=Object.fromEntries([
       // All 5 MCU Spider-Man titles -> unlocks mcu-spiderman AND sm-mcu simultaneously!
       watchedMovie('tt2250912',100),
@@ -101,12 +94,12 @@ describe('universe, saga, milestone, and grand achievements',()=>{
     // Counted ONCE globally despite appearing in both MCU and Spider-Man Multiverse
     expect(summary.watchedEntries).toBe(5);
     expect(summary.totalEntries).toBe(achievementTitleMetas.length);
-    expect(summary.unlockedMilestones).toBe(2); // mcu-spiderman + sm-mcu
+    expect(summary.unlockedCount).toBe(0);
 
     const mcu=summary.items.find(i=>i.series.id==='avengers')!;
     const spiderMulti=summary.items.find(i=>i.series.id==='spider-verse')!;
-    expect(mcu.subAchievements.find(s=>s.definition.id==='mcu-spiderman')!.unlocked).toBe(true);
-    expect(spiderMulti.subAchievements.find(s=>s.definition.id==='sm-mcu')!.unlocked).toBe(true);
+    expect(mcu.watchedCount).toBeGreaterThanOrEqual(3);
+    expect(spiderMulti.watchedCount).toBeGreaterThanOrEqual(3);
   });
 
   it('offers the closest active goal, then retires it when the last film is watched',()=>{
@@ -152,7 +145,6 @@ describe('universe, saga, milestone, and grand achievements',()=>{
     ]);
     expect(newlyUnlockedAchievements(history,['tt14824600']).map(u=>({id:u.id,isGrand:u.isGrand}))).toEqual([
       {id:'lotr',isGrand:true},
-      {id:'lotr-ages',isGrand:false},
     ]);
   });
 });

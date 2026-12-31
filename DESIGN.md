@@ -91,13 +91,13 @@ components:
 
 ## Overview
 
-Crimson is the default theme. The player stage stays black and artwork retains its original colors. Cinema and OLED remain selectable in Settings with their previous custom colors.
+Crimson is the default theme. The player stage stays black and artwork retains its original colors. Cinema uses amber and warm charcoal. OLED uses ice blue on pure black. Each theme stores five independent profile colors. Existing custom selections, hover and control colors carry over to Cinema and OLED until a palette is saved.
 
 ## Colors
 
 In Settings → Appearance, the five profile colors control selection, background, text, controls and hover. Preview changes before applying them. Restore defaults returns the preview to the original five colors. Text on solid controls is paired for readable contrast. Keyboard focus stays distinct from hover and selection.
 
-Use crimson for primary actions and selected buttons, charcoal for secondary actions, burgundy for hover, and warm ivory text over the jet black canvas. The role colors in src/interface-palette.ts feed src/interface-palette.css. Graphite and Mineral remain available as base surfaces for playback and sources.
+Use crimson for primary actions and selected buttons, charcoal for secondary actions, burgundy for hover, and warm ivory text over the jet black canvas. The role colors in src/interface-palette.ts feed src/interface-palette.css and src/playback-palette.css. Graphite and Mineral remain available as base surfaces for playback and sources.
 
 ## Typography
 
@@ -125,9 +125,13 @@ Controls and action buttons use 12px corners (`--radius-control`). Posters use 7
 
 ### Live TV
 
-Live TV reuses the shell's neutral grey fields, buttons, dividers, typography and control corners around a pure black video stage. The sidebar entry reads Live TV on desktop and in the mobile tab bar. Channels are browsed across All channels, Top 100 and Favorites, with a searchable channel guide and Source/Category filters alongside the 16:9 player stage.
+Live TV fits the video stage, active channel, filters and complete rows of channels into the window. Search in the header filters the guide. Previous, Next and the page selector browse longer lists. On a phone the player sits above the guide.
 
-The idle stage centers a channel icon, title, short direct-stream explanation and the light primary Watch channel action. The active stage contains only the channel video with native video controls for playback, volume and fullscreen; the video retains its proportions against black letterboxing. Loading, slow-loading and opening-failure messages direct users to switch servers or retry. The toolbar keeps Reload and Stop reachable, stacking below 1100px. Supporting copy identifies Cool-eTv and explains that the two server pages currently reference the same stream. Keep provider websites and their controls outside this surface.
+Watch channel starts video explicitly. Reload, stream selection, Stop and fullscreen remain reachable without scrolling. Cool-ETV checks the official directory on opening the guide, while visible every 15 minutes, and on a failed connection. Its refresh control shows the last update or saved-server fallback. Keep provider pages and their controls outside the app.
+
+### Achievements
+
+Each collection has one achievement. Progress counts the 56 collections and deduplicates watched titles across them. Cards put the next title and checklist on one line. The timeline and checklist use the same order and completion data.
 
 ### Quality-first playback
 

@@ -32,10 +32,11 @@ let fiveQualities=false;
 const playerFixture=String.raw`
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/manrope';import '@fontsource-variable/dm-sans';import '/src/styles.css';import '/src/shell.css';import Player from '/src/Player.tsx';import '/src/appearance.css';import '/src/controls.css';import '/src/custom-appearance.css';
+import '/src/interface-palette.css';import '/src/playback-palette.css';import {applyInterfaceTheme} from '/src/interface-palette';import {playerSettings} from '/src/preferences';
 const names=['The Last Tide Table','Letters from Low Water','A Light Beyond the Shoals','The Ferryman’s Almanac','A Map Made of Salt','Where the Breakwater Ends','The Windward Passage','Quiet Harbor','The Storm Ledger','The New Chart','A Light Returns','The Last Crossing'];
 const eps=[...Array.from({length:5},(_,i)=>({id:'fixture:show:1:'+(i+1),season:1,seasonLabel:'Season 1',number:i+1,label:'S1 · E'+(i+1),title:'Previous season '+(i+1),durationLabel:'24 min',watched:true})),...names.map((title,i)=>({id:'fixture:show:2:'+(i+1),season:2,seasonLabel:'Season 2',number:i+1,label:'S2 · E'+(i+1),title,durationLabel:'24 min',watched:i<2,upcoming:i===11}))];
 function Fixture(){const [selected,setSelected]=useState(eps[7].id);return <dialog className="detail-dialog playback-dialog" ref={n=>{if(n&&!n.open)n.showModal()}}><Player title="The Salt Archive" loading="Offline visual fixture" stream={{}} videoId={selected} episodeLabel={eps.find(v=>v.id===selected).label} episodeTitle={eps.find(v=>v.id===selected).title} episodes={eps} onSelectEpisode={setSelected} onClose={()=>{}}/></dialog>}
-document.documentElement.dataset.appearance='cinema';createRoot(document.getElementById('root')).render(<Fixture/>);
+applyInterfaceTheme(playerSettings());createRoot(document.getElementById('root')).render(<Fixture/>);
 `;
 const server=await createServer({configFile:false,cacheDir:'.cache/vite-cinema-surface-smoke',optimizeDeps:{entries:['index.html']},plugins:[react(),{name:'approved-offline-source-fixture',configureServer(server){
  server.middlewares.use((req,res,next)=>{
@@ -68,7 +69,7 @@ async function run({origin,folder,show,addon}){
  const equalGeometry=async(count=6)=>{const m=await measurements();const layout=await js('(()=>{const toolbar=document.querySelector(".source-sheet-toolbar"),group=toolbar.querySelector(".source-quality-group"),sort=toolbar.querySelector(".source-sort-field .media-choice-trigger"),q=group.querySelector("button").getBoundingClientRect(),g=group.getBoundingClientRect(),s=sort.getBoundingClientRect();return {labels:toolbar.querySelectorAll(".source-field-label").length,text:toolbar.innerText,group:group.getAttribute("aria-label"),sort:sort.getAttribute("aria-label"),sameRow:s.left>=g.right,centerDelta:Math.abs(q.top+q.height/2-s.top-s.height/2),heightDelta:Math.abs(q.height-s.height),stackGap:s.top-g.bottom,viewport:window.innerWidth}})()');assert.equal(layout.labels,0,"No residual label boxes");assert(!layout.text.split(String.fromCharCode(10)).some(v=>["Quality","Sort by"].includes(v.trim())),"No visible redundant labels");assert.equal(layout.group,"Quality");assert.match(layout.sort,/^Sort sources: /);assert(layout.heightDelta<1,"Matched quality and sort control heights: "+JSON.stringify(layout));if(layout.viewport>=900){assert(layout.sameRow&&layout.centerDelta<1,"Desktop center-aligned quality buttons and sort dropdown: "+JSON.stringify(layout));}else if(!layout.sameRow){assert(layout.stackGap>=5,"Spaced mobile controls: "+JSON.stringify(layout));}assert.equal(m.tabs.length,count);assert(m.tabs.every(t=>Math.abs(t.w-m.tabs[0].w)<1&&Math.abs(t.h-m.tabs[0].h)<1&&t.offset<1&&t.countOffset<1&&t.stackGap>=0&&t.markGap>=0&&Math.abs(t.line1-m.tabs[0].line1)<1&&Math.abs(t.line2-m.tabs[0].line2)<1),'Equal quality geometry: names above centered counts, independent check: '+JSON.stringify(m.tabs));assert(m.tabs.slice(1).every((t,i)=>Math.abs(t.y-m.tabs[i].y)>1||t.x-(m.tabs[i].x+m.tabs[i].w)>=5.5),'Visible separation between adjacent quality tabs');assert(m.rows.every(r=>Math.abs(r.h-m.rows[0].h)<1),'Equal row content heights: '+JSON.stringify(m.rows));return m};
  const pointer=async(selector,index=0)=>{const pos=await js('(()=>{const r=document.querySelectorAll('+JSON.stringify(selector)+')['+index+'].getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()');win.webContents.sendInputEvent({type:'mouseMove',x:pos.x,y:pos.y});await sleep(330)};
  const checkInset=async(palette,qualityCount=6)=>{
-   const m=await equalGeometry(qualityCount),graphite=palette==='graphite',base='rgb(73, 61, 40)',hover=graphite?'rgb(50, 53, 58)':'rgb(57, 61, 66)',selectedHover='rgb(89, 74, 48)',focus=graphite?'rgb(44, 48, 52)':'rgb(48, 52, 56)';
+   const m=await equalGeometry(qualityCount),base='rgb(226, 180, 100)',hover='rgb(50, 42, 38)',selectedHover=base,focus='rgb(42, 39, 44)';
    const selector='.source-quality-group button';
    await pointer('.source-compact-copy');
    assert.equal(await style('.source-quality-group','backgroundColor'),'rgba(0, 0, 0, 0)');
@@ -79,7 +80,7 @@ async function run({origin,folder,show,addon}){
    const active=tabs.findIndex(t=>t.selected),inactive=active+1<tabs.length?active+1:active-1;
    await pointer(selector,inactive);
    const preview=await js('(()=>{const b=document.querySelectorAll(".source-quality-group button")['+inactive+'];const s=getComputedStyle(b);return [s.color,s.backgroundColor,s.boxShadow]})()');
-   assert.equal(preview[0],'rgb(255, 223, 159)');
+   assert.equal(preview[0],'rgb(255, 246, 232)');assert.equal(preview[1],'rgb(112, 83, 50)');
    assert.notEqual(preview[1],base);
    assert.equal(preview[2],'none');
    assert.equal(await style('.source-quality-group button[aria-pressed=true]','backgroundColor'),base);
@@ -90,7 +91,7 @@ async function run({origin,folder,show,addon}){
    // The hovered row highlights its Play action; neighbors and selected quality stay unchanged.
    await pointer('.source-sheet-row',1);
    const rowHover=await js('(()=>{const all=[...document.querySelectorAll(".source-sheet-row")];return {hovered:all.findIndex(r=>r.matches(":hover")),backgrounds:all.slice(0,3).map(r=>getComputedStyle(r).backgroundColor),strokes:all.slice(0,3).map(r=>getComputedStyle(r).borderBottomColor),actions:all.slice(0,3).map(r=>getComputedStyle(r.querySelector(".source-sheet-play")).backgroundColor)}})()');
-   assert.equal(rowHover.hovered,1);assert.deepEqual(rowHover.backgrounds,['rgba(0, 0, 0, 0)',hover,'rgba(0, 0, 0, 0)']);assert.notEqual(base,hover);assert.equal(await style('.source-quality-group button[aria-pressed=true]','backgroundColor'),base);assert.notEqual(rowHover.strokes[0],rowHover.strokes[1]);assert.equal(rowHover.strokes[0],rowHover.strokes[2]);assert.notEqual(rowHover.actions[0],rowHover.actions[1]);assert.equal(rowHover.actions[0],rowHover.actions[2]);
+   assert.equal(rowHover.hovered,1);assert.deepEqual(rowHover.backgrounds,['rgba(0, 0, 0, 0)',hover,'rgba(0, 0, 0, 0)']);assert.notEqual(base,hover);assert.equal(await style('.source-quality-group button[aria-pressed=true]','backgroundColor'),base);assert.equal(rowHover.strokes[0],rowHover.strokes[1]);assert.equal(rowHover.strokes[0],rowHover.strokes[2]);assert.notEqual(rowHover.actions[0],rowHover.actions[1]);assert.equal(rowHover.actions[0],rowHover.actions[2]);
    await shot('sources-'+palette+'-hover-'+qualityCount+'.png');
    await pointer('.source-sheet-row',2);
    assert.equal(await js('[...document.querySelectorAll(".source-sheet-row")].findIndex(x=>x.matches(":hover"))'),2);assert.equal(await js('getComputedStyle(document.querySelectorAll(".source-sheet-row")[1]).backgroundColor'),'rgba(0, 0, 0, 0)');assert.equal(await js('getComputedStyle(document.querySelectorAll(".source-sheet-row")[1]).borderBottomColor'),rowHover.strokes[0]);
@@ -114,7 +115,7 @@ async function run({origin,folder,show,addon}){
      await js('document.querySelector(".source-sheet-row .source-sheet-play").focus()');
      const {nodeId:playId}=await win.webContents.debugger.sendCommand('DOM.querySelector',{nodeId:root.nodeId,selector:'.source-sheet-row .source-sheet-play'});
      await win.webContents.debugger.sendCommand('CSS.forcePseudoState',{nodeId:playId,forcedPseudoClasses:['focus-visible']});
-     assert.equal(await style('.source-sheet-row','backgroundColor'),focus);
+     await sleep(220);assert.equal(await style('.source-sheet-row','backgroundColor'),focus);
      assert.equal(await style('.source-sheet-row .source-sheet-play','outlineWidth'),'2px');
      await shot('sources-'+palette+'-keyboard-row-'+qualityCount+'.png');
      await win.webContents.debugger.sendCommand('CSS.forcePseudoState',{nodeId:playId,forcedPseudoClasses:[]});
@@ -126,8 +127,8 @@ async function run({origin,folder,show,addon}){
  const openLibrary=async()=>{await wait('!!document.querySelector(\'.nav-item[aria-label="Library"]\')');await click('.nav-item[aria-label="Library"]');await wait('[...document.querySelectorAll(".poster-card")].some(e=>e.textContent.includes("The Salt Archive"))');await js('[...document.querySelectorAll(".poster-card")].filter(e=>e.textContent.includes("The Salt Archive")).at(-1).click()');await wait('!!document.querySelector(".sources-toggle")')};
  const checkDetail=async(palette)=>{
    await wait('!document.querySelector(".detail-actions .button.primary").disabled');await pointer('.detail-title h2');await sleep(250);
-   const main='rgb(245, 241, 231)';
-   const mainInk='rgb(23, 23, 20)';
+   const main='rgb(226, 180, 100)';
+   const mainInk='rgb(0, 0, 0)';
    assert(await js('document.documentElement.classList.contains("hasimio-detail-open")'));
    assert.equal(await js('document.querySelector(".detail-dialog").dataset.sourcePalette'),palette);
    assert.equal(await style('.detail-actions .button.primary','backgroundColor'),main);
@@ -149,12 +150,12 @@ async function run({origin,folder,show,addon}){
    assert(shapes.length>5&&shapes.every(x=>Math.abs(x.w-x.h)<1&&x.radius==="50%"),"Round equal-dimension icon controls: "+JSON.stringify(shapes));
    for(const selector of ['.episode-manage-trigger','.episode-season-trigger']){
      assert.equal(await style(selector,'borderRadius'),'8px');assert.equal(await style(selector,'borderTopWidth'),'1px');
-     assert.notEqual(await style(selector,'borderTopColor'),'rgba(0, 0, 0, 0)');assert.notEqual(await style(selector,'backgroundColor'),'rgba(0, 0, 0, 0)');
-     assert.equal(await style(selector,'color'),palette==='graphite'?'rgb(242, 242, 243)':'rgb(241, 242, 243)');
+     assert.equal(await style(selector,'borderTopColor'),'rgba(0, 0, 0, 0)');assert.notEqual(await style(selector,'backgroundColor'),'rgba(0, 0, 0, 0)');
+     assert.equal(await style(selector,'color'),'rgb(255, 246, 232)');
    }
    await pointer('.episode-toolbar h3');await shot('consistent-'+palette+'-episode-controls-1056.png');
    await click('.episode-season-trigger');await wait('!!document.querySelector(".episode-season-popup")');
-   assert.equal(await style('.episode-season-option[aria-checked=true]','backgroundColor'),'rgba(0, 0, 0, 0)');await shot('consistent-'+palette+'-season-menu-1056.png');
+   assert.equal(await style('.episode-season-option[aria-checked=true]','backgroundColor'),'rgb(226, 180, 100)');await shot('consistent-'+palette+'-season-menu-1056.png');
    await key('Escape');await click('.episode-manage-trigger');await wait('!!document.querySelector(".episode-watch-popup")');await shot('consistent-'+palette+'-manage-menu-1056.png');await key('Escape');
    const selector='.episode-rows>li:not(.is-current) .episode-watch-toggle[aria-pressed=false]';const label=await js('document.querySelector('+JSON.stringify(selector)+').getAttribute("aria-label")');await click(selector);
    await wait('[...document.querySelectorAll(".episode-watch-toggle[aria-pressed=true]")].some(e=>e.getAttribute("aria-label")==='+JSON.stringify(label.replace(' as watched',' as unwatched'))+')');
@@ -164,8 +165,8 @@ async function run({origin,folder,show,addon}){
  };
  const checkSourceControls=async(palette)=>{
    await wait('!document.querySelector(".source-compact-play").disabled');await pointer('.source-compact-copy');await sleep(250);
-   const main='rgb(245, 241, 231)';
-   const mainInk='rgb(23, 23, 20)';
+   const main='rgb(226, 180, 100)';
+   const mainInk='rgb(0, 0, 0)';
    assert.equal(await style('.source-compact-play','backgroundColor'),main);
    assert.equal(await style('.source-compact-play','color'),mainInk);
    assert.equal(await style('.source-compact-play','backgroundImage'),'none');
@@ -180,7 +181,7 @@ async function run({origin,folder,show,addon}){
    assert.equal(await js('getComputedStyle(document.documentElement).overflowY'),'hidden');
  };
  const openSources=async()=>{await click('.sources-toggle');await wait('!!document.querySelector(".source-sheet-dialog .source-sheet")');await wait('document.querySelectorAll(".source-sheet-row").length===12');await wait('document.querySelectorAll(".source-verified").length>=5 && !!document.querySelector(".source-track-extra")')};
- const openSettings=async()=>{await click('.profile-menu-button');await wait('!!document.querySelector(".profile-menu-list")');await byText('.profile-menu-list button','Settings');await wait('!!document.querySelector(".source-palette-settings")')};
+ const openSettings=async()=>{await click('.profile-menu-button');await wait('!!document.querySelector(".profile-menu-list")');await byText('.profile-menu-list button','Settings');await wait('!!document.querySelector(".playback-palette-field select")')};
  const checkScroll=async selector=>{const s=JSON.stringify(selector);await js('document.querySelector('+s+').scrollTop=0');await sleep(1100);const n=await js('document.querySelector('+s+').clientWidth');await js('document.querySelector('+s+').scrollTop=120');await wait('document.querySelector('+s+').classList.contains("hasimio-scrollbar-reveal")');assert.equal(await js('document.querySelector('+s+').clientWidth'),n);await sleep(1150);assert.equal(await js('document.querySelector('+s+').classList.contains("hasimio-scrollbar-reveal")'),false);assert.equal(await js('document.querySelector('+s+').clientWidth'),n)};
 
  const checkSourceGutter=async(name,{drag=false,accessibility=false}={})=>{
@@ -237,8 +238,8 @@ async function run({origin,folder,show,addon}){
   assert.equal(await js('document.querySelector(".source-compact-copy h2").textContent'),'A Light Beyond the Shoals');
   assert.match(await js('document.querySelector(".source-compact-copy p").textContent'),/13 min left/);
   assert.equal(await js('!!document.querySelector(".episode-redesign")'),false);assert(await js('document.documentElement.classList.contains("hasimio-detail-open")'));
-  assert.equal(await style('.source-sheet','backgroundColor'),'rgb(32, 34, 37)');await checkSourceControls('graphite');assert.equal(await style('.source-seeders:not(.source-neutral)','color'),'rgb(192, 197, 203)');
-  assert.equal(await js('getComputedStyle(document.querySelector(".source-sheet-dialog")).backgroundColor'),'rgb(16, 17, 19)');
+  assert.equal(await style('.source-sheet','backgroundColor'),'rgb(32, 30, 35)');await checkSourceControls('graphite');assert.equal(await style('.source-seeders:not(.source-neutral)','color'),'rgb(194, 187, 177)');
+  assert.equal(await js('getComputedStyle(document.querySelector(".source-sheet-dialog")).backgroundColor'),'rgb(20, 19, 22)');
   win.setContentSize(1265,720);await js('document.querySelector(".source-sheet-dialog").scrollTop=0');await sleep(1250);
   const geometry=await equalGeometry();const rows=await countVisible();console.log('Fully visible sources at 1265×720:',rows);assert(rows>=3,'Three complete rows visible');await shot('sources-graphite-1265.png');await checkSourceGutter('1265',{drag:true,accessibility:true});await checkInset('graphite');
   await click('.source-sort-field .media-choice-trigger');assert.equal(await js('document.activeElement.dataset.mediaChoice'),'seeders');await key('ArrowDown');assert.equal(await js('document.activeElement.dataset.mediaChoice'),'size');await key('Escape');assert(await js('document.activeElement.classList.contains("media-choice-trigger")'));
@@ -251,12 +252,12 @@ async function run({origin,folder,show,addon}){
   await click('.source-release-toggle');assert.equal(await js('document.querySelector(".source-release-panel").hidden'),false);assert.match(await js('document.querySelector(".source-release-panel").textContent'),/Fixture.S02E03/);await click('.source-release-toggle');await checkScroll('.source-sheet-dialog');
   await click('.source-title-back');assert(Math.abs(await js('document.querySelector(".detail-dialog").scrollTop')-titleScrollBefore)<1.5,'Title scroll position restored');assert(await js('!!document.querySelector(".episode-redesign")'));assert(!(await js('!!document.querySelector(".source-sheet-dialog")')));assert(await js('document.documentElement.classList.contains("hasimio-detail-open")'));
   await click('.close-dialog');assert(!(await js('document.documentElement.classList.contains("hasimio-detail-open")')));await openSettings();
-  await byText('.source-palette-choice','Mineral');assert.equal(await js('JSON.parse(localStorage.getItem("hasimio:settings")).sourcePalette'),'mineral');
+  await js('(()=>{const el=document.querySelector(".playback-palette-field select");el.value="mineral";el.dispatchEvent(new Event("change",{bubbles:true}));})()');assert.equal(await js('JSON.parse(localStorage.getItem("hasimio:settings")).sourcePalette'),'mineral');
   assert.equal(await js('document.documentElement.dataset.appearance'),'cinema');await shot('palette-settings.png');
-  await win.reload();await openLibrary();await checkDetail('mineral');await js('document.querySelector(".detail-dialog").scrollTop=0');await sleep(950);await shot('consistent-mineral-title-1265.png');await checkEpisodeControls('mineral');await openSources();assert.equal(await js('document.querySelector(".source-sheet-dialog").dataset.sourcePalette'),'mineral');assert.equal(await style('.source-sheet','backgroundColor'),'rgb(36, 38, 41)');await checkSourceControls('mineral');assert.equal(await style('.source-seeders:not(.source-neutral)','color'),'rgb(192, 197, 203)');
+  await win.reload();await openLibrary();await checkDetail('mineral');await js('document.querySelector(".detail-dialog").scrollTop=0');await sleep(950);await shot('consistent-mineral-title-1265.png');await checkEpisodeControls('mineral');await openSources();assert.equal(await js('document.querySelector(".source-sheet-dialog").dataset.sourcePalette'),'mineral');assert.equal(await style('.source-sheet','backgroundColor'),'rgb(42, 39, 44)');await checkSourceControls('mineral');assert.equal(await style('.source-seeders:not(.source-neutral)','color'),'rgb(194, 187, 177)');
   await js('document.querySelector(".source-sheet-dialog").scrollTop=0');await sleep(1250);await equalGeometry();assert((await countVisible())>=3);await shot('sources-mineral-1265.png');await checkInset('mineral');
   win.setContentSize(390,844);await js('document.querySelector(".source-sheet-dialog").scrollTop=0');await sleep(1250);
-  assert(await js('document.querySelector(".source-sheet-dialog").scrollWidth<=document.querySelector(".source-sheet-dialog").clientWidth'));await equalGeometry();await checkSourceControls('mineral');assert.equal(await style('.source-seeders:not(.source-neutral)','color'),'rgb(192, 197, 203)');await shot('sources-mobile-mineral.png');await checkSourceGutter('390-mobile');await click('.source-title-back');await js('document.querySelector(".detail-dialog").scrollTop=0');await sleep(950);await checkDetail('mineral');await shot('consistent-mineral-title-mobile.png');await openSources();
+  assert(await js('document.querySelector(".source-sheet-dialog").scrollWidth<=document.querySelector(".source-sheet-dialog").clientWidth'));await equalGeometry();await checkSourceControls('mineral');assert.equal(await style('.source-seeders:not(.source-neutral)','color'),'rgb(194, 187, 177)');await shot('sources-mobile-mineral.png');await checkSourceGutter('390-mobile');await click('.source-title-back');await js('document.querySelector(".detail-dialog").scrollTop=0');await sleep(950);await checkDetail('mineral');await shot('consistent-mineral-title-mobile.png');await openSources();
   win.setContentSize(320,800);await sleep(350);await equalGeometry();assert(await js('document.querySelector(".source-sheet-dialog").scrollWidth<=document.querySelector(".source-sheet-dialog").clientWidth'));
   win.setContentSize(1265,720);await js('document.documentElement.classList.add("hasimio-tv")');await sleep(250);await equalGeometry();await js('document.documentElement.classList.remove("hasimio-tv")');
   // Five-quality, 1056×708 configuration from the user's report, using only
@@ -265,15 +266,15 @@ async function run({origin,folder,show,addon}){
   win.setContentSize(1056,708);await byText('.source-quality-group button','720p');await wait('document.querySelectorAll(".source-sheet-row").length===12');await equalGeometry(5);
   assert.match(await js('document.querySelector(".source-quality-group button[aria-pressed=true]").getAttribute("aria-label")'),/720p, 12 sources/);
   await shot('sources-mineral-1056-five-qualities.png');await checkSourceGutter('1056',{drag:true});await checkInset('mineral',5);
-  await click('.source-title-back');await click('.close-dialog');await openSettings();await byText('.source-palette-choice','Graphite');assert.equal(await js('JSON.parse(localStorage.getItem("hasimio:settings")).sourcePalette'),'graphite');await win.reload();await openLibrary();await openSources();await wait('document.querySelectorAll(".source-quality-group button").length===5');
+  await click('.source-title-back');await click('.close-dialog');await openSettings();await js('(()=>{const el=document.querySelector(".playback-palette-field select");el.value="graphite";el.dispatchEvent(new Event("change",{bubbles:true}));})()');assert.equal(await js('JSON.parse(localStorage.getItem("hasimio:settings")).sourcePalette'),'graphite');await win.reload();await openLibrary();await openSources();await wait('document.querySelectorAll(".source-quality-group button").length===5');
   win.setContentSize(1056,708);await byText('.source-quality-group button','720p');await wait('document.querySelectorAll(".source-sheet-row").length===12');await equalGeometry(5);
   await shot('sources-graphite-1056-five-qualities.png');await checkInset('graphite',5);
-  await click('.source-title-back');await click('.close-dialog');await openSettings();await byText('.source-palette-choice','Mineral');
+  await click('.source-title-back');await click('.close-dialog');await openSettings();await js('(()=>{const el=document.querySelector(".playback-palette-field select");el.value="mineral";el.dispatchEvent(new Event("change",{bubbles:true}));})()');
   win.setContentSize(1440,900);
   await win.loadURL(origin+'/__approved_player');await wait('!!document.querySelector("[aria-label=\'Episode list\']")');await click('[aria-label="Episode list"]');
-  await wait('document.querySelectorAll(".cinema-episode-item").length===12');assert.equal(await style('.cinema-menu[aria-label="Episodes"]','backgroundColor'),'rgb(36, 38, 41)');assert.equal(await js('document.querySelector(".cinema-episode-item.is-current .cinema-episode-state").textContent'),'Now playing');
-  assert.equal(await style('.cinema-episode-item.is-current','backgroundColor'),'rgba(0, 0, 0, 0)');assert.equal(await js('document.querySelectorAll(".cinema-episode-item")[11].disabled'),true);
-  assert.equal(await style('.cinema-play','backgroundColor'),'rgb(86, 91, 97)');assert.equal(await style('.cinema-play','color'),'rgb(245, 246, 247)');assert.equal(await style('.cinema-play','borderRadius'),'50%');await sleep(1100);await shot('cinema-mineral.png');await checkScroll('.cinema-menu[aria-label="Episodes"]');
+  await wait('document.querySelectorAll(".cinema-episode-item").length===12');assert.equal(await style('.cinema-menu[aria-label="Episodes"]','backgroundColor'),'rgb(42, 39, 44)');assert.equal(await js('document.querySelector(".cinema-episode-item.is-current .cinema-episode-state").textContent'),'Now playing');
+  assert.equal(await style('.cinema-episode-item.is-current','backgroundColor'),'rgb(50, 42, 38)');assert.equal(await js('document.querySelectorAll(".cinema-episode-item")[11].disabled'),true);
+  assert.equal(await style('.cinema-play','backgroundColor'),'rgb(226, 180, 100)');assert.equal(await style('.cinema-play','color'),'rgb(0, 0, 0)');assert.equal(await style('.cinema-play','borderRadius'),'50%');await sleep(1100);await shot('cinema-mineral.png');await checkScroll('.cinema-menu[aria-label="Episodes"]');
   await click('.cinema-episode-season .media-choice-trigger');await key('ArrowUp');assert.equal(await js('document.activeElement.dataset.mediaChoice'),'1');await key('Escape');assert(await js('document.activeElement.classList.contains("media-choice-trigger")'));
   await click('.cinema-episode-season .media-choice-trigger');await click('[data-media-choice="1"]');assert.equal(await js('document.querySelectorAll(".cinema-episode-item").length'),5);
   await click('.cinema-episode-season .media-choice-trigger');await click('[data-media-choice="2"]');assert.equal(await js('document.querySelectorAll(".cinema-episode-item").length'),12);

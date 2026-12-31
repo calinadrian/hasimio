@@ -9,6 +9,40 @@ const channels={
   a1:{pages:{main:'https://www.cool-etv.net/ch/an1.htm',alternative:'https://www.cool-etv.net/ch/an1-s2.htm'},players:['https://canale-tv.net/channel-v2/a1.html','https://canale-tv.net/channel/a1.html','https://alpha1.yozefina.cfd/000/anyone.html'],origin:'https://alpha1.yozefina.cfd',path:'/ah1/',encoding:'a1'},
   tlc:{pages:{main:'https://www.cool-etv.net/ch/tlc-s1.htm'},players:['https://atlantida1.aquax001.shop/000/t1c.html'],origin:'https://atlantida1.aquax001.shop',path:'/telece/',encoding:'tlc'},
 };
+// The index can rotate numbered pages. Only these station slugs on the official
+// HTTPS origin can become inputs to the existing video-only resolver.
+const directoryUrl='https://www.cool-etv.net/vezi-tv-online-android-smartphones-index.htm';
+const stations={primatv:'prima-tv',protv:'pro-tv',cartoon:'cartoon-network',an1:'a1',tlc:'tlc'};
+const embeds={'prima-tv':'primatv','pro-tv':'pr0tv','cartoon-network':'cartoonnet',a1:'a1'};
+const cleanMarkup=html=>html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+export function coolEtvPages(html){
+  const found={};
+  for(const [,raw] of cleanMarkup(html).matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"'<>]{1,180})["']/gi)){
+    let url;
+    try{url=new URL(raw,directoryUrl);}catch{continue;}
+    if(url.origin!=='https://www.cool-etv.net'||url.username||url.password||url.search||url.hash)continue;
+    const match=/^\/ch\/(primatv|protv|cartoon|an1|tlc)(?:-s([1-9]\d?))?\.htm$/.exec(url.pathname);
+    if(!match)continue;
+    const channel=stations[match[1]],n=Number(match[2]||1);
+    if(channel==='pro-tv'&&n===7)continue; // News feed, not the main channel
+    const id=n===1?'main':n===2?'alternative':'s'+n;
+    (found[channel]??={})[id]=url.href;
+  }
+  return found;
+}
+function allowedFrames(page,channel){
+  const slug=embeds[channel],allowed=new Set(channelConfig(channel).players);
+  if(slug)for(const host of ['canale-tv.net','canale-tv.com'])for(const path of ['channel','channel-v2']){
+    allowed.add('https://'+host+'/'+path+'/'+slug+'.html');
+  }
+  const frames=new Set();
+  for(const [,raw] of cleanMarkup(page).matchAll(/<iframe\b[^>]*?\s(?:data-src|src)\s*=\s*["']([^"'<>]+)["']/gi)){
+    const decoded=raw.replace(/&#(x[\da-f]+|\d+);/gi,(_,n)=>String.fromCharCode(n[0].toLowerCase()==='x'?parseInt(n.slice(1),16):Number(n))).replaceAll('&amp;','&');
+    if(allowed.has(decoded))frames.add(decoded);
+  }
+  return [...frames].sort((a,b)=>Number(b.startsWith(channels[channel].origin))-Number(a.startsWith(channels[channel].origin)));
+}
+
 const encodings={
   prima:{outer:[1119424,532,225,35909,15905,4131133],inner:[532,225,35909,15905,4131133],dictionary:[76,79,81,80,85,82,86,65,88,90,89,66,71,74,94,87,72,70,60,75],prefix:[92,96,32,10,42,39]},
   protv:{outer:[379391,497,253,36717,30250,1644018],inner:[477,117,23691,21462,1360405],dictionary:[75,90,89,80,76,81,72,88,94,70,82,86,60,65,79,71,85,87,66,74],prefix:[10,92,32,39,42,96]},
@@ -107,19 +141,50 @@ export function createLiveTv({fetchImpl=fetch,now=Date.now}={}){
     if(response.status!==200)throw Error('The channel server is unavailable. Try the other server.');
     return response;
   }
+  let directory={},lastSuccess=0,nextCheck=0,retryAfter=0,checking;
+  const pagesFor=channel=>Object.hasOwn(directory,channel)?directory[channel]:channelConfig(channel).pages;
+  async function coolServers(force=false){
+    if(!checking&&now()>=(force?retryAfter:nextCheck)){
+      retryAfter=now()+60000;
+      checking=(async()=>{
+        try{
+          const data=await bytes(await request(directoryUrl,directoryUrl,AbortSignal.timeout(7000)),1024*1024);
+          const found=coolEtvPages(data.toString('utf8'));
+          if(!Object.keys(found).length)throw Error('No supported channels in directory');
+          for(const [channel,pages] of Object.entries(found)){
+            for(const [id,url] of Object.entries(pagesFor(channel))){
+              if(pages[id]!==url)sources.delete(channel+':'+id);
+            }
+          }
+          directory={...directory,...found};
+          lastSuccess=now();
+          nextCheck=lastSuccess+15*60000;
+        }catch{nextCheck=now()+60000;}
+      })().finally(()=>{checking=undefined;});
+    }
+    await checking;
+    const servers=Object.fromEntries(Object.keys(channels).map(channel=>{
+      const number=id=>id==='main'?1:id==='alternative'?2:Number(id.slice(1));
+      return [channel,Object.keys(pagesFor(channel)).sort((a,b)=>number(a)-number(b)).map(id=>({id,name:'Server '+number(id)}))];
+    }));
+    return {servers,checkedAt:lastSuccess||null,stale:!lastSuccess||now()-lastSuccess>=15*60000};
+  }
   async function resolve(channel,id){
-    const {pages,players}=channelConfig(channel),sourceKey=channel+':'+id;
+    const pages=pagesFor(channel),sourceKey=channel+':'+id;
     if(!Object.hasOwn(pages,id))throw Object.assign(Error('Unknown Live TV server.'),{status:404});
     let item=sources.get(sourceKey);
     if(!item||item.expires<=now()){
       const promise=(async()=>{
         const page=(await bytes(await request(pages[id],pages[id]),512*1024)).toString('utf8');
-        const frame=/<iframe\b[^>]*\b(?:data-src|src)\s*=\s*(['"])(.*?)\1/i.exec(page)?.[2];
-        const decoded=frame?.replace(/&#(x[\da-f]+|\d+);/gi,(_,n)=>String.fromCharCode(n[0].toLowerCase()==='x'?parseInt(n.slice(1),16):Number(n))).replaceAll('&amp;','&');
-        const player=new URL(decoded??'');
-        if(!players.includes(player.href))throw Error('The provider changed its channel player.');
-        const html=(await bytes(await request(player.href,pages[id]),512*1024)).toString('utf8');
-        return {url:decodeCoolEtvStream(html,channel),referer:player.href};
+        const frames=allowedFrames(page,channel);
+        let failure=Error('The provider changed its channel player.');
+        for(const player of frames){
+          try{
+            const html=(await bytes(await request(player,pages[id]),512*1024)).toString('utf8');
+            return {url:decodeCoolEtvStream(html,channel),referer:player};
+          }catch(error){failure=error;}
+        }
+        throw failure;
       })();
       item={promise,expires:now()+120000};sources.set(sourceKey,item);promise.catch(()=>{if(sources.get(sourceKey)===item)sources.delete(sourceKey);});
     }
@@ -133,7 +198,7 @@ export function createLiveTv({fetchImpl=fetch,now=Date.now}={}){
   }
   async function resource(channel,id,name,signal,refreshToken){
     if(channel.startsWith('iptv-org-'))return iptv.resource(channel,id,name,signal);
-    const {pages}=channelConfig(channel),sourceKey=channel+':'+id;
+    const pages=pagesFor(channel),sourceKey=channel+':'+id;
     if(!Object.hasOwn(pages,id))throw Object.assign(Error('Unknown Live TV server.'),{status:404});
     let target;
     if(name==='index.m3u8'){
@@ -155,5 +220,5 @@ export function createLiveTv({fetchImpl=fetch,now=Date.now}={}){
       return {body:data,type:data[0]===0x47?'video/mp2t':'application/octet-stream'};
     }catch(error){sources.delete(sourceKey);throw error;}
   }
-  return {resolve,resource,channels:iptv.channels,checkedAt:verifiedIptv.checkedAt};
+  return {resolve,resource,coolServers,channels:iptv.channels,checkedAt:verifiedIptv.checkedAt};
 }

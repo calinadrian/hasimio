@@ -1,13 +1,16 @@
 import {useState,type CSSProperties} from 'react';
 import {Check,Play,RotateCcw} from 'lucide-react';
 import {normalizeHex} from './custom-colors';
-import {paletteDefaults,paletteKeys,paletteTokens,type InterfacePalette} from './interface-palette';
+import {themeDefaults,paletteKeys,paletteTokens,type InterfaceTheme,type InterfacePalette} from './interface-palette';
 
-const fields={
-  accent:['Crimson red','Selection'],background:['Jet black','Background'],text:['Warm ivory','Text'],
-  surface:['Charcoal','Controls'],hover:['Burgundy','Hover'],
+const fields={accent:'Selection',background:'Background',text:'Text',surface:'Controls',hover:'Hover'};
+const names={
+  crimson:['Crimson red','Jet black','Warm ivory','Charcoal','Burgundy'],
+  cinema:['Amber','Obsidian','Porcelain','Graphite','Bronze'],
+  oled:['Ice blue','Pure black','Frost','Slate','Midnight blue'],
 };
-export default function PaletteEditor({value=paletteDefaults,onSave}:{value?:InterfacePalette;onSave:(colors:InterfacePalette)=>boolean}){
+export default function PaletteEditor({theme,value,onSave}:{theme:InterfaceTheme;value:InterfacePalette;onSave:(colors:InterfacePalette)=>boolean}){
+  const paletteDefaults=themeDefaults[theme];
   const [draft,setDraft]=useState(value);
   const [saved,setSaved]=useState(false);
   const preview={...value};
@@ -18,8 +21,8 @@ export default function PaletteEditor({value=paletteDefaults,onSave}:{value?:Int
   return <section className="settings-card palette-editor" aria-label="Interface palette">
     <h2>Interface colors</h2>
     <div className="palette-fields">
-      {paletteKeys.map(key=>{
-        const [name,role]=fields[key],bad=!normalizeHex(draft[key]);
+      {paletteKeys.map((key,i)=>{
+        const name=names[theme][i],role=fields[key],bad=!normalizeHex(draft[key]);
         return <div key={key} className="palette-field">
           <label className="palette-chip" style={{background:preview[key]}} title={'Choose '+role.toLowerCase()+' color'}>
             <input type="color" aria-label={role+' color'} value={preview[key]}

@@ -16,7 +16,7 @@ const fixture={name:'live-tv-video-fixture',configureServer(server){
   server.middlewares.use((req,res,next)=>{if(!req.url?.startsWith('/api/live-tv/'))return next();const pathname=new URL(req.url,'http://fixture').pathname,name=pathname.endsWith('index.m3u8')?'fixture.m3u8':path.basename(pathname);if(!/^(fixture\.m3u8|part\d+\.ts)$/.test(name)){res.writeHead(404);return res.end();}void readFile(path.join(folder,name)).then(data=>{res.setHeader('Content-Type',name.endsWith('.m3u8')?'application/vnd.apple.mpegurl':'video/mp2t');res.end(data);},()=>{res.writeHead(404);res.end();});});
 }};
 if(!live)await promisify(execFile)(ffmpeg,['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=25','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','12','-c:v','libx264','-preset','ultrafast','-g','50','-pix_fmt','yuv420p','-c:a','aac','-hls_time','2','-hls_list_size','0','-hls_segment_filename',path.join(folder,'part%d.ts'),path.join(folder,'fixture.m3u8')],{windowsHide:true});
-const vite=await createServer({...(live?{}:{configFile:false,plugins:[react(),fixture]}),server:{host:'127.0.0.1',port:0,watch:{ignored:['**/.cache/**']}}});
+const vite=await createServer({...(live?{}:{configFile:false,cacheDir:'.cache/vite-live-tv',optimizeDeps:{entries:['index.html'],include:['hls.js']},plugins:[react(),fixture]}),server:{host:'127.0.0.1',port:0,watch:{ignored:['**/.cache/**']}}});
 await vite.listen();
 async function run({url,profile,shots,live}){
   const {app,BrowserWindow}=require('electron'),assert=require('node:assert/strict'),fs=require('node:fs/promises');
@@ -62,6 +62,8 @@ async function run({url,profile,shots,live}){
     await click('[...document.querySelectorAll(".live-tv-actions button")].find(e=>e.textContent==="Stop")');
     assert.equal(await js('document.querySelectorAll(".live-tv-video").length'),0,'Stop removes video and HLS session');
     for(const [name,id,servers] of [['A1','a1',2],['TLC','tlc',1]]){
+      await js(`(()=>{const el=document.querySelector('.search input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,"${name}");el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+      await wait(`document.querySelector('.live-tv-channel-select strong')?.textContent==='${name}'`);
       await click(`[...document.querySelectorAll('.live-tv-channel-select')].find(button=>button.querySelector('strong')?.textContent==='${name}')`);
       await wait(`document.querySelector('.live-tv-channel-title h2')?.textContent==='${name}'`);
       assert.equal(await js('document.querySelectorAll(".live-tv-video").length'),0,'Changing channels stops the previous player');

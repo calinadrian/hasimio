@@ -162,6 +162,18 @@ try{
 
   await mobile(375);
   await button('Live TV').click();
+  await page.locator('.live-tv-list-footer').waitFor();
+  for(const [width,height] of [[900,600],[1366,768],[1920,1080],[320,760],[375,844]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&
+      ['.live-tv-channel-list','.live-tv-list-footer','.live-tv-browser','.live-tv-stage','.live-tv-collections'].every(selector=>{
+        const el=document.querySelector(selector);return el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().bottom<=innerHeight;
+      })),'Live TV must fit '+width+'x'+height);
+  }
+  await button('Next channels').click();
+  assert.equal(await page.getByLabel('Channel page').inputValue(),'1');
+  await page.getByLabel('Search channels',{exact:true}).fill('Test Channel 43');
   await page.locator('.live-tv-channel-select').filter({hasText:'Test Channel 43'}).click();
   await page.locator('.live-tv-idle button:focus').waitFor();
   const stage=await page.locator('.live-tv-stage').boundingBox();
@@ -298,6 +310,7 @@ try{
   await button('Hide activity').click();
   await button('Achievements').click();
   await page.locator('.ach-compact-head').first().waitFor();
+  assert.doesNotMatch(await page.locator('.achievements-page').innerText(),/milestone/i);
   assert(await page.locator('.ach-meter-track').first().evaluate(el=>el.clientHeight>0));
   await page.locator('.ach-compact-footer button').first().click();
   await page.locator('.ach-dialog[open] .ach-check-row').first().waitFor();
@@ -325,7 +338,17 @@ try{
   await button('Settings').click();
   assert.deepEqual(await readColors(),custom);
   await page.locator('.theme-choice.cinema').click();
-  assert.equal(await cssColor('--brand-accent'),'');
+  assert.equal(await cssColor('--brand-accent'),'#e2b464');
+  await inputs.first().fill('#7766ee');await button('Apply colors').click();
+  await page.locator('.theme-choice.oled').click();
+  assert.deepEqual(await readColors(),['#97c5ff','#000000','#f2f6ff','#20242b','#234671']);
+  await inputs.nth(4).fill('#331a46');await button('Apply colors').click();
+  await page.reload();await button('Settings').click();
+  assert.equal((await readColors())[4],'#331a46');
+  await page.locator('.theme-choice.cinema').click();
+  assert.equal((await readColors())[0],'#7766ee');
+  await button('Restore defaults').click();await button('Apply colors').click();
+  assert.equal(await cssColor('--brand-accent'),'#e2b464');
   await page.locator('.theme-choice.crimson').click();
   assert.deepEqual(await readColors(),custom);
   await button('Restore defaults').click();

@@ -1,8 +1,10 @@
-import {useEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useEffect,useRef,useState} from 'react';
 import App from './App';
 import {ArrowLeft,Check,Plus,UserRound} from 'lucide-react';
 import {BrandMark} from './TopNavigation';
 import {createProfile,currentProfile,profileLimit,profilePickerRequested,profiles,removeProfile,renameProfile,selectProfile,type Profile} from './profile-storage';
+import {applyInterfaceTheme} from './interface-palette';
+import {playerSettings} from './preferences';
 import './profiles.css';
 
 const colors=['Blue','Orange','Purple','Green','Pink','Teal'];
@@ -23,6 +25,7 @@ export default function Profiles(){
   useEffect(()=>{if(selected)return;const frame=requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>(editing?'input':'.profile-card')?.focus());return()=>cancelAnimationFrame(frame);},[selected,editing,list.length,managing]);
   function act(work:()=>void){try{setError('');work();}catch(problem){setError(problem instanceof DOMException?'The change could not be saved. Device storage may be full or unavailable.':problem instanceof Error?problem.message:'The change could not be saved. Check device storage.');}}
   function edit(profile:Profile|'new'){setError('');setDeleting(false);setEditing(profile);setName(profile==='new'?'':profile.name);setColor(profile==='new'?list.length%colors.length:profile.color);}
+  useLayoutEffect(()=>{if(!selected)return applyInterfaceTheme(playerSettings());},[selected]);
   if(selected&&currentProfile())return <App/>;
   return <div className="profiles-screen" ref={root}><header className="profiles-brand"><BrandMark/>hasimio</header><main className="profiles-content">
     {editing?<><button className="profile-back button secondary" onClick={()=>{setEditing(undefined);setDeleting(false);setError('');}}><ArrowLeft size={16}/>Back to profiles</button><h1>{editing==='new'?'Add profile':'Edit profile'}</h1><form className="profile-form" onSubmit={event=>{event.preventDefault();act(()=>{if(editing==='new')createProfile(name,color);else renameProfile(editing.id,name,color);setList(profiles());setEditing(undefined);setDeleting(false);});}}>

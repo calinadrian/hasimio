@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {contrast} from './custom-colors';
-import {validSetting} from './preferences';
-import {paletteDefaults,paletteKeys,paletteTokens} from './interface-palette';
+import {defaultSettings,validSetting} from './preferences';
+import {paletteDefaults,paletteKeys,paletteTokens,themeColors,themeDefaults,selectedTheme} from './interface-palette';
 import {collectionLayout} from './PagedCollection';
 
 describe('Crimson theme',()=>{
@@ -18,6 +18,15 @@ describe('Crimson theme',()=>{
     expect(validSetting('interfacePalette',paletteDefaults)).toBe(true);
     for(const invalid of [null,{},[],{...paletteDefaults,extra:'#111111'},...paletteKeys.map(key=>({...paletteDefaults,[key]:'red'}))])
       expect(validSetting('interfacePalette',invalid)).toBe(false);
+  });
+  it('keeps Cinema, OLED and Crimson independent and imports previous custom selections',()=>{
+    const settings={...defaultSettings,interfaceTheme:'classic' as const,appearance:'oled' as const,customColors:{selection:'#ab9900',surface:'#112211'},cinemaPalette:themeDefaults.cinema};
+    expect(selectedTheme(settings)).toBe('oled');
+    expect(themeColors(settings)).toMatchObject({accent:'#ab9900',surface:'#112211',background:'#000000'});
+    expect(themeColors(settings,'cinema')).toEqual(themeDefaults.cinema);
+    expect(themeColors(settings,'crimson')).toEqual(paletteDefaults);
+    expect(validSetting('cinemaPalette',themeDefaults.cinema)).toBe(true);
+    expect(validSetting('oledPalette',{...themeDefaults.oled,hover:'invalid'})).toBe(false);
   });
   it('keeps foreground and muted text readable on custom controls and panels',()=>{
     for(const color of ['#111111','#ffffff','#787878','#f3ac12','#800020','#a45fba']){

@@ -39,16 +39,6 @@ export type SeriesEntry={
   tint:number;
 };
 
-export type SubAchievementDefinition={
-  id:string;
-  crest:AchievementCrest;
-  title:string;
-  achievementName:string;
-  subtitle:string;
-  /** Ordered IMDb IDs referencing entries inside the parent universe. */
-  itemIds:string[];
-};
-
 export type MovieSeriesAchievement={
   id:string;
   category:AchievementCategory;
@@ -61,8 +51,6 @@ export type MovieSeriesAchievement={
   supportsOrderToggle?:boolean;
   orderLabels?:{story:string;release:string};
   items:SeriesEntry[];
-  /** Milestone sub-achievements earned as you watch arcs, trilogies, and character series. */
-  subAchievements:SubAchievementDefinition[];
 };
 
 export type AchievementEntryProgress={
@@ -77,26 +65,9 @@ export type AchievementEntryProgress={
   isNext:boolean;
 };
 
-export type SubAchievementProgress={
-  definition:SubAchievementDefinition;
-  entries:AchievementEntryProgress[];
-  watchedCount:number;
-  totalCount:number;
-  percent:number;
-  status:AchievementStatus;
-  unlocked:boolean;
-  unlockedAt?:number;
-  nextEntry?:AchievementEntryProgress;
-  watchedSeconds:number;
-  totalSeconds:number;
-};
-
 export type SeriesAchievementProgress={
   series:MovieSeriesAchievement;
   entries:AchievementEntryProgress[];
-  subAchievements:SubAchievementProgress[];
-  unlockedSubCount:number;
-  totalSubCount:number;
   watchedCount:number;
   totalCount:number;
   percent:number;
@@ -118,12 +89,6 @@ export type AchievementsSummary={
   inProgressCount:number;
   lockedCount:number;
   totalSeries:number;
-  /** Milestone sub-achievements unlocked across all universes and sagas. */
-  unlockedMilestones:number;
-  totalMilestones:number;
-  /** Combined Grand + Milestone crests unlocked. */
-  totalUnlockedCrests:number;
-  totalCrests:number;
   /** Unique movies & series watched / total across all achievements. */
   watchedEntries:number;
   totalEntries:number;
@@ -169,7 +134,7 @@ const tvSeries=(
 
 export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
   // ===========================================================================
-  // 1. MARVEL CINEMATIC UNIVERSE (64 titles · 13 milestones + Grand)
+  // 1. MARVEL CINEMATIC UNIVERSE (64 titles)
   // ===========================================================================
   {
     id:'avengers',
@@ -247,82 +212,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt22084616','Spider-Man: Brand New Day','Spider-Man: Brand New Day',2026,145,'7.9',['Action','Adventure'],358,63),
       tvSeries('tt23112594','VisionQuest','VisionQuest',2026,50,8,'7.8',['Action','Adventure','Science Fiction'],186,64),
     ],
-    subAchievements:[
-      {
-        id:'mcu-avengers',crest:'avengers',title:'The Avengers',achievementName:'Earth’s Mightiest',
-        subtitle:'All 4 Avengers crossover films in order',
-        itemIds:['tt0848228','tt2395427','tt4154756','tt4154796'],
-      },
-      {
-        id:'mcu-infinity',crest:'infinity',title:'The Infinity Saga',achievementName:'Whatever It Takes',
-        subtitle:'All 23 Phase 1–3 theatrical films in chronological order',
-        itemIds:[
-          'tt0458339','tt4154664','tt0371746','tt1228705','tt0800080','tt0800369','tt0848228',
-          'tt1981115','tt1300854','tt1843866','tt2015381','tt3896198','tt2395427','tt0478970',
-          'tt3498820','tt1825683','tt2250912','tt1211837','tt3501632','tt5095030','tt4154756',
-          'tt4154796','tt6320628',
-        ],
-      },
-      {
-        id:'mcu-ironman',crest:'arc',title:'Iron Man',achievementName:'I Am Iron Man',
-        subtitle:'The complete Tony Stark trilogy',
-        itemIds:['tt0371746','tt1228705','tt1300854'],
-      },
-      {
-        id:'mcu-cap',crest:'shield',title:'Captain America & S.H.I.E.L.D.',achievementName:'I Can Do This All Day',
-        subtitle:'From 1942 through Agent Carter, S.H.I.E.L.D., and Brave New World',
-        itemIds:['tt0458339','tt3475734','tt2364582','tt1843866','tt3498820','tt9208876','tt14513804'],
-      },
-      {
-        id:'mcu-thor',crest:'hammer',title:'Thor',achievementName:'Worthy of Mjölnir',
-        subtitle:'All 4 God of Thunder adventures',
-        itemIds:['tt0800369','tt1981115','tt3501632','tt10648342'],
-      },
-      {
-        id:'mcu-spiderman',crest:'spider',title:'Spider-Man (MCU)',achievementName:'Friendly Neighborhood',
-        subtitle:'All 4 MCU Spider-Man films plus Friendly Neighborhood series',
-        itemIds:['tt2250912','tt16027074','tt6320628','tt10872600','tt22084616'],
-      },
-      {
-        id:'mcu-guardians',crest:'guardians',title:'Guardians of the Galaxy',achievementName:'We Are Groot',
-        subtitle:'All 3 Guardians films plus I Am Groot',
-        itemIds:['tt2015381','tt3896198','tt13623148','tt6791350'],
-      },
-      {
-        id:'mcu-antman',crest:'ant',title:'Ant-Man & The Wasp',achievementName:'Quantum Explorer',
-        subtitle:'The Ant-Man trilogy from San Francisco to the Quantum Realm',
-        itemIds:['tt0478970','tt5095030','tt10954600'],
-      },
-      {
-        id:'mcu-wakanda',crest:'wakanda',title:'Black Panther & Wakanda',achievementName:'Wakanda Forever',
-        subtitle:'Wakanda across history, film, and Ironheart',
-        itemIds:['tt13968252','tt1825683','tt9114286','tt13623126'],
-      },
-      {
-        id:'mcu-mystic',crest:'mystic',title:'Mystic & Chaos Magic',achievementName:'Master of the Mystic Arts',
-        subtitle:'Doctor Strange, Scarlet Witch, Agatha, and Vision',
-        itemIds:['tt1211837','tt9140560','tt9419884','tt15571732','tt23112594'],
-      },
-      {
-        id:'mcu-defenders',crest:'defenders',title:'The Defenders Saga',achievementName:'Hell’s Kitchen & Beyond',
-        subtitle:'All street-level Defenders series through Born Again',
-        itemIds:['tt3322312','tt2357547','tt3322314','tt3322310','tt4230076','tt5675620','tt18923754'],
-      },
-      {
-        id:'mcu-cosmic',crest:'cosmic',title:'Multiverse & Cosmic',achievementName:'Higher, Further, Faster',
-        subtitle:'Loki, What If, Marvels, Deadpool & Wolverine, and Fantastic Four',
-        itemIds:['tt4154664','tt9140554','tt10168312','tt9032400','tt10857164','tt13157618','tt10676048','tt6263850','tt10676052'],
-      },
-      {
-        id:'mcu-heroes',crest:'heroes',title:'Earth’s New Heroes',achievementName:'Next Generation',
-        subtitle:'Hulk, Black Widow, Shang-Chi, Hawkeye, Moon Knight, and Thunderbolts*',
-        itemIds:['tt0800080','tt3480822','tt9376612','tt10160804','tt10234724','tt13966962','tt10857160','tt20969586','tt21066182'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 2. WIZARDING WORLD (13 titles · 3 milestones + Grand)
+  // 2. WIZARDING WORLD (13 titles)
   // ===========================================================================
   {
     id:'harry-potter',
@@ -349,27 +242,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       tvSeries('tt15431326','Harry Potter: Hogwarts Tournament of Houses','Tournament of Houses',2021,45,4,'4.9',['Adventure','Game-Show'],28,11),
       tvSeries('tt32374361','Harry Potter: Wizards of Baking','Wizards of Baking',2024,45,13,'7.3',['Game-Show','Reality-TV'],34,13),
     ],
-    subAchievements:[
-      {
-        id:'hp-core',crest:'harry-potter',title:'Harry Potter (Years 1–7)',achievementName:'Hogwarts Alumnus',
-        subtitle:'All 8 original Harry Potter films in order',
-        itemIds:['tt0241527','tt0295297','tt0304141','tt0330373','tt0373889','tt0417741','tt0926084','tt1201607'],
-      },
-      {
-        id:'hp-beasts',crest:'beasts',title:'Fantastic Beasts',achievementName:'Magizoologist',
-        subtitle:'All 3 prequel films following Newt Scamander and Dumbledore',
-        itemIds:['tt3183660','tt4123430','tt4123432'],
-      },
-      {
-        id:'hp-series',crest:'hogwarts-tv',title:'Wizarding World Series',achievementName:'House Cup Champion',
-        subtitle:'Hogwarts Tournament of Houses & Wizards of Baking',
-        itemIds:['tt15431326','tt32374361'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 3. STAR WARS (29 titles · 7 milestones + Grand)
+  // 3. STAR WARS (29 titles)
   // ===========================================================================
   {
     id:'star-wars',
@@ -412,47 +288,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2527338','Star Wars: Episode IX - The Rise of Skywalker','IX · Rise of Skywalker',2019,141,'6.4',['Action','Science Fiction'],228,16),
       tvSeries('tt13622982','Star Wars: Visions','Star Wars: Visions',2021,22,27,'7.0',['Action','Adventure','Animation'],356,18),
     ],
-    subAchievements:[
-      {
-        id:'sw-skywalker',crest:'star-wars',title:'The Skywalker Saga',achievementName:'Jedi Master',
-        subtitle:'All 9 Skywalker episodes (I–IX)',
-        itemIds:['tt0120915','tt0121765','tt0121766','tt0076759','tt0080684','tt0086190','tt2488496','tt2527336','tt2527338'],
-      },
-      {
-        id:'sw-original',crest:'rebel',title:'The Original Trilogy',achievementName:'Hero of the Rebellion',
-        subtitle:'Episodes IV, V, and VI',
-        itemIds:['tt0076759','tt0080684','tt0086190'],
-      },
-      {
-        id:'sw-clone-wars',crest:'clone',title:'Fall of the Republic',achievementName:'General of the Republic',
-        subtitle:'High Republic, Prequels, Clone Wars, Bad Batch, Tales & Maul',
-        itemIds:['tt12262202','tt20723374','tt0120915','tt0121765','tt1185834','tt0458290','tt0121766','tt32019314','tt12708542','tt36414431','tt36594331'],
-      },
-      {
-        id:'sw-rebellion',crest:'rebel',title:'Age of Rebellion',achievementName:'Spark of Hope',
-        subtitle:'Solo, Obi-Wan Kenobi, Andor, Rebels & Rogue One',
-        itemIds:['tt3778644','tt8466564','tt9253284','tt2930604','tt3748528'],
-      },
-      {
-        id:'sw-mandoverse',crest:'mandalorian',title:'The Mandoverse',achievementName:'This Is The Way',
-        subtitle:'The Mandalorian, Boba Fett, Ahsoka, Skeleton Crew & Grogu',
-        itemIds:['tt8111088','tt13668894','tt13622776','tt20600980','tt30825738'],
-      },
-      {
-        id:'sw-sequels',crest:'sequel',title:'The Sequel Era',achievementName:'Legacy of the Force',
-        subtitle:'Resistance and Episodes VII–IX',
-        itemIds:['tt8336340','tt2488496','tt2527336','tt2527338'],
-      },
-      {
-        id:'sw-visions',crest:'visions',title:'Anthologies & Visions',achievementName:'Force Visionary',
-        subtitle:'Tales of the Jedi, Empire, Underworld & Star Wars: Visions',
-        itemIds:['tt20723374','tt32019314','tt36414431','tt13622982'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 4. MIDDLE-EARTH (8 titles · 3 milestones + Grand)
+  // 4. MIDDLE-EARTH (8 titles)
   // ===========================================================================
   {
     id:'lotr',
@@ -474,27 +313,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0167261','The Lord of the Rings: The Two Towers','The Two Towers',2002,179,'8.8',['Adventure','Fantasy'],214,2),
       movie('tt0167260','The Lord of the Rings: The Return of the King','Return of the King',2003,201,'9.0',['Adventure','Fantasy'],28,3),
     ],
-    subAchievements:[
-      {
-        id:'lotr-trilogy',crest:'lotr',title:'The Lord of the Rings',achievementName:'Fellowship Complete',
-        subtitle:'The complete War of the Ring trilogy',
-        itemIds:['tt0120737','tt0167261','tt0167260'],
-      },
-      {
-        id:'lotr-hobbit',crest:'hobbit',title:'The Hobbit',achievementName:'There and Back Again',
-        subtitle:'Bilbo Baggins’ journey to the Lonely Mountain',
-        itemIds:['tt0903624','tt1170358','tt2310332'],
-      },
-      {
-        id:'lotr-ages',crest:'lore',title:'Ages of Middle-earth',achievementName:'Keeper of Lore',
-        subtitle:'The Rings of Power series & The War of the Rohirrim',
-        itemIds:['tt7631058','tt14824600'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 5. GAME OF THRONES / WESTEROS (3 series · 2 milestones + Grand)
+  // 5. GAME OF THRONES / WESTEROS (3 series)
   // ===========================================================================
   {
     id:'westeros',
@@ -511,22 +333,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       tvSeries('tt27497448','A Knight of the Seven Kingdoms','Knight of the Seven Kingdoms',2026,60,12,'8.6',['Adventure','Drama','Fantasy'],34,3),
       tvSeries('tt0944947','Game of Thrones','Game of Thrones',2011,60,74,'9.2',['Drama','Fantasy'],214,1),
     ],
-    subAchievements:[
-      {
-        id:'got-targaryen',crest:'dragon',title:'Targaryen Chronicles',achievementName:'Fire and Blood',
-        subtitle:'House of the Dragon & A Knight of the Seven Kingdoms',
-        itemIds:['tt11198330','tt27497448'],
-      },
-      {
-        id:'got-main',crest:'throne',title:'A Song of Ice & Fire',achievementName:'Winter Is Coming',
-        subtitle:'All 8 seasons of Game of Thrones',
-        itemIds:['tt0944947'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 6. BREAKING BAD UNIVERSE (3 titles · 2 milestones + Grand)
+  // 6. BREAKING BAD UNIVERSE (3 titles)
   // ===========================================================================
   {
     id:'breaking-bad',
@@ -543,22 +353,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       tvSeries('tt0903747','Breaking Bad','Breaking Bad',2008,48,62,'9.5',['Crime','Drama','Thriller'],142,1),
       movie('tt9243946','El Camino','El Camino',2019,122,'7.3',['Crime','Drama','Thriller'],210,3),
     ],
-    subAchievements:[
-      {
-        id:'bb-heisenberg',crest:'flask',title:'Heisenberg & Jesse',achievementName:'The One Who Knocks',
-        subtitle:'Breaking Bad & El Camino',
-        itemIds:['tt0903747','tt9243946'],
-      },
-      {
-        id:'bb-saul',crest:'heroes',title:'Saul Goodman',achievementName:'Slippin’ Jimmy',
-        subtitle:'All 6 seasons of Better Call Saul',
-        itemIds:['tt3032476'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 7. BATMAN & DC UNIVERSE (10 titles · 3 milestones + Grand)
+  // 7. BATMAN & DC UNIVERSE (10 titles)
   // ===========================================================================
   {
     id:'dc-batman',
@@ -582,27 +380,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt8814476','Supergirl','Supergirl',2026,108,'5.8',['Action','Adventure','Science Fiction'],224,9),
       tvSeries('tt26545992','Lanterns','Lanterns',2026,60,8,'7.7',['Action','Crime','Drama'],144,10),
     ],
-    subAchievements:[
-      {
-        id:'dc-nolan',crest:'bat',title:'The Dark Knight Trilogy',achievementName:'The Dark Knight',
-        subtitle:'Christopher Nolan’s complete Batman trilogy',
-        itemIds:['tt0372784','tt0468569','tt1345836'],
-      },
-      {
-        id:'dc-reeves',crest:'defenders',title:'The Batman & Penguin',achievementName:'Vengeance of Gotham',
-        subtitle:'The Batman & The Penguin series',
-        itemIds:['tt1877830','tt15435876'],
-      },
-      {
-        id:'dc-dcu',crest:'superman',title:'DC Universe (DCU)',achievementName:'Gods and Monsters',
-        subtitle:'Creature Commandos, Superman, Peacemaker, Supergirl & Lanterns',
-        itemIds:['tt26545355','tt5950044','tt13146488','tt8814476','tt26545992'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 8. SPIDER-MAN MULTIVERSE (12 titles · 4 milestones + Grand)
+  // 8. SPIDER-MAN MULTIVERSE (12 titles)
   // ===========================================================================
   {
     id:'spider-verse',
@@ -628,32 +409,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt10872600','Spider-Man: No Way Home','No Way Home',2021,148,'8.1',['Action','Adventure','Fantasy'],286,9),
       movie('tt22084616','Spider-Man: Brand New Day','Brand New Day',2026,145,'7.9',['Action','Adventure'],358,12),
     ],
-    subAchievements:[
-      {
-        id:'sm-raimi',crest:'spider',title:'Sam Raimi Trilogy',achievementName:'With Great Power',
-        subtitle:'Tobey Maguire’s original Spider-Man trilogy',
-        itemIds:['tt0145487','tt0316654','tt0413300'],
-      },
-      {
-        id:'sm-amazing',crest:'spider',title:'The Amazing Spider-Man',achievementName:'Amazing Peter',
-        subtitle:'Andrew Garfield’s duology',
-        itemIds:['tt0948470','tt1872181'],
-      },
-      {
-        id:'sm-verse',crest:'cosmic',title:'Spider-Verse',achievementName:'Leap of Faith',
-        subtitle:'Into the Spider-Verse & Across the Spider-Verse',
-        itemIds:['tt4633694','tt9362722'],
-      },
-      {
-        id:'sm-mcu',crest:'avengers',title:'Tom Holland & MCU',achievementName:'Homecoming Hero',
-        subtitle:'Homecoming, Friendly Neighborhood, Far from Home, No Way Home & Brand New Day',
-        itemIds:['tt2250912','tt16027074','tt6320628','tt10872600','tt22084616'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 9. X-MEN UNIVERSE (14 titles · 4 milestones + Grand)
+  // 9. X-MEN UNIVERSE (14 titles)
   // ===========================================================================
   {
     id:'x-men',
@@ -681,32 +440,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt6263850','Deadpool & Wolverine','Deadpool & Wolverine',2024,128,'7.5',['Action','Adventure','Comedy'],44,14),
       tvSeries('tt16026746','X-Men ’97','X-Men ’97',2024,22,21,'8.7',['Action','Adventure','Animation'],46,13),
     ],
-    subAchievements:[
-      {
-        id:'xm-original',crest:'xmen',title:'Original X-Men Trilogy',achievementName:'Xavier’s Gifted',
-        subtitle:'X-Men, X2 & The Last Stand',
-        itemIds:['tt0120903','tt0290334','tt0376994'],
-      },
-      {
-        id:'xm-firstclass',crest:'xmen',title:'First Class Saga',achievementName:'Days of Future Past',
-        subtitle:'First Class, Days of Future Past, Apocalypse & Dark Phoenix',
-        itemIds:['tt1270798','tt1877832','tt3385516','tt6565702'],
-      },
-      {
-        id:'xm-wolverine',crest:'claws',title:'The Wolverine Trilogy',achievementName:'Adamantium',
-        subtitle:'Origins, The Wolverine & Logan',
-        itemIds:['tt0458525','tt1430132','tt3315342'],
-      },
-      {
-        id:'xm-deadpool',crest:'heroes',title:'Deadpool & X-Men ’97',achievementName:'Merc With a Mouth',
-        subtitle:'Deadpool 1–2, Deadpool & Wolverine & X-Men ’97',
-        itemIds:['tt1431045','tt5463162','tt6263850','tt16026746'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 10. JOHN WICK (6 titles · 2 milestones + Grand)
+  // 10. JOHN WICK (6 titles)
   // ===========================================================================
   {
     id:'john-wick',
@@ -726,22 +463,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt7181546','Ballerina','Ballerina',2025,124,'6.8',['Action','Adventure','Crime'],352,6),
       movie('tt10366206','John Wick: Chapter 4','Chapter 4',2023,169,'7.6',['Action','Crime','Thriller'],24,4),
     ],
-    subAchievements:[
-      {
-        id:'jw-main',crest:'wick',title:'John Wick Chapters 1–4',achievementName:'Excommunicado',
-        subtitle:'All 4 main John Wick films',
-        itemIds:['tt2911666','tt4425200','tt6146586','tt10366206'],
-      },
-      {
-        id:'jw-world',crest:'heroes',title:'World of the High Table',achievementName:'Gold Coin Holder',
-        subtitle:'The Continental series & Ballerina',
-        itemIds:['tt6486762','tt7181546'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 11. JURASSIC PARK & WORLD (9 titles · 3 milestones + Grand)
+  // 11. JURASSIC PARK & WORLD (9 titles)
   // ===========================================================================
   {
     id:'jurassic',
@@ -764,27 +489,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt8041270','Jurassic World: Dominion','Dominion',2022,147,'5.6',['Action','Adventure','Science Fiction'],38,7),
       movie('tt31036941','Jurassic World: Rebirth','Rebirth',2025,133,'5.8',['Action','Adventure','Science Fiction'],148,9),
     ],
-    subAchievements:[
-      {
-        id:'jp-classic',crest:'dino',title:'Jurassic Park Trilogy',achievementName:'Welcome to Jurassic Park',
-        subtitle:'The original 1993–2001 trilogy',
-        itemIds:['tt0107290','tt0119567','tt0163025'],
-      },
-      {
-        id:'jp-world',crest:'dino',title:'Jurassic World Saga',achievementName:'Apex Predator',
-        subtitle:'Jurassic World, Fallen Kingdom, Dominion & Rebirth',
-        itemIds:['tt0369610','tt4881806','tt8041270','tt31036941'],
-      },
-      {
-        id:'jp-animated',crest:'lore',title:'Nublar Six Series',achievementName:'Camp Survivor',
-        subtitle:'Camp Cretaceous & Chaos Theory',
-        itemIds:['tt10436228','tt29899148'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 12. ALIEN UNIVERSE (8 titles · 3 milestones + Grand)
+  // 12. ALIEN UNIVERSE (8 titles)
   // ===========================================================================
   {
     id:'alien',
@@ -806,27 +514,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0103644','Alien³','Alien³',1992,114,'6.4',['Action','Horror','Science Fiction'],28,3),
       movie('tt0118583','Alien: Resurrection','Resurrection',1997,109,'6.2',['Action','Horror','Science Fiction'],34,4),
     ],
-    subAchievements:[
-      {
-        id:'alien-ripley',crest:'alien',title:'The Ripley Quadrilogy',achievementName:'Nostromo Survivor',
-        subtitle:'Alien, Aliens, Alien³ & Resurrection',
-        itemIds:['tt0078748','tt0090605','tt0103644','tt0118583'],
-      },
-      {
-        id:'alien-prequels',crest:'cosmic',title:'Engineers & Origins',achievementName:'Weyland-Yutani',
-        subtitle:'Prometheus & Alien: Covenant',
-        itemIds:['tt1446714','tt2316204'],
-      },
-      {
-        id:'alien-modern',crest:'alien',title:'New Horrors',achievementName:'In Space, No One Hears',
-        subtitle:'Alien: Earth series & Alien: Romulus',
-        itemIds:['tt13623632','tt18412256'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 13. DUNE (3 titles · 2 milestones + Grand)
+  // 13. DUNE (3 titles)
   // ===========================================================================
   {
     id:'dune',
@@ -843,22 +534,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1160419','Dune','Dune: Part One',2021,155,'8.0',['Action','Adventure','Drama'],34,1),
       movie('tt15239678','Dune: Part Two','Dune: Part Two',2024,166,'8.4',['Action','Adventure','Drama'],26,2),
     ],
-    subAchievements:[
-      {
-        id:'dune-films',crest:'dune',title:'Arrakis Duology',achievementName:'Kwisatz Haderach',
-        subtitle:'Dune: Part One & Dune: Part Two',
-        itemIds:['tt1160419','tt15239678'],
-      },
-      {
-        id:'dune-prophecy',crest:'lore',title:'Bene Gesserit Origins',achievementName:'Sisterhood',
-        subtitle:'Dune: Prophecy series',
-        itemIds:['tt10466872'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 14. MONSTERVERSE: GODZILLA & KONG (6 titles · 2 milestones + Grand)
+  // 14. MONSTERVERSE: GODZILLA & KONG (6 titles)
   // ===========================================================================
   {
     id:'monsterverse',
@@ -878,22 +557,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt5034838','Godzilla vs. Kong','Godzilla vs. Kong',2021,113,'6.3',['Action','Science Fiction','Thriller'],292,4),
       movie('tt14539740','Godzilla x Kong: The New Empire','The New Empire',2024,115,'6.0',['Action','Adventure','Fantasy'],326,6),
     ],
-    subAchievements:[
-      {
-        id:'mv-rise',crest:'kaiju',title:'Titans Rise',achievementName:'Long Live the King',
-        subtitle:'Kong: Skull Island, Godzilla & King of the Monsters',
-        itemIds:['tt3731562','tt0831387','tt3741700'],
-      },
-      {
-        id:'mv-hollow',crest:'kaiju',title:'Monarch & Hollow Earth',achievementName:'Apex Titan',
-        subtitle:'Monarch: Legacy of Monsters, Godzilla vs. Kong & The New Empire',
-        itemIds:['tt17220216','tt5034838','tt14539740'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 15. THE CONJURING UNIVERSE (10 films · 3 milestones + Grand)
+  // 15. THE CONJURING UNIVERSE (10 films)
   // ===========================================================================
   {
     id:'conjuring',
@@ -917,27 +584,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt7069210','The Conjuring: The Devil Made Me Do It','Devil Made Me Do It',2021,112,'6.2',['Horror','Mystery','Thriller'],352,8),
       movie('tt22898462','The Conjuring: Last Rites','Last Rites',2025,135,'6.2',['Horror','Mystery','Thriller'],358,10),
     ],
-    subAchievements:[
-      {
-        id:'conj-warrens',crest:'conjuring',title:'The Warren Case Files',achievementName:'Artifact Room Keeper',
-        subtitle:'All 4 main Conjuring films',
-        itemIds:['tt1457767','tt3065204','tt7069210','tt22898462'],
-      },
-      {
-        id:'conj-annabelle',crest:'conjuring',title:'Annabelle Trilogy',achievementName:'Miss Me?',
-        subtitle:'Annabelle: Creation, Annabelle & Annabelle Comes Home',
-        itemIds:['tt5140878','tt3322940','tt8350360'],
-      },
-      {
-        id:'conj-spirits',crest:'conjuring',title:'Valak & Dark Spirits',achievementName:'Saint Carta',
-        subtitle:'The Nun, The Nun II & The Curse of La Llorona',
-        itemIds:['tt5814060','tt10160976','tt4913966'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 16. THE WALKING DEAD UNIVERSE (6 series · 2 milestones + Grand)
+  // 16. THE WALKING DEAD UNIVERSE (6 series)
   // ===========================================================================
   {
     id:'walking-dead',
@@ -955,22 +605,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       tvSeries('tt13062500','The Walking Dead: Daryl Dixon','Daryl Dixon',2023,47,27,'7.5',['Drama','Horror'],206),
       tvSeries('tt9859436','The Walking Dead: The Ones Who Live','The Ones Who Live',2024,60,6,'7.7',['Drama','Horror','Thriller'],356),
     ],
-    subAchievements:[
-      {
-        id:'twd-original',crest:'zombie',title:'The Survivors Era',achievementName:'Alexandria Defender',
-        subtitle:'The Walking Dead, Fear the Walking Dead & World Beyond',
-        itemIds:['tt1520211','tt3743822','tt10148174'],
-      },
-      {
-        id:'twd-spinoffs',crest:'zombie',title:'New Frontiers',achievementName:'The Ones Who Live',
-        subtitle:'Dead City, Daryl Dixon & The Ones Who Live',
-        itemIds:['tt18546730','tt13062500','tt9859436'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 17. THE BOYS UNIVERSE (3 series · 2 milestones + Grand)
+  // 17. THE BOYS UNIVERSE (3 series)
   // ===========================================================================
   {
     id:'the-boys',
@@ -985,22 +623,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       tvSeries('tt16350094','The Boys Presents: Diabolical','Diabolical',2022,14,8,'6.8',['Action','Adventure','Animation'],38),
       tvSeries('tt13159924','Gen V','Gen V',2023,50,16,'7.6',['Action','Adventure','Comedy'],214),
     ],
-    subAchievements:[
-      {
-        id:'boys-main',crest:'boys',title:'Vought & The Seven',achievementName:'Compound V',
-        subtitle:'The Boys main series',
-        itemIds:['tt1190634'],
-      },
-      {
-        id:'boys-campus',crest:'boys',title:'Godolkin & Diabolical',achievementName:'Top of the Class',
-        subtitle:'Diabolical & Gen V',
-        itemIds:['tt16350094','tt13159924'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 18. YELLOWSTONE UNIVERSE (3 series · 2 milestones + Grand)
+  // 18. YELLOWSTONE UNIVERSE (3 series)
   // ===========================================================================
   {
     id:'yellowstone',
@@ -1017,22 +643,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       tvSeries('tt18335752','1923','1923',2022,60,15,'8.3',['Drama','Western'],28,3),
       tvSeries('tt4236770','Yellowstone','Yellowstone',2018,60,53,'8.6',['Drama','Western'],40,1),
     ],
-    subAchievements:[
-      {
-        id:'ys-origins',crest:'ranch',title:'Dutton Origins',achievementName:'Frontier Pioneer',
-        subtitle:'1883 & 1923',
-        itemIds:['tt13991232','tt18335752'],
-      },
-      {
-        id:'ys-modern',crest:'ranch',title:'Modern Montana',achievementName:'Branded for Life',
-        subtitle:'All 5 seasons of Yellowstone',
-        itemIds:['tt4236770'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 19. TERMINATOR (7 titles · 2 milestones + Grand)
+  // 19. TERMINATOR (7 titles)
   // ===========================================================================
   {
     id:'terminator',
@@ -1051,22 +665,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt6450804','Terminator: Dark Fate','Dark Fate',2019,128,'6.2',['Action','Adventure','Science Fiction'],16),
       tvSeries('tt14153236','Terminator Zero','Terminator Zero',2024,28,8,'6.9',['Action','Adventure','Animation'],356),
     ],
-    subAchievements:[
-      {
-        id:'term-cameron',crest:'terminator',title:'Cameron Classics (1–2)',achievementName:'I’ll Be Back',
-        subtitle:'The Terminator & Terminator 2: Judgment Day',
-        itemIds:['tt0088247','tt0103064'],
-      },
-      {
-        id:'term-future',crest:'terminator',title:'Resistance & Future Wars',achievementName:'Judgment Day Survivor',
-        subtitle:'T3, Salvation, Genisys, Dark Fate & Terminator Zero',
-        itemIds:['tt0181852','tt0438488','tt1340138','tt6450804','tt14153236'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 20. PREDATOR (7 films · 2 milestones + Grand)
+  // 20. PREDATOR (7 films)
   // ===========================================================================
   {
     id:'predator',
@@ -1087,22 +689,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt3829266','The Predator','The Predator',2018,107,'5.3',['Action','Adventure','Science Fiction'],208,4),
       movie('tt31227572','Predator: Badlands','Badlands',2025,107,'7.2',['Action','Adventure','Science Fiction'],32,7),
     ],
-    subAchievements:[
-      {
-        id:'pred-classic',crest:'predator',title:'The Classic Hunt',achievementName:'Get to the Choppa',
-        subtitle:'Predator, Predator 2, Predators & The Predator',
-        itemIds:['tt0093773','tt0100403','tt1424381','tt3829266'],
-      },
-      {
-        id:'pred-modern',crest:'predator',title:'New Yautja Era',achievementName:'Blooded Warrior',
-        subtitle:'Prey, Predator: Killer of Killers & Predator: Badlands',
-        itemIds:['tt11866324','tt36463894','tt31227572'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 21. THE HUNGER GAMES (5 films · 1 milestone + Grand)
+  // 21. THE HUNGER GAMES (5 films)
   // ===========================================================================
   {
     id:'hunger-games',
@@ -1120,13 +710,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1951264','The Hunger Games: Catching Fire','Catching Fire',2013,146,'7.5',['Action','Adventure','Romance'],20,2),
       movie('tt1951265','The Hunger Games: Mockingjay - Part 1','Mockingjay Part 1',2014,123,'6.6',['Action','Adventure','Science Fiction'],14,3),
       movie('tt1951266','The Hunger Games: Mockingjay - Part 2','Mockingjay Part 2',2015,137,'6.6',['Action','Adventure','Science Fiction'],358,4),
-    ],
-    subAchievements:[
-      {
-        id:'hg-katniss',crest:'mockingjay',title:'Katniss Everdeen Saga (1–4)',achievementName:'Girl on Fire',
-        subtitle:'The Hunger Games, Catching Fire & Mockingjay Parts 1–2',
-        itemIds:['tt1392170','tt1951264','tt1951265','tt1951266'],
-      },
     ],
   },
 
@@ -1146,7 +729,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2908446','The Divergent Series: Insurgent','Insurgent',2015,119,'6.2',['Action','Adventure','Romance'],206),
       movie('tt3410834','The Divergent Series: Allegiant','Allegiant',2016,120,'5.7',['Action','Adventure','Fantasy'],24),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
@@ -1165,11 +747,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt4046784','Maze Runner: The Scorch Trials','The Scorch Trials',2015,131,'6.3',['Action','Adventure','Science Fiction'],32),
       movie('tt4500922','Maze Runner: The Death Cure','The Death Cure',2018,143,'6.3',['Action','Adventure','Science Fiction'],208),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
-  // 24. THE TWILIGHT SAGA (5 films · 2 milestones + Grand)
+  // 24. THE TWILIGHT SAGA (5 films)
   // ===========================================================================
   {
     id:'twilight',
@@ -1185,18 +766,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1325004','The Twilight Saga: Eclipse','Eclipse',2010,124,'5.1',['Action','Adventure','Drama'],216),
       movie('tt1324999','The Twilight Saga: Breaking Dawn - Part 1','Breaking Dawn Pt. 1',2011,117,'5.0',['Adventure','Drama','Fantasy'],28),
       movie('tt1673434','The Twilight Saga: Breaking Dawn - Part 2','Breaking Dawn Pt. 2',2012,115,'5.6',['Adventure','Drama','Fantasy'],352),
-    ],
-    subAchievements:[
-      {
-        id:'twi-forks',crest:'fang',title:'The Forks Trilogy',achievementName:'Cullen Coven',
-        subtitle:'Twilight, New Moon & Eclipse',
-        itemIds:['tt1099212','tt1259571','tt1325004'],
-      },
-      {
-        id:'twi-dawn',crest:'fang',title:'Breaking Dawn Finale',achievementName:'Volturi Stand',
-        subtitle:'Breaking Dawn Parts 1 & 2',
-        itemIds:['tt1324999','tt1673434'],
-      },
     ],
   },
 
@@ -1216,7 +785,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0499448','The Chronicles of Narnia: Prince Caspian','Prince Caspian',2008,150,'6.5',['Action','Adventure','Family'],36),
       movie('tt0980970','The Chronicles of Narnia: The Voyage of the Dawn Treader','Dawn Treader',2010,113,'6.3',['Adventure','Family','Fantasy'],202),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
@@ -1235,11 +803,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1630029','Avatar: The Way of Water','The Way of Water',2022,192,'7.5',['Action','Adventure','Fantasy'],194),
       movie('tt1757678','Avatar: Fire and Ash','Fire and Ash',2025,197,'7.2',['Action','Adventure','Drama'],14),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
-  // 27. JAMES BOND 007 (25 films · 5 era milestones + Grand)
+  // 27. JAMES BOND 007 (25 films)
   // ===========================================================================
   {
     id:'james-bond',
@@ -1276,37 +843,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2379713','Spectre','Spectre',2015,148,'6.8',['Action','Adventure','Thriller'],24),
       movie('tt2382320','No Time to Die','No Time to Die',2021,163,'7.3',['Action','Adventure','Thriller'],206),
     ],
-    subAchievements:[
-      {
-        id:'bond-connery',crest:'bond',title:'Connery & Lazenby Era',achievementName:'Shaken, Not Stirred',
-        subtitle:'Dr. No through Diamonds Are Forever (1962–1971)',
-        itemIds:['tt0055928','tt0057076','tt0058150','tt0059800','tt0062512','tt0064757','tt0066995'],
-      },
-      {
-        id:'bond-moore',crest:'bond',title:'Roger Moore Era',achievementName:'The Spy Who Loved Me',
-        subtitle:'Live and Let Die through A View to a Kill (1973–1985)',
-        itemIds:['tt0070328','tt0071807','tt0076752','tt0079574','tt0082398','tt0086034','tt0090264'],
-      },
-      {
-        id:'bond-dalton',crest:'bond',title:'Timothy Dalton Era',achievementName:'Living Daylights',
-        subtitle:'The Living Daylights & Licence to Kill (1987–1989)',
-        itemIds:['tt0093428','tt0097742'],
-      },
-      {
-        id:'bond-brosnan',crest:'bond',title:'Pierce Brosnan Era',achievementName:'GoldenEye',
-        subtitle:'GoldenEye through Die Another Day (1995–2002)',
-        itemIds:['tt0113189','tt0120347','tt0143145','tt0246460'],
-      },
-      {
-        id:'bond-craig',crest:'bond',title:'Daniel Craig Saga',achievementName:'Double-O Status',
-        subtitle:'Casino Royale through No Time to Die (2006–2021)',
-        itemIds:['tt0381061','tt0830515','tt1074638','tt2379713','tt2382320'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 15. MISSION: IMPOSSIBLE (8 films · 2 milestones + Grand)
+  // 15. MISSION: IMPOSSIBLE (8 films)
   // ===========================================================================
   {
     id:'mission-impossible',
@@ -1326,22 +866,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt9603212','Mission: Impossible - Dead Reckoning Part One','Dead Reckoning',2023,163,'7.6',['Action','Adventure','Thriller'],356),
       movie('tt9603208','Mission: Impossible - The Final Reckoning','The Final Reckoning',2025,169,'7.1',['Action','Adventure','Thriller'],210),
     ],
-    subAchievements:[
-      {
-        id:'mi-classic',crest:'mission',title:'Classic IMF Missions (1–4)',achievementName:'Ghost Protocol',
-        subtitle:'Mission: Impossible 1 through Ghost Protocol',
-        itemIds:['tt0117060','tt0120755','tt0317919','tt1229238'],
-      },
-      {
-        id:'mi-modern',crest:'mission',title:'Syndicate & Entity Arc (5–8)',achievementName:'Should You Choose to Accept',
-        subtitle:'Rogue Nation, Fallout, Dead Reckoning & Final Reckoning',
-        itemIds:['tt2381249','tt4912910','tt9603212','tt9603208'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 16. FAST & FURIOUS (11 films · 3 milestones + Grand)
+  // 16. FAST & FURIOUS (11 films)
   // ===========================================================================
   {
     id:'fast-furious',
@@ -1366,27 +894,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt5433138','F9: The Fast Saga','F9: The Fast Saga',2021,143,'5.2',['Action','Crime','Thriller'],28,10),
       movie('tt5433140','Fast X','Fast X',2023,141,'5.7',['Action','Adventure','Crime'],16,11),
     ],
-    subAchievements:[
-      {
-        id:'ff-street',crest:'wheel',title:'Street Racing Roots',achievementName:'Quarter Mile at a Time',
-        subtitle:'Fast 1, 2 Fast 2 Furious & Tokyo Drift',
-        itemIds:['tt0232500','tt0322259','tt0463985'],
-      },
-      {
-        id:'ff-heist',crest:'wheel',title:'The Heist Era',achievementName:'Rio Vault',
-        subtitle:'Fast & Furious, Fast Five, Fast 6 & Furious 7',
-        itemIds:['tt1013752','tt1596343','tt1905041','tt2820852'],
-      },
-      {
-        id:'ff-global',crest:'wheel',title:'Global Fast Saga',achievementName:'Ride or Die',
-        subtitle:'Fate of the Furious, Hobbs & Shaw, F9 & Fast X',
-        itemIds:['tt4630562','tt6806448','tt5433138','tt5433140'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 17. PIRATES OF THE CARIBBEAN (5 films · 2 milestones + Grand)
+  // 17. PIRATES OF THE CARIBBEAN (5 films)
   // ===========================================================================
   {
     id:'pirates',
@@ -1403,22 +914,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1298650','Pirates of the Caribbean: On Stranger Tides','On Stranger Tides',2011,136,'6.6',['Action','Adventure','Fantasy'],34),
       movie('tt1790809','Pirates of the Caribbean: Dead Men Tell No Tales','Dead Men Tell No Tales',2017,129,'6.5',['Action','Adventure','Fantasy'],206),
     ],
-    subAchievements:[
-      {
-        id:'potc-trilogy',crest:'pirate',title:'The Black Pearl Trilogy',achievementName:'Savvy?',
-        subtitle:'Black Pearl, Dead Man’s Chest & At World’s End',
-        itemIds:['tt0325980','tt0383574','tt0449088'],
-      },
-      {
-        id:'potc-later',crest:'pirate',title:'New Voyages',achievementName:'Dead Men Tell No Tales',
-        subtitle:'On Stranger Tides & Dead Men Tell No Tales',
-        itemIds:['tt1298650','tt1790809'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 18. THE MATRIX (4 films · 1 milestone + Grand)
+  // 18. THE MATRIX (4 films)
   // ===========================================================================
   {
     id:'matrix',
@@ -1433,13 +932,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0234215','The Matrix Reloaded','Reloaded',2003,138,'7.2',['Action','Science Fiction'],146),
       movie('tt0242653','The Matrix Revolutions','Revolutions',2003,129,'6.8',['Action','Science Fiction'],140),
       movie('tt10838180','The Matrix Resurrections','Resurrections',2021,148,'5.6',['Action','Science Fiction'],150),
-    ],
-    subAchievements:[
-      {
-        id:'matrix-trilogy',crest:'matrix',title:'The Original Trilogy',achievementName:'Follow the White Rabbit',
-        subtitle:'The Matrix, Reloaded & Revolutions',
-        itemIds:['tt0133093','tt0234215','tt0242653'],
-      },
     ],
   },
 
@@ -1459,11 +951,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0071562','The Godfather Part II','Part II',1974,202,'9.0',['Crime','Drama'],32),
       movie('tt0099674','The Godfather Part III','Part III',1990,162,'7.5',['Crime','Drama'],18),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
-  // 20. TOY STORY (5 films · 2 milestones + Grand)
+  // 20. TOY STORY (5 films)
   // ===========================================================================
   {
     id:'toy-story',
@@ -1480,22 +971,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1979376','Toy Story 4','Toy Story 4',2019,100,'7.6',['Adventure','Animation','Comedy'],214),
       movie('tt29355505','Toy Story 5','Toy Story 5',2026,102,'7.3',['Adventure','Animation','Comedy'],202),
     ],
-    subAchievements:[
-      {
-        id:'ts-trilogy',crest:'toystory',title:'Andy’s Room Trilogy (1–3)',achievementName:'You’ve Got a Friend in Me',
-        subtitle:'Toy Story 1, 2 & 3',
-        itemIds:['tt0114709','tt0120363','tt0435761'],
-      },
-      {
-        id:'ts-new',crest:'toystory',title:'New Adventures (4–5)',achievementName:'Bonnie’s Toys',
-        subtitle:'Toy Story 4 & Toy Story 5',
-        itemIds:['tt1979376','tt29355505'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 21. STUDIO GHIBLI — HAYAO MIYAZAKI (11 films · 3 milestones + Grand)
+  // 21. STUDIO GHIBLI — HAYAO MIYAZAKI (11 films)
   // ===========================================================================
   {
     id:'ghibli',
@@ -1518,27 +997,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2013293','The Wind Rises','The Wind Rises',2013,126,'7.8',['Animation','Biography','Drama'],206),
       movie('tt6587046','The Boy and the Heron','The Boy and the Heron',2023,124,'7.3',['Adventure','Animation','Drama'],218),
     ],
-    subAchievements:[
-      {
-        id:'ghibli-early',crest:'ghibli',title:'Early Flights (1984–1992)',achievementName:'Skyward Dreamer',
-        subtitle:'Nausicaä, Castle in the Sky, Totoro, Kiki & Porco Rosso',
-        itemIds:['tt0087544','tt0092067','tt0096283','tt0097814','tt0104652'],
-      },
-      {
-        id:'ghibli-golden',crest:'ghibli',title:'Golden Age Masterpieces',achievementName:'Spirit Realm',
-        subtitle:'Princess Mononoke, Spirited Away & Howl’s Moving Castle',
-        itemIds:['tt0119698','tt0245429','tt0347149'],
-      },
-      {
-        id:'ghibli-late',crest:'ghibli',title:'Late Reflections (2008–2023)',achievementName:'How Do You Live?',
-        subtitle:'Ponyo, The Wind Rises & The Boy and the Heron',
-        itemIds:['tt0876563','tt2013293','tt6587046'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 35. INDIANA JONES (5 films · 2 milestones + Grand)
+  // 35. INDIANA JONES (5 films)
   // ===========================================================================
   {
     id:'indiana-jones',
@@ -1556,18 +1018,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0097576','Indiana Jones and the Last Crusade','The Last Crusade',1989,127,'8.2',['Adventure'],38,3),
       movie('tt0367882','Indiana Jones and the Kingdom of the Crystal Skull','Crystal Skull',2008,122,'6.2',['Action','Adventure'],30,4),
       movie('tt1462764','Indiana Jones and the Dial of Destiny','Dial of Destiny',2023,154,'6.5',['Action','Adventure','Science Fiction'],212,5),
-    ],
-    subAchievements:[
-      {
-        id:'indy-classic',crest:'fedora',title:'The Classic Trilogy',achievementName:'It Belongs in a Museum',
-        subtitle:'Raiders, Temple of Doom & The Last Crusade',
-        itemIds:['tt0087469','tt0082971','tt0097576'],
-      },
-      {
-        id:'indy-later',crest:'fedora',title:'Later Expeditions',achievementName:'Archaeologist’s Legacy',
-        subtitle:'Kingdom of the Crystal Skull & Dial of Destiny',
-        itemIds:['tt0367882','tt1462764'],
-      },
     ],
   },
 
@@ -1587,11 +1037,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0096874','Back to the Future Part II','Part II',1989,108,'7.8',['Adventure','Comedy','Science Fiction'],32),
       movie('tt0099088','Back to the Future Part III','Part III',1990,118,'7.5',['Adventure','Comedy','Science Fiction'],24),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
-  // 37. TRANSFORMERS (8 films · 2 milestones + Grand)
+  // 37. TRANSFORMERS (8 films)
   // ===========================================================================
   {
     id:'transformers',
@@ -1613,22 +1062,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2109248','Transformers: Age of Extinction','Age of Extinction',2014,165,'5.6',['Action','Adventure','Comedy'],200,4),
       movie('tt3371366','Transformers: The Last Knight','The Last Knight',2017,154,'5.2',['Action','Adventure','Comedy'],224,5),
     ],
-    subAchievements:[
-      {
-        id:'tf-cybertron',crest:'autobot',title:'Cybertron & Reboot Era',achievementName:'Till All Are One',
-        subtitle:'Transformers One, Bumblebee & Rise of the Beasts',
-        itemIds:['tt8864596','tt4701182','tt5090568'],
-      },
-      {
-        id:'tf-bay',crest:'autobot',title:'Earth War Quintology (1–5)',achievementName:'More Than Meets the Eye',
-        subtitle:'Transformers through The Last Knight',
-        itemIds:['tt0418279','tt1055369','tt1399103','tt2109248','tt3371366'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 38. PLANET OF THE APES (4 films · 1 milestone + Grand)
+  // 38. PLANET OF THE APES (4 films)
   // ===========================================================================
   {
     id:'planet-of-the-apes',
@@ -1644,17 +1081,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt3450958','War for the Planet of the Apes','War',2017,140,'7.4',['Action','Adventure','Drama'],204),
       movie('tt11389872','Kingdom of the Planet of the Apes','Kingdom',2024,145,'6.8',['Action','Adventure','Drama'],142),
     ],
-    subAchievements:[
-      {
-        id:'apes-caesar',crest:'apes',title:'Caesar’s Trilogy',achievementName:'Caesar Is Home',
-        subtitle:'Rise, Dawn & War for the Planet of the Apes',
-        itemIds:['tt1318514','tt2103281','tt3450958'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 39. MAD MAX (5 films · 2 milestones + Grand)
+  // 39. MAD MAX (5 films)
   // ===========================================================================
   {
     id:'mad-max',
@@ -1673,22 +1103,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt12037194','Furiosa: A Mad Max Saga','Furiosa',2024,148,'7.4',['Action','Adventure','Science Fiction'],20,5),
       movie('tt1392190','Mad Max: Fury Road','Fury Road',2015,120,'8.1',['Action','Adventure','Science Fiction'],18,4),
     ],
-    subAchievements:[
-      {
-        id:'mm-original',crest:'wasteland',title:'Classic Wasteland Trilogy',achievementName:'Interceptor Driver',
-        subtitle:'Mad Max, The Road Warrior & Beyond Thunderdome',
-        itemIds:['tt0079501','tt0082694','tt0089530'],
-      },
-      {
-        id:'mm-fury',crest:'wasteland',title:'Furiosa & Fury Road',achievementName:'Witness Me',
-        subtitle:'Furiosa: A Mad Max Saga & Mad Max: Fury Road',
-        itemIds:['tt12037194','tt1392190'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 40. ROCKY & CREED (9 films · 2 milestones + Grand)
+  // 40. ROCKY & CREED (9 films)
   // ===========================================================================
   {
     id:'rocky-creed',
@@ -1709,22 +1127,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt6343314','Creed II','Creed II',2018,130,'7.1',['Action','Drama','Sport'],20),
       movie('tt11145118','Creed III','Creed III',2023,116,'6.7',['Action','Drama','Sport'],358),
     ],
-    subAchievements:[
-      {
-        id:'rc-rocky',crest:'boxing',title:'The Rocky Saga (1–6)',achievementName:'Italian Stallion',
-        subtitle:'Rocky through Rocky Balboa',
-        itemIds:['tt0075148','tt0079817','tt0084602','tt0089927','tt0100507','tt0479143'],
-      },
-      {
-        id:'rc-creed',crest:'boxing',title:'The Creed Trilogy',achievementName:'Heavyweight Legacy',
-        subtitle:'Creed, Creed II & Creed III',
-        itemIds:['tt3076658','tt6343314','tt11145118'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 41. JASON BOURNE (5 films · 1 milestone + Grand)
+  // 41. JASON BOURNE (5 films)
   // ===========================================================================
   {
     id:'bourne',
@@ -1741,17 +1147,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1194173','The Bourne Legacy','The Bourne Legacy',2012,135,'6.6',['Action','Adventure','Thriller'],202),
       movie('tt4196776','Jason Bourne','Jason Bourne',2016,123,'6.6',['Action','Thriller'],220),
     ],
-    subAchievements:[
-      {
-        id:'bourne-trilogy',crest:'crosshair',title:'Original Bourne Trilogy',achievementName:'Jesus Christ, It’s Jason Bourne',
-        subtitle:'Identity, Supremacy & Ultimatum',
-        itemIds:['tt0258463','tt0372183','tt0440963'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 42. DIE HARD (5 films · 1 milestone + Grand)
+  // 42. DIE HARD (5 films)
   // ===========================================================================
   {
     id:'die-hard',
@@ -1768,17 +1167,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0337978','Live Free or Die Hard','Live Free or Die Hard',2007,128,'7.1',['Action','Thriller'],206),
       movie('tt1606378','A Good Day to Die Hard','A Good Day to Die Hard',2013,98,'5.2',['Action','Thriller'],16),
     ],
-    subAchievements:[
-      {
-        id:'dh-classic',crest:'tower',title:'Classic McClane Trilogy (1–3)',achievementName:'Nakatomi Survivor',
-        subtitle:'Die Hard, Die Hard 2 & Die Hard with a Vengeance',
-        itemIds:['tt0095016','tt0099423','tt0112864'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 43. OCEAN’S (4 films · 1 milestone + Grand)
+  // 43. OCEAN’S (4 films)
   // ===========================================================================
   {
     id:'oceans',
@@ -1793,13 +1185,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0349903','Ocean’s Twelve','Ocean’s Twelve',2004,125,'6.5',['Crime','Thriller'],28),
       movie('tt0496806','Ocean’s Thirteen','Ocean’s Thirteen',2007,122,'6.9',['Crime','Thriller'],40),
       movie('tt5164214','Ocean’s Eight','Ocean’s Eight',2018,110,'6.3',['Comedy','Crime','Thriller'],354),
-    ],
-    subAchievements:[
-      {
-        id:'oceans-trilogy',crest:'diamond',title:'Danny Ocean’s Trilogy',achievementName:'Bellagio Crew',
-        subtitle:'Ocean’s Eleven, Twelve & Thirteen',
-        itemIds:['tt0240772','tt0349903','tt0496806'],
-      },
     ],
   },
 
@@ -1819,7 +1204,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt11564570','Glass Onion','Glass Onion',2022,139,'7.1',['Comedy','Crime','Drama'],202),
       movie('tt14364480','Wake Up Dead Man','Wake Up Dead Man',2025,144,'7.3',['Comedy','Crime','Drama'],216),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
@@ -1840,11 +1224,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt6644200','A Quiet Place','A Quiet Place',2018,90,'7.5',['Drama','Horror','Science Fiction'],212,1),
       movie('tt8332922','A Quiet Place Part II','Part II',2020,97,'7.2',['Drama','Horror','Science Fiction'],206,2),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
-  // 46. SCREAM (7 films · 2 milestones + Grand)
+  // 46. SCREAM (7 films)
   // ===========================================================================
   {
     id:'scream',
@@ -1863,22 +1246,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt17663992','Scream VI','Scream VI',2023,122,'6.4',['Horror','Mystery','Thriller'],348),
       movie('tt27047903','Scream 7','Scream 7',2026,114,'5.4',['Horror','Mystery','Thriller'],356),
     ],
-    subAchievements:[
-      {
-        id:'scream-classic',crest:'scream',title:'Woodsboro Classics (1–4)',achievementName:'Favorite Scary Movie',
-        subtitle:'Wes Craven’s original four Scream films',
-        itemIds:['tt0117571','tt0120082','tt0134084','tt1262416'],
-      },
-      {
-        id:'scream-modern',crest:'scream',title:'New Ghostface Era (5–7)',achievementName:'Survive the Sequel',
-        subtitle:'Scream (2022), Scream VI & Scream 7',
-        itemIds:['tt11245972','tt17663992','tt27047903'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 47. SHREK & PUSS IN BOOTS (6 films · 2 milestones + Grand)
+  // 47. SHREK & PUSS IN BOOTS (6 films)
   // ===========================================================================
   {
     id:'shrek',
@@ -1896,22 +1267,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0448694','Puss in Boots','Puss in Boots',2011,90,'6.6',['Action','Adventure','Animation'],30),
       movie('tt3915174','Puss in Boots: The Last Wish','The Last Wish',2022,102,'7.9',['Action','Adventure','Animation'],24),
     ],
-    subAchievements:[
-      {
-        id:'shrek-main',crest:'ogre',title:'Shrek Quadrilogy (1–4)',achievementName:'Ogre of the Swamp',
-        subtitle:'Shrek, Shrek 2, Shrek the Third & Forever After',
-        itemIds:['tt0126029','tt0298148','tt0413267','tt0892791'],
-      },
-      {
-        id:'shrek-puss',crest:'ogre',title:'Puss in Boots Duology',achievementName:'Fearless Hero',
-        subtitle:'Puss in Boots & Puss in Boots: The Last Wish',
-        itemIds:['tt0448694','tt3915174'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 48. HOW TO TRAIN YOUR DRAGON (4 films · 1 milestone + Grand)
+  // 48. HOW TO TRAIN YOUR DRAGON (4 films)
   // ===========================================================================
   {
     id:'httyd',
@@ -1927,17 +1286,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2386490','How to Train Your Dragon: The Hidden World','The Hidden World',2019,104,'7.4',['Action','Adventure','Animation'],276),
       movie('tt26743210','How to Train Your Dragon','HTTYD (2025)',2025,125,'7.7',['Action','Adventure','Comedy'],204),
     ],
-    subAchievements:[
-      {
-        id:'httyd-trilogy',crest:'toothless',title:'Animated Berk Trilogy',achievementName:'Night Fury',
-        subtitle:'How to Train Your Dragon 1, 2 & The Hidden World',
-        itemIds:['tt0892769','tt1646971','tt2386490'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 49. KUNG FU PANDA (4 films · 1 milestone + Grand)
+  // 49. KUNG FU PANDA (4 films)
   // ===========================================================================
   {
     id:'kung-fu-panda',
@@ -1953,17 +1305,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2267968','Kung Fu Panda 3','Kung Fu Panda 3',2016,95,'7.1',['Action','Adventure','Animation'],42),
       movie('tt21692408','Kung Fu Panda 4','Kung Fu Panda 4',2024,94,'6.3',['Action','Adventure','Animation'],28),
     ],
-    subAchievements:[
-      {
-        id:'kfp-trilogy',crest:'panda',title:'Original Trilogy (1–3)',achievementName:'Inner Peace',
-        subtitle:'Kung Fu Panda 1, 2 & 3',
-        itemIds:['tt0441773','tt1302011','tt2267968'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 50. DESPICABLE ME & MINIONS (7 films · 2 milestones + Grand)
+  // 50. DESPICABLE ME & MINIONS (7 films)
   // ===========================================================================
   {
     id:'despicable-me',
@@ -1984,22 +1329,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt3469046','Despicable Me 3','Despicable Me 3',2017,90,'6.3',['Adventure','Animation','Comedy'],274,4),
       movie('tt7510222','Despicable Me 4','Despicable Me 4',2024,94,'6.2',['Adventure','Animation','Comedy'],216,6),
     ],
-    subAchievements:[
-      {
-        id:'dm-main',crest:'minion',title:'Despicable Me (1–4)',achievementName:'Moon Heist',
-        subtitle:'All 4 main Despicable Me films',
-        itemIds:['tt1323594','tt1690953','tt3469046','tt7510222'],
-      },
-      {
-        id:'dm-minions',crest:'minion',title:'Minions Prequels',achievementName:'Bello!',
-        subtitle:'Minions, The Rise of Gru & Minions & Monsters',
-        itemIds:['tt2293640','tt5113044','tt32890033'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 51. ICE AGE (5 films · 1 milestone + Grand)
+  // 51. ICE AGE (5 films)
   // ===========================================================================
   {
     id:'ice-age',
@@ -2016,17 +1349,10 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1667889','Ice Age: Continental Drift','Continental Drift',2012,88,'6.5',['Adventure','Animation','Comedy'],204),
       movie('tt3416828','Ice Age: Collision Course','Collision Course',2016,94,'5.7',['Action','Adventure','Animation'],268),
     ],
-    subAchievements:[
-      {
-        id:'ice-trilogy',crest:'acorn',title:'Original Trilogy (1–3)',achievementName:'Sub-Zero Squad',
-        subtitle:'Ice Age, The Meltdown & Dawn of the Dinosaurs',
-        itemIds:['tt0268380','tt0438097','tt1080016'],
-      },
-    ],
   },
 
   // ===========================================================================
-  // 52. MEN IN BLACK (4 films · 1 milestone + Grand)
+  // 52. MEN IN BLACK (4 films)
   // ===========================================================================
   {
     id:'men-in-black',
@@ -2041,13 +1367,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0120912','Men in Black II','Men in Black II',2002,88,'6.2',['Action','Adventure','Comedy'],216),
       movie('tt1409024','Men in Black 3','Men in Black 3',2012,106,'6.8',['Action','Adventure','Comedy'],206),
       movie('tt2283336','Men in Black: International','MIB: International',2019,114,'5.6',['Action','Adventure','Comedy'],220),
-    ],
-    subAchievements:[
-      {
-        id:'mib-trilogy',crest:'sunglasses',title:'Agents J & K Trilogy (1–3)',achievementName:'Neuralyzed',
-        subtitle:'Men in Black 1, 2 & 3',
-        itemIds:['tt0119654','tt0120912','tt1409024'],
-      },
     ],
   },
 
@@ -2067,7 +1386,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt0209163','The Mummy Returns','The Mummy Returns',2001,130,'6.4',['Action','Adventure','Fantasy'],28),
       movie('tt0859163','The Mummy: Tomb of the Dragon Emperor','Dragon Emperor',2008,112,'5.3',['Action','Adventure','Fantasy'],20),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
@@ -2086,7 +1404,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt3110958','Now You See Me 2','Now You See Me 2',2016,129,'6.4',['Action','Adventure','Comedy'],206),
       movie('tt4712810','Now You See Me: Now You Don’t','Now You Don’t',2025,113,'5.9',['Crime','Thriller'],276),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
@@ -2107,7 +1424,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt2802144','Kingsman: The Secret Service','The Secret Service',2014,129,'7.7',['Action','Adventure','Comedy'],34,1),
       movie('tt4649466','Kingsman: The Golden Circle','The Golden Circle',2017,141,'6.7',['Action','Adventure','Comedy'],42,2),
     ],
-    subAchievements:[],
   },
 
   // ===========================================================================
@@ -2126,7 +1442,6 @@ export const MOVIE_SERIES_ACHIEVEMENTS:MovieSeriesAchievement[]=[
       movie('tt1411697','The Hangover Part II','Part II',2011,102,'6.5',['Comedy'],28),
       movie('tt1951261','The Hangover Part III','Part III',2013,100,'5.9',['Comedy','Crime'],22),
     ],
-    subAchievements:[],
   },
 ];
 
@@ -2288,7 +1603,6 @@ export function achievementsSummary(
   }
 
   let unlockedCount=0,inProgressCount=0,lockedCount=0;
-  let unlockedMilestones=0,totalMilestones=0;
   const uniqueTitles=new Map<string,{watched:boolean;watchedSeconds:number;totalSeconds:number}>();
   let lastWatched:{entry:AchievementEntryProgress;series:MovieSeriesAchievement}|undefined;
 
@@ -2297,12 +1611,6 @@ export function achievementsSummary(
     const mode=orderModes[series.id]??'story';
     const ordered=orderedSeriesEntries(series,mode);
     let seriesWatchedSec=0,seriesTotalSec=0,latestWatch=0;
-
-    const evaluatedById=new Map<string,{
-      base:AchievementEntryProgress;
-      watchedSeconds:number;
-      totalSeconds:number;
-    }>();
 
     const entries:AchievementEntryProgress[]=ordered.map((entry,index)=>{
       const meta=mergeEntryMeta(entry,known);
@@ -2324,7 +1632,6 @@ export function achievementsSummary(
         episodesTotal:result.episodesTotal,
         isNext:false,
       };
-      evaluatedById.set(entry.id,{base:item,watchedSeconds:result.watchedSeconds,totalSeconds:result.totalSeconds});
       if(result.watched){
         const ts=result.watchedAt??0;
         if(ts>latestWatch)latestWatch=ts;
@@ -2336,50 +1643,6 @@ export function achievementsSummary(
     const nextIndex=entries.findIndex(item=>!item.watched);
     if(nextIndex>=0)entries[nextIndex].isNext=true;
     const nextEntry=nextIndex>=0?entries[nextIndex]:undefined;
-
-    const subAchievements:SubAchievementProgress[]=series.subAchievements.map(definition=>{
-      let subWatchedSec=0,subTotalSec=0,subLatestWatch=0;
-      const rawSubEntries:AchievementEntryProgress[]=[];
-      for(const id of definition.itemIds){
-        const found=evaluatedById.get(id);
-        if(!found)continue;
-        subWatchedSec+=found.watchedSeconds;
-        subTotalSec+=found.totalSeconds;
-        if(found.base.watched){
-          subLatestWatch=Math.max(subLatestWatch,found.base.watchedAt??0);
-        }
-        rawSubEntries.push({...found.base,isNext:false});
-      }
-      if(series.supportsOrderToggle&&mode==='release'){
-        rawSubEntries.sort((a,b)=>(a.entry.releaseOrder??0)-(b.entry.releaseOrder??0));
-      }
-      const subEntries=rawSubEntries.map((item,idx)=>({...item,orderNumber:idx+1}));
-      const subNextIndex=subEntries.findIndex(item=>!item.watched);
-      if(subNextIndex>=0)subEntries[subNextIndex].isNext=true;
-      const subWatched=subEntries.filter(item=>item.watched).length;
-      const subTotal=subEntries.length;
-      const subPercent=subTotal?Math.round(subWatched/subTotal*100):0;
-      const subUnlocked=subTotal>0&&subWatched===subTotal;
-      const subStatus:AchievementStatus=subUnlocked?'unlocked':subWatched>0||subEntries.some(e=>e.inProgressPercent)?'in-progress':'locked';
-      return {
-        definition,
-        entries:subEntries,
-        watchedCount:subWatched,
-        totalCount:subTotal,
-        percent:subPercent,
-        status:subStatus,
-        unlocked:subUnlocked,
-        unlockedAt:subUnlocked&&subLatestWatch>0?subLatestWatch:undefined,
-        nextEntry:subNextIndex>=0?subEntries[subNextIndex]:undefined,
-        watchedSeconds:subWatchedSec,
-        totalSeconds:subTotalSec,
-      };
-    });
-
-    const unlockedSubCount=subAchievements.filter(s=>s.unlocked).length;
-    const totalSubCount=subAchievements.length;
-    unlockedMilestones+=unlockedSubCount;
-    totalMilestones+=totalSubCount;
 
     const watchedCount=entries.filter(item=>item.watched).length;
     const totalCount=entries.length;
@@ -2396,9 +1659,6 @@ export function achievementsSummary(
     return {
       series,
       entries,
-      subAchievements,
-      unlockedSubCount,
-      totalSubCount,
       watchedCount,
       totalCount,
       percent,
@@ -2427,10 +1687,6 @@ export function achievementsSummary(
     inProgressCount,
     lockedCount,
     totalSeries,
-    unlockedMilestones,
-    totalMilestones,
-    totalUnlockedCrests:unlockedCount+unlockedMilestones,
-    totalCrests:totalSeries+totalMilestones,
     watchedEntries,
     totalEntries,
     overallPercent:totalEntries?Math.round(watchedEntries/totalEntries*100):0,
@@ -2441,8 +1697,7 @@ export function achievementsSummary(
 }
 
 /**
- * Find any Grand or Milestone achievements that transition to unlocked after completing
- * the given title IDs. Grand achievements are returned first so celebrations prioritize them.
+ * Report collections completed by marking these titles watched.
  */
 export function newlyUnlockedAchievements(
   history:ProgressMap,
@@ -2466,34 +1721,17 @@ export function newlyUnlockedAchievements(
         isGrand:true,
       });
     }
-    for(const sub of universe.subAchievements){
-      if(!sub.unlocked&&sub.entries.every(entry=>entry.watched||added.has(entry.entry.id))){
-        notices.push({
-          id:sub.definition.id,
-          title:sub.definition.title,
-          achievementName:sub.definition.achievementName,
-          universeId:universe.series.id,
-          universeTitle:universe.series.title,
-          isGrand:false,
-        });
-      }
-    }
   }
 
-  return notices.sort((a,b)=>Number(b.isGrand)-Number(a.isGrand));
+  return notices;
 }
 
-/** Prefer a finishable milestone in an active series. With no history, offer
- * a short first collection. Completed collections never suggest a replay. */
+/** Prefer active collections with the fewest titles left to watch. */
 export function nextAchievement(items:SeriesAchievementProgress[]){
-  const goals=items.flatMap(item=>[item,...item.subAchievements].flatMap(goal=>{
-    if(!goal.nextEntry)return [];
-    const sub='definition' in goal?goal.definition:undefined;
-    return [{
-      item,sub,next:goal.nextEntry,remaining:goal.totalCount-goal.watchedCount,
-      active:goal.status==='in-progress',percent:goal.percent,
-    }];
-  }));
+  const goals=items.flatMap(item=>item.nextEntry?[{
+    item,next:item.nextEntry,remaining:item.totalCount-item.watchedCount,
+    active:item.status==='in-progress',percent:item.percent,
+  }]:[]);
   return goals.sort((a,b)=>Number(b.active)-Number(a.active)||a.remaining-b.remaining||b.percent-a.percent)[0];
 }
 

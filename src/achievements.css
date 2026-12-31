@@ -65,10 +65,10 @@
 .ach-card h2{font-size:clamp(18px,1.7cqw,22px);font-weight:700;line-height:1.3;letter-spacing:-.025em;overflow-wrap:anywhere}
 .ach-compact-head>div{flex:1;min-width:0}
 .ach-compact-head>strong{font-size:18px;font-weight:650}
-.ach-compact-head p,.ach-card-meta,.ach-meter-label,.ach-milestones summary span{color:var(--h-text-muted);font-size:13px;line-height:1.5;margin-top:3px}
+.ach-compact-head p,.ach-card-meta,.ach-meter-label{color:var(--h-text-muted);font-size:13px;line-height:1.5;margin-top:3px}
 .ach-meter .ach-meter-track{flex:1}
-.ach-meter-track,.ach-milestone-bar,.ach-dialog-progress{height:5px;display:block;border-radius:5px;background:#ffffff24;overflow:hidden}
-.ach-meter-track>span,.ach-milestone-bar i,.ach-dialog-progress span{display:block;height:100%;background:#e3e5e9;border-radius:inherit}
+.ach-meter-track,.ach-dialog-progress{height:5px;display:block;border-radius:5px;background:#ffffff24;overflow:hidden}
+.ach-meter-track>span,.ach-dialog-progress span{display:block;height:100%;background:#e3e5e9;border-radius:inherit}
 .ach-next-title{display:flex;align-items:center;gap:9px;text-align:left;font-size:15px;min-height:42px}
 .ach-next-title span{color:var(--h-text-muted);font-size:14px;white-space:nowrap}
 .ach-next-title svg{flex:none}
@@ -76,7 +76,6 @@
 .ach-next-title:hover strong{text-decoration:underline;text-underline-offset:4px}
 .ach-compact-footer{margin-top:auto;justify-content:flex-start;gap:8px}
 .ach-compact-footer :is(.button,select){min-height:var(--h-height-control);font-size:14px}
-.ach-compact-footer select{max-width:192px;flex:1}
 .ach-compact-footer .button{flex:none}
 .ach-compact-done{min-height:42px;font-size:15px}
 .ach-empty{padding:36px 16px;text-align:center}
@@ -86,21 +85,13 @@
 
 /* Ordered timelines */
 .ach-card-head,.ach-card-title-row,.ach-card-actions,.ach-card-meta,.ach-rail-banner{flex-wrap:wrap}
-.ach-card-identity,.ach-card-actions,.ach-meter,.ach-card-title-row,.ach-card-meta,.ach-milestone,.ach-milestone-top{display:flex;align-items:center;gap:10px;min-width:0}
+.ach-card-identity,.ach-card-actions,.ach-meter,.ach-card-title-row,.ach-card-meta{display:flex;align-items:center;gap:10px;min-width:0}
 .ach-card-identity{gap:14px}
-.ach-card-titles,.ach-milestone-info{min-width:0}
+.ach-card-titles{min-width:0}
 .ach-card-title-row{margin-top:5px;gap:6px 12px}
 .ach-pill{padding:3px 8px;border-radius:var(--h-radius-micro);background:var(--h-surface-elevated)}
 .ach-meter-label{margin:0}
-.ach-milestones summary,.ach-jump-next,.ach-inline-btn{cursor:pointer;padding:9px 0;font-size:14px;font-weight:600}
-.ach-milestones summary span{margin-left:8px;font-weight:400}
-.ach-milestones-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,264px),1fr));gap:8px;padding:6px 0}
-.ach-milestone{padding:12px;text-align:left;border-radius:var(--h-radius-control);background:var(--h-surface-elevated)}
-.ach-milestone:hover{background:var(--h-hover);color:var(--h-hover-ink)}
-.ach-milestone[aria-pressed=true]{background:var(--h-selected);color:var(--h-selected-ink)}
-.ach-milestone-info,.ach-rail-banner-text{flex:1;display:grid;gap:6px;font-size:13px;overflow-wrap:anywhere}
-.ach-milestone-top{justify-content:space-between;font-size:14px}
-.ach-milestone-top small{flex:none;font-size:13px}
+.ach-jump-next,.ach-inline-btn{cursor:pointer;padding:9px 0;font-size:14px;font-weight:600}
 .ach-rail-banner{padding:12px;background:var(--h-surface-elevated)}
 .ach-inline-btn{display:flex;gap:6px;align-items:center}
 .ach-rail-wrap{position:relative}
@@ -359,8 +350,7 @@
   .ach-order-toggle{width:100%}
   .ach-order-toggle button{flex:auto}
   .ach-goal-actions .button{padding-inline:10px;font-size:14px}
-  .ach-compact-footer select{max-width:100%}
-  .ach-card-actions>.button{flex:auto;padding-inline:8px}
+    .ach-card-actions>.button{flex:auto;padding-inline:8px}
 }
 @container(max-width:530px){
   .ach-overview{gap:10px 16px;padding:10px}
@@ -373,8 +363,7 @@
   .ach-compact-head{gap:10px}
   .ach-compact-footer{gap:6px}
   .ach-compact-footer :is(.button,select){font-size:13px;padding-left:8px;min-height:44px}
-  .ach-compact-footer select{padding-right:25px}
-  .ach-card.is-compact{gap:10px;padding:14px}
+    .ach-card.is-compact{gap:10px;padding:14px}
   .ach-hero-lead p{font-size:14px}
   .ach-hero{padding:15px}
   .ach-hero-lead h2{font-size:22px}
@@ -393,4 +382,33 @@
 @media(prefers-reduced-motion:reduce){
   .ach-rail{scroll-behavior:auto}
   .ach-poster-art,.ach-poster-btn{transition:none}
+}
+/* One collection per card. The next title and checklist share a single action row. */
+.achievements-page .achievements-header,.achievements-page .ach-toolbar{margin-bottom:12px}
+.achievements-page .ach-hero{margin-bottom:12px;padding:14px 20px;gap:14px}
+.ach-hero .ach-hero-lead h2{font-size:clamp(20px,2.1cqw,28px);margin:4px 0}
+.ach-hero .ach-hero-lead p{font-size:13px}
+.ach-hero .ach-overview{padding:14px 16px;gap:8px;color:var(--brand-art-text,#fff)}
+.ach-hero .ach-goal-actions{margin-top:10px}
+.achievements-page .ach-grid{gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr))}
+.ach-grid .ach-card.is-compact{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 4px auto;
+ align-items:center;gap:10px;padding:14px;border:0;border-radius:var(--h-radius-card)
+}
+.ach-grid .ach-compact-head,.ach-grid .ach-meter-track{grid-column:1/-1}
+.ach-grid .ach-compact-head{gap:10px}
+.ach-grid .ach-compact-head h2{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-grid .ach-compact-head p{margin:2px 0 0;font-size:12px}
+.ach-grid .ach-compact-head strong{font-size:15px}
+.ach-grid .ach-meter-track{height:4px}
+.ach-grid .ach-next-title,.ach-grid .ach-compact-done{min-width:0;font-size:13px;gap:6px;min-height:38px}
+.ach-grid .ach-next-title span{font-size:12px}
+.ach-grid .ach-compact-footer{margin:0}
+:root .ach-grid .ach-compact-footer .button{padding:6px 10px;min-height:38px;gap:6px;font-size:13px}
+@media(pointer:coarse){:root .ach-grid .ach-compact-footer .button,.ach-grid .ach-next-title{min-height:44px}}
+@container(max-width:600px){
+ .achievements-page .ach-hero{padding:14px}
+ .ach-hero .ach-overview{display:flex;flex-wrap:wrap;gap:10px 16px;padding:0;background:none;backdrop-filter:none;width:auto}
+ .ach-hero .ach-overview div{gap:5px;font-size:12px}
+ .ach-hero .ach-overview div:first-child{display:none}
 }

@@ -65,7 +65,7 @@ export function installAndroidRemote(enabled:()=>boolean){
     if(!(active instanceof HTMLElement)||active===document.body||active===layer||!layer.contains(active)){
       focus(list.find(el=>el.matches('nav button.active,.cinema-play'))??list[0]);return;
     }
-    const results=active.matches('.search input')?'.page-content .poster-card':active.matches('.live-tv-search input')?'.live-tv-channel-select':undefined;
+    const results=active.matches('.search input')?'.page-content .poster-card,.live-tv-channel-select,.progress-row,.progress-movie,.ach-next-title':undefined;
     const found=results&&key==='ArrowDown'&&(active as HTMLInputElement).value.trim()?list.find(el=>el.matches(results)):undefined;
     const target=found??pickTarget(active.getBoundingClientRect(),key as Direction,list.filter(el=>el!==active).map(el=>({
       item:el,box:el.getBoundingClientRect(),slider:el.matches('.cinema-seek input')

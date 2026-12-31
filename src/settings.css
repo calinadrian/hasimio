@@ -131,10 +131,10 @@ html:root[data-appearance] .grouped-settings .appearance-settings .theme-choice{
 .theme-choice.crimson .theme-sample i{background:#800020}
 .theme-choice.crimson .theme-sample i:first-child{background:#b5122a}
 .theme-choice.crimson .theme-sample i:last-child{background:#f5f0e6}
-html:root[data-appearance][data-palette=crimson] .grouped-settings .theme-choice[aria-pressed=true]{
+html:root[data-appearance][data-palette] .grouped-settings .theme-choice[aria-pressed=true]{
   background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent
 }
-html:root[data-appearance][data-palette=crimson] .grouped-settings .theme-choice[aria-pressed=true] small{color:inherit}
+html:root[data-appearance][data-palette] .grouped-settings .theme-choice[aria-pressed=true] small{color:inherit}
 .palette-editor{container-type:inline-size}
 .palette-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .palette-field{display:grid;align-content:start;gap:4px;min-width:0}
@@ -169,26 +169,28 @@ html:root[data-appearance][data-palette=crimson] .grouped-settings .theme-choice
 }
 /* Keep the color preview and Apply beside the swatches at laptop heights. */
 @media(min-width:901px){
-  html[data-palette=crimson] .grouped-settings .appearance-settings{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
-  html[data-palette=crimson] .appearance-settings :is(.theme-choices,h2){grid-column:1/-1}
-  html[data-palette=crimson] .appearance-settings .settings-field{border:0;padding:0;gap:8px;grid-template-columns:auto minmax(112px,48%);font-size:14px}
-  html[data-palette=crimson] .grouped-settings #settings-appearance .settings-card{padding:18px;gap:14px}
-  html[data-palette=crimson] .grouped-settings .palette-editor{margin-top:14px}
-  html[data-palette=crimson] .grouped-settings .palette-preview{padding:9px 12px}
-  html[data-palette=crimson] .grouped-settings .palette-editor-actions small{margin-left:auto}
+  html[data-palette] .grouped-settings .appearance-settings{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+  html[data-palette] .appearance-settings :is(.theme-choices,h2){grid-column:1/-1}
+  html[data-palette] .appearance-settings .settings-field{border:0;padding:0;gap:8px;grid-template-columns:auto minmax(112px,48%);font-size:14px}
+  html[data-palette] .grouped-settings #settings-appearance .settings-card{padding:18px;gap:14px}
+  html[data-palette] .grouped-settings .palette-editor{margin-top:14px}
+  html[data-palette] .grouped-settings .palette-preview{padding:9px 12px}
+  html[data-palette] .grouped-settings .palette-editor-actions small{margin-left:auto}
 }
 @media(min-width:901px) and (max-height:855px){
-  html[data-palette=crimson] .grouped-settings #settings-appearance .settings-card{padding:14px 16px;gap:11px}
-  html[data-palette=crimson] .grouped-settings .appearance-settings h2{display:none}
-  html:root[data-appearance][data-palette=crimson] .grouped-settings .appearance-settings .theme-choice{min-height:60px;padding:8px 10px}
-  html[data-palette=crimson] .grouped-settings .appearance-settings .theme-choice small{display:none}
-  html[data-palette=crimson] .appearance-settings .theme-choice .theme-sample{height:40px}
+  html[data-palette] .grouped-settings #settings-appearance .settings-card{padding:14px 16px;gap:11px}
+  html[data-palette] .grouped-settings .appearance-settings h2{display:none}
+  html:root[data-appearance][data-palette] .grouped-settings .appearance-settings .theme-choice{min-height:60px;padding:8px 10px}
+  html[data-palette] .grouped-settings .appearance-settings .theme-choice small{display:none}
+  html[data-palette] .appearance-settings .theme-choice .theme-sample{height:40px}
   .palette-chip{height:44px;margin-bottom:2px}
   .palette-field input[type=text]{margin-top:1px}
-  html[data-palette=crimson] .grouped-settings .palette-preview{padding:7px 10px}
+  html[data-palette] .grouped-settings .palette-preview{padding:7px 10px}
   .palette-preview span{padding:8px 12px}
 }
 @media(min-width:901px) and (max-width:1160px){
   .app-settings.grouped-settings{grid-template-columns:198px minmax(0,1fr);column-gap:18px}
-  html[data-palette=crimson] .appearance-settings .settings-field{grid-template-columns:minmax(0,1fr)}
+  html[data-palette] .appearance-settings .settings-field{grid-template-columns:minmax(0,1fr)}
 }
+.theme-choice.cinema .theme-sample i:first-child{background:#e2b464}
+.theme-choice.oled .theme-sample i:first-child{background:#97c5ff}
