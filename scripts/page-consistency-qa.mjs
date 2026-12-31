@@ -43,7 +43,7 @@ async function run({origin,folder,show}){
  try{
   await win.loadURL(origin+'/favicon.png');
   const progress={};for(let i=0;i<3;i++){const id=show.videos[i].id;progress['series:'+id]={position:i<2?1440:660,duration:1440,updatedAt:Date.now()+i,completed:i<2,titleKey:'series:'+show.id,videoId:id,episodeLabel:'S2 E'+(i+1),manual:i<2};}
-  const fixture={'hasimio:library':[show],'hasimio:addons':[{'manifest':{id:'offline.fixture',name:'Offline fixture',version:'1.0.0',resources:['catalog','meta'],types:['series'],catalogs:[{type:'series',id:'local',name:'Fixture titles'}]},url:origin+'/fixture-addon/manifest.json',enabled:true}],'hasimio:playback-progress:v1':progress,'hasimio:settings':{appearance:'cinema',preferredQuality:'1080p'}};
+  const fixture={'hasimio:library':[show],'hasimio:addons':[{'manifest':{id:'offline.fixture',name:'Offline fixture',version:'1.0.0',resources:['catalog','meta'],types:['series'],catalogs:[{type:'series',id:'local',name:'Fixture titles'}]},url:origin+'/fixture-addon/manifest.json',enabled:true}],'hasimio:playback-progress:v1':progress,'hasimio:settings':{interfaceTheme:'classic',appearance:'cinema',preferredQuality:'1080p'}};
   await js('localStorage.clear();for(const [k,v] of Object.entries('+JSON.stringify(fixture)+'))localStorage.setItem(k,JSON.stringify(v))');await win.loadURL(origin);await wait('!!document.querySelector(".top-nav")');
   for(const [w,h] of [[1440,900],[1056,708],[390,844]]){
    const mobile=w<761;win.setContentSize(w,h);await sleep(250);
@@ -61,7 +61,7 @@ async function run({origin,folder,show}){
   const change=async(role,v)=>js('(()=>{let el=document.getElementById("hex-'+role+'");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,"'+v+'");el.dispatchEvent(new Event("input",{bubbles:true}))})()');
   await change('selection','#ebc456');await change('hover','#385493');await click('.personal-actions .button.primary');await nav('Live TV',false);await wait('!!document.querySelector(".live-tv-channel-list li.is-selected")');
   assert.equal(await style('.live-tv-channel-list li.is-selected','backgroundColor'),'rgb(235, 196, 86)');await pointer('.live-tv-channel-list li:not(.is-selected)');assert.equal(await style('.live-tv-channel-list li:not(.is-selected)','backgroundColor'),'rgb(56, 84, 147)');
-  await nav('Progress',false);await wait('!!document.querySelector(".progress-categories [aria-pressed=true]")');assert.equal(await style('.progress-categories [aria-pressed=true]','backgroundColor'),'rgb(235, 196, 86)');
+  await nav('Progress',false);await wait('!!document.querySelector(".progress-categories [aria-pressed=true]")');assert.equal(await js('getComputedStyle(document.querySelector(".progress-categories [aria-pressed=true]"),"::after").backgroundColor'),'rgb(235, 196, 86)');
   const focus=await withFocus('.progress-categories button');assert(focus.visible&&focus.outline==='solid'&&parseFloat(focus.width)>=2,'Keyboard focus not visible: '+JSON.stringify(focus));
   await nav('Settings',false);await click('.personal-summary');await click('.personal-actions .button.secondary');await click('.personal-actions .button.primary');assert.equal(await js('document.documentElement.hasAttribute("data-custom-selection")'),false);
   await click('.theme-choice.oled');await nav('Calendar',false);assert.equal(await js('document.documentElement.dataset.appearance'),'oled');await shot('calendar-oled.png');

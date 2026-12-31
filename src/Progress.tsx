@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState,type CSSProperties} from 'react';
-import {BarChart3,Check,ChevronLeft,ChevronRight,CircleCheck,Clapperboard,Clock3,Film,Flame,ListVideo,LoaderCircle,Play,RefreshCw,Search,Tv,X,type LucideIcon} from 'lucide-react';
+import {BarChart3,Check,ArrowDownWideNarrow,CircleCheck,Clapperboard,Clock3,Film,Flame,ListVideo,LoaderCircle,Play,RefreshCw,Search,Tv,X,type LucideIcon} from 'lucide-react';
 import {type Meta} from './media';
 import TVTimeImport from './TVTimeImport';
 import PosterImage,{ArtImage} from './PosterImage';
@@ -9,6 +9,7 @@ import {type ProgressMap} from './playback-progress';
 import {activityCalendar,activityFacts,progressSummary,type ActivityCell,type MediaProgress,type ProgressSummary,type UpNext} from './progress-summary';
 import {matchesTitle} from './english-meta';
 import {formatWatchTime} from './watch-time';
+import PagedCollection from './PagedCollection';
 import './progress.css';
 
 const number=(value:number)=>value.toLocaleString();
@@ -38,19 +39,6 @@ function useWidth<T extends HTMLElement>(){
   },[element]);
   return {ref:setElement,element,width};
 }
-/** Poster grids fill whole rows: the number of columns the grid's CSS gives at its current width. */
-function useColumns(fallback:number){
-  const {ref,element,width}=useWidth<HTMLDivElement>();
-  const [columns,setColumns]=useState(fallback);
-  useEffect(()=>{
-    if(!element||!width)return;
-    const count=getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length;
-    if(count)setColumns(count);
-  },[element,width]);
-  return {ref,columns};
-}
-
-/** The poster, over a plain card with the title for titles without artwork. */
 function Artwork({meta,named=false}:{meta:Meta;named?:boolean}){
   return <span className="progress-artwork"><span className="progress-artwork-fallback" aria-hidden="true"><Film size={22}/>{named&&<b>{meta.name}</b>}</span><PosterImage meta={meta}/></span>;
 }
@@ -62,7 +50,7 @@ function Duration({seconds}:{seconds:number}){
 
 function Hero({summary,stats}:{summary:ProgressSummary;stats:{label:string;value:string;icon:LucideIcon}[]}){
   const last=summary.recent[0];
-  return <section className="progress-hero" aria-label="Your totals">
+  return <section className="progress-hero" aria-label="Your totals" title={last?`Last watched · ${last.meta.name}`:undefined}>
     {last&&<div className="progress-hero-art" aria-hidden="true"><FeatureHorizon meta={last.meta}/><ArtImage sources={[...backdropSources(last.meta),...posterSources(last.meta)]} loading="eager"/></div>}
     <div className="progress-hero-content">
       <article className="progress-stat progress-stat-lead"><span><Clock3 size={16} aria-hidden="true"/>Time watched</span><strong><Duration seconds={summary.watchTime}/></strong></article>
@@ -70,13 +58,12 @@ function Hero({summary,stats}:{summary:ProgressSummary;stats:{label:string;value
         <span><Icon size={16} aria-hidden="true"/>{label}</span><strong>{value}</strong>
       </article>)}</div>
     </div>
-    {last&&<p className="progress-hero-caption"><span>Last watched</span> {last.meta.name}{last.meta.type!=='movie'&&last.label?` · ${last.label}`:''}</p>}
   </section>;
 }
 
-function UpNextCard({item,revealed,onOpen}:{item:UpNext;revealed:boolean;onOpen:(meta:Meta)=>void}){
+function UpNextCard({item,onOpen}:{item:UpNext;onOpen:(meta:Meta)=>void}){
   const status=item.resume!==undefined?<><b>Resume {item.label}</b> · {item.resume}% watched</>:item.airs?<><b>{item.label}</b> · airs {longDate(item.airs)}</>:<><b>{item.fresh?'New':'Next'}: {item.label}</b>{item.video.title&&!/^Episode #?[\d.]+$/i.test(item.video.title)?` · ${item.video.title}`:''}</>;
-  return <button type="button" className={'progress-upnext-card'+(item.airs?' is-upcoming':'')+(revealed?' is-revealed':'')} onClick={()=>onOpen(item.meta)}>
+  return <button type="button" className={'progress-upnext-card'+(item.airs?' is-upcoming':'')} onClick={()=>onOpen(item.meta)}>
     <span className="progress-upnext-art" aria-hidden="true"><Film size={28}/><ArtImage sources={[...backdropSources(item.meta),...posterSources(item.meta)]}/></span>
     <span className="progress-upnext-play" aria-hidden="true"><Play size={18} fill="currentColor"/></span>
     <span className="progress-upnext-text">
@@ -85,19 +72,6 @@ function UpNextCard({item,revealed,onOpen}:{item:UpNext;revealed:boolean;onOpen:
       <span className="progress-upnext-meter"><span className="progress-upnext-track" role="progressbar" aria-label={item.meta.name+' watched'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.percent}><span style={{width:item.percent+'%'}}/></span><span>{item.watched} of {item.total}</span></span>
     </span>
   </button>;
-}
-
-/** One row of cards, as many as fit, with the rest behind Show all. */
-function UpNextSection({items,onOpen}:{items:UpNext[];onOpen:(meta:Meta)=>void}){
-  const {ref,width}=useWidth<HTMLElement>();
-  const perRow=!width?4:width>=2200?6:width>=1440?5:width>=980?4:width>=700?3:width>=500?2:1;
-  // Widen a short row by one column while keeping a lone episode at a readable scale.
-  const columns=items.length<perRow?Math.max(items.length,perRow-1):perRow;
-  const [all,setAll]=useState(false);
-  return <section className="progress-upnext" aria-label="Up next" ref={ref}>
-    <div className="progress-section-heading"><h2>Up next <span>{items.length}</span></h2>{items.length>perRow&&<button type="button" className="progress-more" aria-expanded={all} onClick={()=>setAll(!all)}>{all?'Show less':`Show all ${items.length}`}</button>}</div>
-    <div className="progress-upnext-grid" style={{'--upnext-cols':columns} as CSSProperties}>{(all?items:items.slice(0,perRow)).map((item,index)=><UpNextCard key={item.meta.type+':'+item.meta.id} item={item} revealed={index>=perRow} onOpen={onOpen}/>)}</div>
-  </section>;
 }
 
 function Heatmap({summary}:{summary:ProgressSummary}){
@@ -129,11 +103,11 @@ function Heatmap({summary}:{summary:ProgressSummary}){
   </div>;
 }
 
-function Activity({summary}:{summary:ProgressSummary}){
+function Activity({summary,mode}:{summary:ProgressSummary;mode:'both'|'activity'|'genres'}){
   const facts=useMemo(()=>activityFacts(summary.activity),[summary.activity]);
   const genres=summary.genres.slice(0,5),top=genres[0]?.seconds??0;
-  return <div className={'progress-insights'+(genres.length?'':' is-single')}>
-    <section className="progress-panel progress-activity-panel" aria-label="Activity">
+  return <div className={'progress-insights'+(genres.length&&mode==='both'?'':' is-single')}>
+    {mode!=='genres'&&<section className="progress-panel progress-activity-panel" aria-label="Activity">
       <div className="progress-panel-heading"><h2>Activity</h2><span className="progress-legend" aria-hidden="true">Less<i className="is-level-0"/><i className="is-level-1"/><i className="is-level-2"/><i className="is-level-3"/><i className="is-level-4"/>More</span></div>
       <Heatmap summary={summary}/>
       <dl className="progress-facts">
@@ -141,8 +115,8 @@ function Activity({summary}:{summary:ProgressSummary}){
         <div><dt>Current streak</dt><dd>{facts.currentStreak>1&&<Flame size={18} aria-hidden="true"/>}{plural(facts.currentStreak,'day','days')}</dd></div>
         <div><dt>Longest streak</dt><dd>{plural(facts.longestStreak,'day','days')}</dd></div>
       </dl>
-    </section>
-    {genres.length>0&&<section className="progress-panel progress-genres" aria-label="Top genres">
+    </section>}
+    {mode!=='activity'&&genres.length>0&&<section className="progress-panel progress-genres" aria-label="Top genres">
       <div className="progress-panel-heading"><h2>Top genres</h2><span>By time watched</span></div>
       <ol>{genres.map(item=><li key={item.genre}><span>{item.genre}</span><span className="progress-genre-bar" aria-hidden="true"><span style={{width:Math.max(4,Math.round(item.seconds/top*100))+'%'}}/></span><span>{formatWatchTime(item.seconds)}</span></li>)}</ol>
     </section>}
@@ -159,8 +133,7 @@ function SeriesCard({item,onOpen}:{item:MediaProgress;onOpen:(meta:Meta)=>void})
     </span>
     <span className="progress-row-text">
       <strong>{item.meta.name}</strong>
-      <small>{known?`${number(item.watched)} of ${number(item.total)} episodes`:plural(item.watched,'episode','episodes')+' watched'}{known&&!item.finished&&<span className="progress-row-state">{item.percent}%</span>}</small>
-      {!known&&<span className="progress-unknown">Episode total unavailable</span>}
+      <small><span title={known?undefined:'Episode total unavailable'} className={known?undefined:'progress-unknown'}>{known?<><span className="episode-long">{number(item.watched)} of {number(item.total)} episodes</span><span className="episode-short">{number(item.watched)} / {number(item.total)} ep.</span></>:plural(item.watched,'episode','episodes')+' watched'}</span>{known&&!item.finished&&<span className="progress-row-state">{item.percent}%</span>}</small>
     </span>
   </button>;
 }
@@ -178,38 +151,42 @@ function MovieCard({item,onOpen}:{item:MediaProgress;onOpen:(meta:Meta)=>void}){
     </span>
   </button>;
 }
-function Pagination({label,total,size,page,onPage}:{label:string;total:number;size:number;page:number;onPage:(page:number)=>void}){
-  if(total<=size)return null;
-  const pages=Math.ceil(total/size);
-  return <nav className="progress-pagination" aria-label={`${label} pages`}>
-    <span role="status">{number(page*size+1)}–{number(Math.min((page+1)*size,total))} of {number(total)} {label.toLowerCase()}</span>
-    <div><button type="button" disabled={page===0} onClick={()=>onPage(page-1)} aria-label={`Previous ${label.toLowerCase()} page`}><ChevronLeft size={16}/></button><span>{page+1} / {pages}</span><button type="button" disabled={page+1>=pages} onClick={()=>onPage(page+1)} aria-label={`Next ${label.toLowerCase()} page`}><ChevronRight size={16}/></button></div>
-  </nav>;
-}
-
 export default function Progress({history,titles,onOpen,onDiscover,loading=false,onRefresh,searchQuery,onSearchChange,onImported}:{history:ProgressMap;titles:Meta[];onImported:(titles:Meta[],message:string)=>void;onOpen:(meta:Meta)=>void;onDiscover:()=>void;loading?:boolean;onRefresh?:()=>void;searchQuery?:string;onSearchChange?:(value:string)=>void}){
   const summary=useMemo(()=>progressSummary(history,titles),[history,titles]);
-  const [showActivity,setShowActivity]=useState(false);
+  type Category='TV Series'|'Anime'|'Movies'|'Up next';
+  const [chosen,setView]=useState<Category>();
+  const view:Category=chosen??(summary.series.some(item=>!isAnime(item))?'TV Series':summary.series.length?'Anime':'Movies');
+  const [panel,setPanel]=useState<'titles'|'activity'|'genres'|'recent'>('titles');
+  const {ref:pageRef,width}=useWidth<HTMLElement>();
+  const compactActivity=width>0&&width<=570&&summary.genres.length>0;
+  const [queryInput,setQueryInput]=useState('');
   const [filter,setFilter]=useState('All'),[sort,setSort]=useState('recent');
-  const [category,setCategory]=useState('TV Series');
-  const [localQuery,setQuery]=useState(''),[seriesPage,setSeriesPage]=useState(0),[moviePage,setMoviePage]=useState(0);
-  // Two full rows of posters per page, however many fit across.
-  const seriesGrid=useColumns(6),movieGrid=useColumns(6);
-  const seriesSize=seriesGrid.columns*2,movieSize=movieGrid.columns*2;
-  const query=searchQuery??localQuery;
-  useEffect(()=>{setSeriesPage(0);setMoviePage(0);},[searchQuery]);
+  const query=searchQuery??queryInput;
+  const changeQuery=(value:string)=>{if(onSearchChange)onSearchChange(value);else setQueryInput(value);};
   const search=query.trim().toLocaleLowerCase();
-  const matches=(item:MediaProgress)=>matchesTitle(item.meta,search);
-  const changeQuery=(value:string)=>{if(onSearchChange)onSearchChange(value);else setQuery(value);setSeriesPage(0);setMoviePage(0);};
+  const matches=(item:{meta:Meta})=>matchesTitle(item.meta,search);
   const empty=!summary.seriesStarted&&!summary.moviesWatched&&!summary.recent.length;
-  const unknown=summary.series.filter(item=>!item.total).length;
   const tracked=summary.titlesTracked;
-  const categorySeries=summary.series.filter(item=>category==='Anime'?isAnime(item):!isAnime(item));
-  const shown=categorySeries.filter(item=>matches(item)&&(filter==='All'||(filter==='Finished'?item.finished:!item.finished))).sort((a,b)=>sort==='name'?a.meta.name.localeCompare(b.meta.name):sort==='completion'?b.percent-a.percent:b.lastUpdated-a.lastUpdated);
-  const movieList=[...summary.unfinishedMovies,...summary.movies];
-  const movies=movieList.filter(matches);
-  const currentSeriesPage=Math.min(seriesPage,Math.max(0,Math.ceil(shown.length/seriesSize)-1));
-  const currentMoviePage=Math.min(moviePage,Math.max(0,Math.ceil(movies.length/movieSize)-1));
+  const series=summary.series.filter(matches);
+  const titlesByType={
+    'TV Series':series.filter(item=>!isAnime(item)),
+    'Anime':series.filter(isAnime),
+    'Movies':[...summary.unfinishedMovies,...summary.movies].filter(matches),
+  };
+  const upNext=summary.upNext.filter(matches);
+  const categories=[...Object.keys(titlesByType),'Up next'] as (typeof view)[];
+  const countFor=(key:typeof view)=>key==='Up next'?upNext.length:titlesByType[key].length;
+  // Search every section, including movies, and reveal matches when the current tab has none.
+  const current=search&&!countFor(view)?categories.find(countFor)??view:view;
+  const activePanel=search?'titles':panel==='genres'&&!compactActivity?'activity':panel;
+  const selected=current==='Up next'?[]:titlesByType[current];
+  const unknown=selected.filter(item=>!item.total).length;
+  const shown=selected.filter(item=>filter==='All'||(filter==='Finished'?item.finished:!item.finished))
+    .sort((a,b)=>sort==='name'?a.meta.name.localeCompare(b.meta.name):sort==='completion'?b.percent-a.percent:b.lastUpdated-a.lastUpdated);
+  const movies=current==='Movies';
+  const label=movies?'movies':'series';
+  const viewKey=JSON.stringify([current,filter,sort,search]);
+  const choose=(next:typeof view)=>{setView(next);setFilter('All');};
   const stats=summary.seriesStarted?[
     {label:'Episodes watched',value:number(summary.episodesWatched),icon:Film},
     {label:'Movies watched',value:number(summary.moviesWatched),icon:Clapperboard},
@@ -220,41 +197,76 @@ export default function Progress({history,titles,onOpen,onDiscover,loading=false
     {label:'Movies in progress',value:number(tracked-summary.moviesWatched),icon:Play},
     {label:'Movies watched',value:number(summary.moviesWatched),icon:Clapperboard},
   ];
-  return <section className="progress-page">
+  return <section className="progress-page" ref={pageRef}>
     <div className="progress-header">
       <div className="section-intro"><h1>Progress</h1>{!empty&&<span className="count-label">{plural(tracked,'title','titles')} tracked</span>}</div>
-      {!empty&&!search&&<button type="button" className="button secondary progress-show-activity" aria-expanded={showActivity}
-        aria-controls="viewing-activity" onClick={()=>setShowActivity(!showActivity)}>
-        <BarChart3 size={17}/> {showActivity?'Hide activity':'Activity'}
+      {!empty&&!search&&<button type="button" className="button secondary progress-show-activity" aria-expanded={panel!=='titles'} aria-pressed={panel!=='titles'} aria-label={panel==='titles'?'Activity':'Hide activity'}
+        aria-controls="progress-view" onClick={()=>setPanel(panel==='titles'?'activity':'titles')}>
+        <BarChart3 size={17}/>{panel==='titles'||width<=370?'Activity':'Hide activity'}
       </button>}
       <TVTimeImport onImported={onImported}/>
     </div>
     {empty?<div className="empty-state"><BarChart3 size={38}/><h3>Your watch history starts here</h3><p>Play something or mark episodes and movies as watched to start tracking.</p><button className="button primary" onClick={onDiscover}><Play size={17} fill="currentColor"/> Find something to watch</button></div>:<>
-      {!search&&<Hero summary={summary} stats={stats}/>}
-      <div id="viewing-activity" hidden={!showActivity||!!search}>{showActivity&&!search&&<Activity summary={summary}/>}</div>
+      {!search&&activePanel==='titles'&&<Hero summary={summary} stats={stats}/>}
       {searchQuery===undefined&&<div className="progress-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search tracked titles" placeholder="Search your tracked titles" value={query} onChange={event=>changeQuery(event.target.value)}/>{query&&<button type="button" aria-label="Clear title search" onClick={()=>changeQuery('')}><X size={17}/></button>}</div>}
-      {/* Searching shows matching titles straight away; the overview returns with an empty search. */}
-      {!search&&summary.upNext.length>0&&<UpNextSection items={summary.upNext} onOpen={onOpen}/>}
-      <div className="progress-body">
-        <div className="progress-main">
-          {summary.series.length>0&&<section className="progress-section" aria-label="Series progress">
-            <div className="progress-section-heading"><h2>Series <span>{shown.length}</span></h2>{onRefresh&&<button className="progress-refresh" onClick={onRefresh} disabled={loading} aria-label="Refresh episode totals">{loading?<LoaderCircle size={15} className="spin"/>:<RefreshCw size={15}/>}<span>{loading?'Updating…':'Refresh totals'}</span></button>}</div>
-            <div className="progress-toolbar">
-              <div className="progress-categories" role="group" aria-label="Series category">{['TV Series','Anime'].map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>{setCategory(value);setSeriesPage(0);}}>{value}<span>{summary.series.filter(item=>value==='Anime'?isAnime(item):!isAnime(item)).length}</span></button>)}</div>
-              <div className="progress-filters" role="group" aria-label="Filter series">{['All','Watching','Finished'].map(value=><button type="button" key={value} aria-pressed={filter===value} onClick={()=>{setFilter(value);setSeriesPage(0);}}>{value}<span>{value==='All'?categorySeries.length:value==='Finished'?categorySeries.filter(item=>item.finished).length:categorySeries.filter(item=>!item.finished).length}</span></button>)}</div>
-              <label className="progress-sort"><span className="sr-only">Sort series</span><select aria-label="Sort series" value={sort} onChange={event=>{setSort(event.target.value);setSeriesPage(0);}}><option value="recent">Recent activity</option><option value="name">Title A–Z</option><option value="completion">Most complete</option></select></label>
+      <div id="progress-view">
+        {activePanel==='titles'?<>
+          <div className="progress-toolbar">
+            <div className="progress-categories collection-tabs" role="group" aria-label="Tracked media">
+              {categories.map(key=><button type="button" key={key} aria-pressed={key===current} onClick={()=>choose(key)}>
+                {key}<span>{countFor(key)}</span>
+              </button>)}
             </div>
-            {shown.length?<><div className="progress-list" ref={seriesGrid.ref}>{shown.slice(currentSeriesPage*seriesSize,(currentSeriesPage+1)*seriesSize).map(item=><SeriesCard key={item.meta.type+':'+item.meta.id} item={item} onOpen={onOpen}/>)}</div><Pagination label="Series" total={shown.length} size={seriesSize} page={currentSeriesPage} onPage={setSeriesPage}/></>:<div className="progress-filter-empty">{search?<Search size={22}/>:<Check size={22}/>}<h3>{search?'No matching series':!categorySeries.length?(category==='Anime'?'No tracked anime yet':'No tracked TV series yet'):filter==='Finished'?'No finished series yet':'All caught up'}</h3><p>{search?'Try another title or change the series filter.':!categorySeries.length?'Watch or mark episodes to start tracking this category.':filter==='Finished'?'Series appear here when every listed episode is watched.':'Your tracked series are in the Finished tab.'}</p><button onClick={()=>{setFilter('All');changeQuery('');}}>Show all series</button></div>}
-            {unknown>0&&<p className="progress-note" role="status">{loading?'Loading missing episode totals…':unknown+' '+(unknown===1?'series is':'series are')+' missing episode totals. Completion and episodes left include known totals only.'}</p>}
-          </section>}
-          {movieList.length>0&&<section className="progress-section" aria-label="Movies"><div className="progress-section-heading"><h2>Movies <span>{movies.length}</span></h2></div>{movies.length?<><div className="progress-movies" ref={movieGrid.ref}>{movies.slice(currentMoviePage*movieSize,(currentMoviePage+1)*movieSize).map(item=><MovieCard key={item.meta.type+':'+item.meta.id} item={item} onOpen={onOpen}/>)}</div><Pagination label="Movies" total={movies.length} size={movieSize} page={currentMoviePage} onPage={setMoviePage}/></>:<p className="progress-note" role="status">No movies match your search.</p>}</section>}
-        </div>
-        <details className="progress-activity">
-          <summary>Recent activity <ChevronRight size={17} aria-hidden="true"/></summary>
-          <div className="progress-recent">{summary.recent.map((item,index)=><button className="progress-recent-row" key={item.meta.type+':'+item.meta.id+':'+index} onClick={()=>onOpen(item.meta)}><span className="progress-recent-poster"><Artwork meta={item.meta}/><span className={'progress-recent-mark'+(item.completed?' is-complete':'')} aria-hidden="true">{item.completed?<Check size={12} strokeWidth={3}/>:<Play size={11} fill="currentColor"/>}</span></span><span className="progress-recent-text"><strong>{item.meta.name}</strong><small>{item.label}{!item.completed?' · '+item.percent+'%':''}</small><time dateTime={new Date(item.updatedAt).toISOString()}>{when(item.updatedAt)}</time></span></button>)}</div>
-          <p className="progress-note">Watched titles include their full runtime, including manual marks. Unfinished titles use saved playback progress. A series’ usual episode length is used when an individual runtime is unavailable.</p>
-        </details>
-        {summary.runtimeMissing>0&&<p className="progress-note" role="status">{summary.runtimeMissing} watched {summary.runtimeMissing===1?'item has':'items have'} no runtime available yet and {summary.runtimeMissing===1?'is':'are'} excluded from time watched.</p>}
+            {current!=='Up next'&&<div className="progress-options">
+              <div className="progress-filters" role="group" aria-label={'Filter '+label}>
+                {['All','Watching','Finished'].map(value=><button type="button" key={value} aria-pressed={value===filter} onClick={()=>setFilter(value)}>
+                  {value}<span>{value==='All'?selected.length:selected.filter(item=>item.finished===(value==='Finished')).length}</span>
+                </button>)}
+              </div>
+              <label className="progress-sort">
+                <ArrowDownWideNarrow size={18} aria-hidden="true"/>
+                <select aria-label={'Sort '+label} value={sort} onChange={event=>setSort(event.target.value)}>
+                  <option value="recent">Recent activity</option><option value="name">Title A–Z</option><option value="completion">Most complete</option>
+                </select>
+              </label>
+              {!movies&&onRefresh&&<button className="progress-refresh" disabled={loading} onClick={onRefresh}
+                title="Refresh episode totals" aria-label="Refresh episode totals">
+                {loading?<LoaderCircle className="spin" size={17}/>:<RefreshCw size={17}/>}
+              </button>}
+            </div>}
+          </div>
+          {unknown>0&&<p className="progress-note" role="status">{loading?'Loading missing episode totals…':unknown+' '+(unknown===1?'series is':'series are')+' missing episode totals. Completion uses known totals only.'}</p>}
+          {current==='Up next'&&upNext.length?
+            <PagedCollection wide label="episodes" items={upNext} viewKey={viewKey} className="progress-upnext-grid">
+              {item=><UpNextCard key={item.meta.type+':'+item.meta.id} item={item} onOpen={onOpen}/>}
+            </PagedCollection>
+          :shown.length?
+            <PagedCollection label={label} items={shown} viewKey={viewKey} className={movies?'progress-movies':'progress-list'}>
+              {item=>movies?<MovieCard key={item.meta.id} item={item} onOpen={onOpen}/>:<SeriesCard key={item.meta.type+':'+item.meta.id} item={item} onOpen={onOpen}/>}
+            </PagedCollection>
+          :<div className="progress-filter-empty">
+            {search?<Search size={22}/>:<Check size={22}/>}
+            <h3>{search?'No matching '+label:current==='Up next'?'No upcoming episodes':!selected.length?'No tracked '+current.toLowerCase()+' yet':filter==='Finished'?'No finished '+label+' yet':'All caught up'}</h3>
+            <p>{search?'Try another title or change the filter.':!selected.length?'Watch a title to start tracking it here.':filter==='Finished'?'Completed titles will appear here.':'You’ve finished every title in this view.'}</p>
+            {(search||filter!=='All')&&<button onClick={()=>{setFilter('All');changeQuery('');}}>Clear filters</button>}
+          </div>}
+        </>:<>
+          <div className="progress-panels collection-tabs" role="group" aria-label="Viewing activity">
+            <button type="button" aria-pressed={activePanel==='activity'} onClick={()=>setPanel('activity')}>Overview</button>
+            {compactActivity&&<button type="button" aria-pressed={activePanel==='genres'} onClick={()=>setPanel('genres')}>Genres</button>}
+            <button type="button" aria-pressed={panel==='recent'} onClick={()=>setPanel('recent')}>Recent activity</button>
+          </div>
+          {activePanel!=='recent'?<Activity summary={summary} mode={compactActivity?activePanel:'both'}/>: <div className="progress-history">
+            <PagedCollection items={summary.recent} viewKey="history" label="recent titles" className="progress-recent" list>
+              {item=><button className="progress-recent-row" key={item.meta.type+':'+item.meta.id+':'+item.label+':'+item.updatedAt} onClick={()=>onOpen(item.meta)}>
+                <span className="progress-recent-poster"><Artwork meta={item.meta}/><span className={'progress-recent-mark'+(item.completed?' is-complete':'')} aria-hidden="true">{item.completed?<Check size={12} strokeWidth={3}/>:<Play size={11} fill="currentColor"/>}</span></span>
+                <span className="progress-recent-text"><strong>{item.meta.name}</strong><small>{item.label}{!item.completed?' · '+item.percent+'%':''}</small><time dateTime={new Date(item.updatedAt).toISOString()}>{when(item.updatedAt)}</time></span>
+              </button>}
+            </PagedCollection>
+            <p className="progress-note">Finished titles count their full runtime. Unfinished titles use saved playback time. Missing episode lengths use the series average when available.</p>
+          </div>}
+          {summary.runtimeMissing>0&&<p className="progress-note" role="status">{summary.runtimeMissing} watched {summary.runtimeMissing===1?'title has':'titles have'} no runtime and {summary.runtimeMissing===1?'is':'are'} excluded from watch time.</p>}
+        </>}
       </div>
     </>}
   </section>;

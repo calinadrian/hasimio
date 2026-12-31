@@ -89,6 +89,7 @@ type PickerProps={
 };
 export default function StreamPicker({streams,loading,error,automatic,onPlay,onRetry,onManage,videoId,episodes,kind='movie',expanded,onChooseQuality,recommended}:PickerProps) {
   const preferences=usePlayerSettings();
+  const customColors=preferences.interfaceTheme==='classic'?preferences.customColors:undefined;
   const [checks,setChecks]=useState<Record<string,string>>({});const [checkAttempt,setCheckAttempt]=useState(0);useSyncExternalStore(subscribeTrackChanges,trackRevision);
   const [chosen,setChosen]=useState<Quality>();const [sort,setSort]=useState('seeders');
   const sheet=useRef<HTMLDivElement>(null);
@@ -176,7 +177,7 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
     {error&&engine.state==='ready'&&<QualityWarning error={error} loading={loading} onRetry={onRetry}/>}
   </section>;
   if(!open&&!error&&engine.state==='ready')return null;
-  return <section className="stream-picker source-redesign" data-source-palette={preferences.sourcePalette} data-custom-media={hasColors(preferences.customColors)} data-custom-row={preferences.customColors?.hover||preferences.customColors?.surface?'true':undefined} style={mediaAppearance(preferences.customColors,preferences.sourcePalette)} aria-label="Playback sources">
+  return <section className="stream-picker source-redesign" data-source-palette={preferences.sourcePalette} data-custom-media={hasColors(customColors)} data-custom-row={customColors?.hover||customColors?.surface?'true':undefined} style={mediaAppearance(customColors,preferences.sourcePalette)} aria-label="Playback sources">
     {engine.state!=='ready'&&<EnginePanel engine={engine}/>}
     {episodes||!options.length?
       (episodes||engine.state==='ready'||loading)&&<SourceNotice episodes={episodes} loading={loading} error={error} onRetry={onRetry} onManage={onManage}/>

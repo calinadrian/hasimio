@@ -77,7 +77,8 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const [panel,setPanel]=useState<Panel>(),[visible,setVisible]=useState(true),[activity,setActivity]=useState(0),[focused,setFocused]=useState(false);
   const PanelIcon=panelIcons[panel??'settings'];
   useIdleScrollbar(menuRef,Boolean(panel));
-  const {sourcePalette,customColors}=usePlayerSettings();
+  const {sourcePalette,customColors:classicColors,interfaceTheme}=usePlayerSettings();
+  const customColors=interfaceTheme==='classic'?classicColors:undefined;
   const [pauseOnLoad,setPauseOnLoad]=useState(false);
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[subtitleError,setSubtitleError]=useState(''),[retry,setRetry]=useState(0);
   const [automaticSubtitle,setAutomaticSubtitle]=useState<SubtitleFile&{selectionKey:string}>(),[captions,setCaptions]=useState<CaptionSettings>(()=>captionSettings());

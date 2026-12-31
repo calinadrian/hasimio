@@ -1,3 +1,4 @@
+import {validPalette,type InterfacePalette} from './interface-palette';
 import {validColors,type CustomColors} from './custom-colors';
 import {profileStorage} from './profile-storage';
 export const preferredQualities=['Auto','SD','720p','1080p','2K','4K'] as const;
@@ -20,9 +21,11 @@ export const captionPresets:{id:string;label:string;style:CaptionStyle}[]=[
 export const captionColors=['#ffffff','#fff8e7','#ffe14d','#7fe3ff','#a8ff9e','#ffb3c7'];
 export type SourcePalette='graphite'|'mineral';
 export type PanelCorners='square'|'rounded';
-export type PlayerSettings={panelCorners:PanelCorners;customColors?:CustomColors;appearance:'cinema'|'oled';sourcePalette:SourcePalette;volume:number;muted:boolean;rate:number;captionSize:number;captionDelay:number;captionPosition:number;audioLanguage:string;subtitleLanguage:string;autoSubtitles:boolean;autoPlayNext:boolean;directPlay:boolean;showWatchedInDiscover:boolean;preferredQuality:PreferredQuality;movieQuality?:PreferredQuality;seriesQuality?:PreferredQuality;animeQuality?:PreferredQuality}&CaptionStyle;
+export type PlayerSettings={interfaceTheme?:'crimson'|'classic';interfacePalette?:InterfacePalette;panelCorners:PanelCorners;customColors?:CustomColors;appearance:'cinema'|'oled';sourcePalette:SourcePalette;volume:number;muted:boolean;rate:number;captionSize:number;captionDelay:number;captionPosition:number;audioLanguage:string;subtitleLanguage:string;autoSubtitles:boolean;autoPlayNext:boolean;directPlay:boolean;showWatchedInDiscover:boolean;preferredQuality:PreferredQuality;movieQuality?:PreferredQuality;seriesQuality?:PreferredQuality;animeQuality?:PreferredQuality}&CaptionStyle;
 export const defaultSettings:PlayerSettings={panelCorners:'rounded',appearance:'oled',sourcePalette:'graphite',volume:0.8,muted:false,rate:1,captionSize:100,captionDelay:0,captionPosition:8,audioLanguage:'',subtitleLanguage:'eng',autoSubtitles:true,autoPlayNext:true,directPlay:true,showWatchedInDiscover:false,preferredQuality:'Auto',...captionPresets[0].style};
 export function validSetting(key:string,value:unknown){
+  if(key==='interfaceTheme')return value==='crimson'||value==='classic';
+  if(key==='interfacePalette')return validPalette(value);
   if(key==='appearance')return value==='cinema'||value==='oled';
   if(key==='panelCorners')return value==='square'||value==='rounded';
   if(key==='customColors')return validColors(value);

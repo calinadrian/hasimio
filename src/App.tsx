@@ -38,9 +38,10 @@ import ProgressiveList from './ProgressiveList';
 import {freshPicks,recentlyWatched,similarSource,similarTitles} from './recommendations';
 import {BrowseControls,BrowseEmpty,DesktopBrowseHeading,DesktopBrowseTools,SearchBox,type LibrarySort,type LibraryStatus} from './BrowseControls';
 import {useCardSize} from './card-size';
+import PagedCollection from './PagedCollection';
 import {deviceSync,useDeviceSync} from './device-sync';
 import {isWebOS} from './webos/platform';
-import {isAndroid,isAndroidArm32} from './android/platform';
+import {isAndroid,isAndroidArm32,isAndroidTV} from './android/platform';
 import TVStoragePanel from './webos/StoragePanel';
 import MobileNavigation from './android/MobileNavigation';
 import DetailDialog, {type BrowseRowState, type DetailDialogHandle} from './DetailDialog';
@@ -53,6 +54,8 @@ import './ui-page-consistency.css';
 import './panel-corners.css';
 import './desktop.css';
 import {ink} from './custom-colors';
+import {paletteDefaults,paletteTokens} from './interface-palette';
+import './interface-palette.css';
 
 import {useAddons,useLibrary} from './use-saved-list';
 
@@ -104,14 +107,24 @@ export default function App() {
   },[preferences.appearance]);
   React.useLayoutEffect(()=>{
     const root=document.documentElement;
+    const crimson=preferences.interfaceTheme!=='classic';
+    const tokens=paletteTokens(preferences.interfacePalette??paletteDefaults);
+    if(crimson){
+      root.dataset.palette='crimson';
+      for(const [key,value] of Object.entries(tokens))root.style.setProperty(key,value);
+    }
     const set=(role:'selection'|'hover',value?:string)=>{
       const flag=role==='selection'?'data-custom-selection':'data-custom-hover',token=role==='selection'?'--user-select':'--user-hover';
       if(value){root.setAttribute(flag,'true');root.style.setProperty(token,value);root.style.setProperty(token+'-ink',ink(value));}
       else{root.removeAttribute(flag);root.style.removeProperty(token);root.style.removeProperty(token+'-ink');}
     };
-    set('selection',preferences.customColors?.selection);set('hover',preferences.customColors?.hover);
-    return ()=>{set('selection');set('hover');};
-  },[preferences.customColors?.selection,preferences.customColors?.hover]);
+    if(!crimson){set('selection',preferences.customColors?.selection);set('hover',preferences.customColors?.hover);}
+    return ()=>{
+      delete root.dataset.palette;
+      for(const key of Object.keys(tokens))root.style.removeProperty(key);
+      set('selection');set('hover');
+    };
+  },[preferences.interfaceTheme,preferences.interfacePalette,preferences.customColors?.selection,preferences.customColors?.hover]);
   const progressVersion=useSyncExternalStore(subscribeProgress,progressSnapshot);
   const storedHistory=useMemo(()=>playbackHistory(progressVersion),[progressVersion]);
   useEffect(()=>{upgradeCreditsBookmarks();deviceSync.start();},[]);
@@ -128,6 +141,8 @@ export default function App() {
   const morePending=useRef(new Set<string>());
   const [progressQuery,setProgressQuery]=useState('');
   const [achievementsQuery,setAchievementsQuery]=useState('');
+  const [resumeOnly,setResumeOnly]=useState(false);
+  const libraryPosition=useRef({key:'',offset:0});
   const [librarySort,setLibrarySort]=useState<LibrarySort>('added');
   const [libraryStatus,setLibraryStatus]=useState<LibraryStatus>('all');
   const [page,setPage] = useState(()=>location.hash.startsWith('#sync-link=')||/^\/connect(?:\.html)?\/?$/.test(location.pathname)?'Sync devices':'Discover'); const [query,setQuery] = useState(''); const [filter,setFilter] = useState('All'); const [genre,setGenre] = useState('All genres');
@@ -274,7 +289,7 @@ export default function App() {
     setFilter('All');
     setGenre('All genres');
     setQuery('');
-    if(page==='Library')setLibraryStatus('all');
+    if(page==='Library'){setLibraryStatus('all');setResumeOnly(false);}
     window.scrollTo({top:0,behavior:'instant'});
   }
   function closeKeyboard() {setTvKeyboard(false);requestAnimationFrame(()=>{const typed=page==='Progress'?progressQuery:page==='Achievements'?achievementsQuery:query;(typed.trim()?document.querySelector<HTMLElement>('.page-content .poster-card')??document.querySelector<HTMLElement>('.page-content button'):document.querySelector<HTMLElement>('nav button.active'))?.focus();});}
@@ -470,8 +485,9 @@ export default function App() {
     // Metadata writes do not restart this batch; identity changes and explicit retries do.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[lookupRuntimes,addons,progressLookupKey,progressKnownKey,progressRefresh]);
-  const continueItems = useMemo(() => continueWatching(history,knownTitles,20,hiddenContinue),[history,knownTitles,hiddenContinue]);
-  const continueRow = useMemo(() => query.trim() || (page==='Library'&&libraryStatus!=='all') ? [] : [{title:'Continue watching',key:'continue',items:page === 'Library' ? continueItems.filter(saved) : continueItems}].filter(row => row.items.length),[query,page,continueItems,saved,libraryStatus]);
+  const fittedLibrary=page==='Library'&&!isWebOS&&!isAndroidTV;
+  const continueItems = useMemo(() => continueWatching(history,knownTitles,fittedLibrary?knownTitles.length:20,hiddenContinue),[history,knownTitles,hiddenContinue,fittedLibrary]);
+  const continueRow = useMemo(() => query.trim() || (page==='Library'&&!fittedLibrary&&libraryStatus!=='all') ? [] : [{title:'Continue watching',key:'continue',items:page === 'Library' ? continueItems.filter(saved) : continueItems}].filter(row => row.items.length),[query,page,continueItems,saved,libraryStatus,fittedLibrary]);
   const watchLaterRow = useMemo(() => {
     if (query.trim() || page !== 'Discover' || !library.length) return [];
     const items = [...library].reverse().filter(meta => !continueItems.some(c => sameTitle(c,meta)) && (preferences.showWatchedInDiscover || !isFinishedProgress(cardProgress(meta))));
@@ -608,7 +624,7 @@ export default function App() {
   const topShown = !collectionRow && shownRows.some(({row}) => row.key === 'top');
   const manageExtensions = useCallback(() => setPage('Extensions'),[]);
   const navigate = (name:string) => {
-    if(!navigating && name===page && (page==='Discover'||page==='Library') && (collectionKey||query||filter!=='All'||genre!=='All genres'||(page==='Library'&&libraryStatus!=='all'))){resetBrowse();return;}
+    if(!navigating && name===page && (page==='Discover'||page==='Library') && (collectionKey||query||filter!=='All'||genre!=='All genres'||(page==='Library'&&(libraryStatus!=='all'||resumeOnly)))){resetBrowse();return;}
     if (!navigating && name === page && !collectionKey && !query && !progressQuery && !achievementsQuery && filter === 'All' && genre === 'All genres') {
       window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
       return;
@@ -619,9 +635,13 @@ export default function App() {
       if(page==='Library')delete visibleCounts.current.libraryGrid;
     }
     startNavigation(()=>{
-      setPage(name);setCollectionKey(undefined);setQuery('');setProgressQuery('');setAchievementsQuery('');setFilter('All');setGenre('All genres');setLibraryStatus('all');
+      setPage(name);setResumeOnly(false);setCollectionKey(undefined);setQuery('');setProgressQuery('');setAchievementsQuery('');setFilter('All');setGenre('All genres');setLibraryStatus('all');
     });
   };
+  const collection=shownRows.find(item=>item.row.key==='library')?.items??[];
+  const toResume=shownRows.find(item=>item.row.key==='continue')?.items??[];
+  const resuming=resumeOnly&&toResume.length>0;
+  const libraryView=resuming?toResume:collection;
   const browseTools={
     query:query.trim(),filter,genre,genres:allGenres,loading,
     onFilter:(name:string)=>{setCollectionKey(undefined);setFilter(name);window.scrollTo({top:0,behavior:'instant'});},
@@ -629,7 +649,8 @@ export default function App() {
     cardSize:topNavigation?cardSize:undefined,onRefresh:()=>setRefresh(n=>n+1),
     library:page==='Library'?{
       count:library.length,sort:librarySort,status:libraryStatus,
-      onSort:setLibrarySort,onStatus:setLibraryStatus,onExport:exportFile,onImport:importFile,
+      resumeCount:fittedLibrary?toResume.length:0,resuming,onResume:()=>{setLibraryStatus('all');setResumeOnly(!resuming);},
+      onSort:setLibrarySort,onStatus:(status:LibraryStatus)=>{setResumeOnly(false);setLibraryStatus(status);},onExport:exportFile,onImport:importFile,
     }:undefined,
   };
   return <div className={`app-shell${topNavigation ? ' top-nav-layout' : ''}${billboard ? ' has-billboard' : ''}${desktop?' desktop-layout':''}${desktop&&collapsed?' rail-compact':''}`}><DesktopTitleBar/>
@@ -647,7 +668,7 @@ export default function App() {
     </header>
     {billboard && heroElement}
     <div className={`page-content${billboard ? ' after-billboard' : ''}`}>
-      {page!=='Settings'&&page!=='Extensions'&&page!=='Calendar'&&<UpdateBanner state={update}/>}
+      {page!=='Settings'&&page!=='Extensions'&&page!=='Calendar'&&page!=='Progress'&&page!=='Library'&&<UpdateBanner state={update}/>}
       {libraryIssue&&<div role="alert" className="storage-warning">{libraryIssue}{retryLibrary&&<button className="button secondary" onClick={retryLibrary}>Retry</button>}</div>}
       {addonsIssue&&<div role="alert" className="storage-warning">{addonsIssue}{retryAddons&&<button className="button secondary" onClick={retryAddons}>Retry</button>}</div>}
       {isWebOS && tvKeyboard && searchPage && <SearchKeyboard value={page==='Progress'?progressQuery:page==='Achievements'?achievementsQuery:query} onChange={changeSearch} onDone={closeKeyboard}/>}
@@ -659,7 +680,27 @@ export default function App() {
       {/* Actors follow the best title matches; once the search settles with no such row (an actor's name, say), they lead.
           Until then they wait, so they never show first and then jump below Top results as it lands. */}
       {page==='Discover'&&query.trim()&&!topShown&&!loading&&settledQuery===query.trim()&&<ActorSearch query={query.trim()} onSelect={openActor}/>}
-      <ProgressiveList key={page+':'+(collectionKey??'')+':'+filter+':'+genre+':'+!!query.trim()} items={shownRows} step={3} label="Show more shelves"
+      {fittedLibrary?<section className="library-workspace" aria-label="Saved titles">
+        {desktop&&library.length>0&&<div className="collection-tools">
+          <div className="collection-tabs" role="group" aria-label="Watch status">
+            {([['all','All saved'],['watching','Watching'],['unstarted','Not started'],['finished','Finished']] as const).map(([id,label])=>
+              <button type="button" key={id} aria-pressed={!resuming&&libraryStatus===id} onClick={()=>browseTools.library?.onStatus(id)}>{label}</button>)}
+          </div>
+          {resuming?<span className="library-resuming">Last watched first</span>:
+            <select aria-label="Library order" value={librarySort} onChange={event=>setLibrarySort(event.target.value as LibrarySort)}>
+              <option value="added">Recently added</option><option value="watched">Last watched</option>
+              <option value="name">Title A–Z</option><option value="year">Release year</option>
+            </select>}
+        </div>}
+        {libraryView.length>0?<PagedCollection items={libraryView} position={libraryPosition.current} size={cardSize} wide={resuming}
+          label="titles" className="shelf-grid" viewKey={JSON.stringify([resuming,query,filter,genre,librarySort,libraryStatus])}>
+          {meta=>resuming
+            ?<WideCard key={meta.type+':'+meta.id} meta={meta} saved plays={preferences.directPlay} progress={cardProgress(meta)} still={episodeStill(meta)}
+              onClick={()=>detailRef.current?.open(meta,{rowKey:'continue',play:preferences.directPlay})} {...cardActions('continue',meta)}/>
+            :<Poster key={meta.type+':'+meta.id} meta={meta} saved hideSavedMark progress={cardProgress(meta)}
+              onClick={()=>detailRef.current?.open(meta,{rowKey:'library'})} {...cardActions('library',meta)}/>}
+        </PagedCollection>:<BrowseEmpty emptyLibrary={!library.length} failed={false} onDiscover={()=>navigate('Discover')} onReset={resetBrowse} onRetry={()=>setRefresh(n=>n+1)}/>}
+      </section>:<ProgressiveList key={page+':'+(collectionKey??'')+':'+filter+':'+genre+':'+!!query.trim()} items={shownRows} step={3} label="Show more shelves"
         initial={!query&&!collectionKey&&filter==='All'?visibleCounts.current[page]:0}
         onExpand={count=>{if(!query&&!collectionKey&&filter==='All')visibleCounts.current[page]=count;}}>
       {({row,ranked,items},index,shown) => {
@@ -675,8 +716,8 @@ export default function App() {
             : <Poster key={meta.type+':'+meta.id} rank={ranked ? index+1 : undefined} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} hideSavedMark={row.key === 'library' || row.key === 'watch-later'} plays={row.key === 'continue' && preferences.directPlay} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>)}
         </MediaShelf>{row.key === 'top' && page === 'Discover' && !collectionRow && <ActorSearch query={query.trim()} onSelect={openActor}/>}</React.Fragment>;
       }}
-      </ProgressiveList>
-      {(page==='Library'||!loading)&&!shownRows.length&&!(showHero&&featured)&&<BrowseEmpty
+      </ProgressiveList>}
+      {!fittedLibrary&&(page==='Library'||!loading)&&!shownRows.length&&!(showHero&&featured)&&<BrowseEmpty
         emptyLibrary={page==='Library'&&!library.length} failed={page==='Discover'&&!!catalogError}
         onDiscover={()=>navigate('Discover')} onReset={resetBrowse} onRetry={()=>setRefresh(n=>n+1)}/>}
       </>}

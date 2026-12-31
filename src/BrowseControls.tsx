@@ -13,6 +13,9 @@ const types=[
 export type LibraryStatus='all'|'watching'|'unstarted'|'finished';
 export type LibrarySort='added'|'watched'|'name'|'year';
 type LibraryOptions={
+  resumeCount?:number;
+  resuming?:boolean;
+  onResume?:()=>void;
   count:number;
   status:LibraryStatus;
   sort:LibrarySort;
@@ -49,6 +52,10 @@ function LibraryHeader({library}:{library:LibraryOptions}){
   return <div className="section-intro library-header">
     <div><h1>Library</h1><span className="count-label">{library.count} saved {library.count===1?'title':'titles'}</span></div>
     <div className="library-actions">
+      {!!library.resumeCount&&<button type="button" className="button secondary resume-library" aria-pressed={library.resuming}
+        onClick={library.onResume} aria-label="Continue watching" title="Continue watching">
+        <Clapperboard size={17} aria-hidden="true"/><span>Continue watching</span><small>{library.resumeCount}</small>
+      </button>}
       <button className="button secondary" onClick={()=>file.current?.click()} title="Import library" aria-label="Import library">
         <Upload size={17} aria-hidden="true"/><span>Import</span>
       </button>
@@ -113,14 +120,6 @@ export function DesktopBrowseTools({query,filter,onFilter,genre,genres,onGenre,l
           {genre!=='All genres'&&!genres.includes(genre)&&<option>{genre}</option>}
           {genres.map(name=><option key={name}>{name}</option>)}
         </select></label>
-        {library&&<>
-          <label>Watch status<select aria-label="Filter by watch status" value={library.status} onChange={event=>library.onStatus(event.target.value as LibraryStatus)}>
-            <option value="all">Any status</option><option value="watching">Watching</option><option value="unstarted">Not started</option><option value="finished">Finished</option>
-          </select></label>
-          <label>Sort by<select aria-label="Sort library" value={library.sort} onChange={event=>library.onSort(event.target.value as LibrarySort)}>
-            <option value="added">Recently added</option><option value="watched">Last watched</option><option value="name">Title A–Z</option><option value="year">Release year</option>
-          </select></label>
-        </>}
         {changed&&<button className="view-reset" onClick={()=>{
           onGenre('All genres');library?.onSort('added');library?.onStatus('all');
           trigger.current?.focus();setOpen(false);
@@ -135,10 +134,8 @@ export function DesktopBrowseTools({query,filter,onFilter,genre,genres,onGenre,l
 export function DesktopBrowseHeading({library,query,genre,onGenre}:Props){
   return <>
     {library?<LibraryHeader library={library}/>:query&&<div className="section-intro results-header"><h1>Results for “{query}”</h1></div>}
-    {(genre!=='All genres'||library&&(library.status!=='all'||library.sort!=='added'))&&<div className="active-browse-filters">
+    {genre!=='All genres'&&<div className="active-browse-filters">
       {genre!=='All genres'&&<button onClick={()=>onGenre('All genres')} aria-label={'Remove '+genre+' filter'}>{genre}<X size={15}/></button>}
-      {library&&library.status!=='all'&&<button onClick={()=>library.onStatus('all')}>{{watching:'Watching',unstarted:'Not started',finished:'Finished'}[library.status]}<X size={15}/></button>}
-      {library&&library.sort!=='added'&&<button onClick={()=>library.onSort('added')} aria-label="Reset sorting to recently added">Sorted by {{watched:'last watched',name:'title',year:'release year'}[library.sort]}<X size={15}/></button>}
     </div>}
   </>;
 }
@@ -146,6 +143,7 @@ export function DesktopBrowseHeading({library,query,genre,onGenre}:Props){
 export function BrowseControls({library,query,filter,onFilter,genre,genres,onGenre,loading,onRefresh,cardSize}:Props){
   const [expanded,setExpanded]=useState(false);
   const active=genre!=='All genres'||!!library&&(library.status!=='all'||library.sort!=='added');
+  useEffect(()=>{if(!active)setExpanded(false);},[active]);
   return <>
     {library?<LibraryHeader library={library}/>:query&&<div className="section-intro results-header"><h1>Results for “{query}”</h1></div>}
     <div className={'filter-bar browse-tools'+(library?' library-filter-bar':'')}>

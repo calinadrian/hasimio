@@ -282,6 +282,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const liveSwarm=useLiveSeeders(streams,liveCounts&&!!selected);
   // Movies, series and anime can each have their own preferred quality (Settings > Playback).
   const qualityFor=qualityKind(selected);
+  const customColors=preferences.interfaceTheme==='classic'?preferences.customColors:undefined;
   const sourcePreferences=useMemo(()=>({...preferences,preferredQuality:preferredQualityFor(preferences,qualityFor)}),[preferences,qualityFor]);
   const rankedSources=useMemo(()=>rankSources(liveCounts?withLiveSeeders(streams,liveSwarm.counts):streams,sourcePreferences,videoId),[streams,sourcePreferences,videoId,trackCacheRevision,liveSwarm.counts,liveCounts]);
   const quickSource=rankedSources[0];
@@ -530,7 +531,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
       if(playing||queuedEpisode||starting||sourceSheetActive)return;
         e.currentTarget.classList.toggle('scrolled',e.currentTarget.scrollTop>=actionThreshold.current);
     }}
-    style={sourceSheetActive?mediaAppearance(preferences.customColors,preferences.sourcePalette):titleSurface&&preferences.customColors?mediaAppearance({...preferences.customColors.selection?{selection:preferences.customColors.selection}:{},...preferences.customColors.hover?{hover:preferences.customColors.hover}:{}},preferences.sourcePalette):undefined} data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${selected?.type==='movie'?' movie-detail':''}${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
+    style={sourceSheetActive?mediaAppearance(customColors,preferences.sourcePalette):titleSurface&&customColors?mediaAppearance({...customColors.selection?{selection:customColors.selection}:{},...customColors.hover?{hover:customColors.hover}:{}},preferences.sourcePalette):undefined} data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${selected?.type==='movie'?' movie-detail':''}${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
     {selected&&<>
       {!playing&&!queuedEpisode&&!starting&&<div className="dialog-bar">
         {sourceSheetActive&&<button type="button" className="source-title-back" onClick={()=>setSourcesOpen(false)}><ArrowLeft size={18}/> Title details</button>}

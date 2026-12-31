@@ -121,6 +121,7 @@ try{
   await fit('.app-settings');
   await button('Library').click();
   await page.locator('.library-header').waitFor();
+  await items.nth(2).waitFor();
   assert.equal(await items.count(),3);
   assert.equal(await page.evaluate(()=>localStorage.getItem('hasimio:watch-later')),null);
   await button('Filters and display').click();
@@ -131,15 +132,17 @@ try{
   await fit('.browse-tools');
   await page.getByLabel('Filter by genre').selectOption('Adventure');
   await button('Clear search and filters').click();
+  await items.nth(2).waitFor();
   assert.equal(await items.count(),3);
   await field.fill('No matches');
   await page.locator('.browse-empty').waitFor();
   await field.press('Escape');
   assert.equal(await field.inputValue(),'');
+  await items.nth(2).waitFor();
   assert.equal(await items.count(),3);
   await mobile(1440);
+  await page.getByLabel('Library order').selectOption('year');
   await button('Filters and display').click();
-  await page.getByLabel('Sort library').selectOption('year');
   await button('Reset filters and sorting').click();
   assert.equal(await button('Filters and display').getAttribute('aria-expanded'),'false');
   assert.equal(await page.locator('.active-browse-filters').count(),0);
@@ -153,6 +156,7 @@ try{
   await page.getByRole('menuitemcheckbox',{name:'Remove from library'}).click();
   assert.equal(await items.count(),2);
   await button('Undo').click();
+  await items.nth(2).waitFor();
   assert.equal(await items.count(),3);
   console.log('PASS profile menu, featured navigation, playback settings, mobile filters, search, poster menu, Undo and saved-list migration');
 
@@ -215,7 +219,7 @@ try{
   assert.equal(await page.evaluate(()=>localStorage.getItem('hasimio:library')),'damaged');
   console.log('PASS failed write, migration retry and unreadable library protection');
 
-  // Verify progressive rendering and tab return with a large saved collection.
+  // Verify fitted grids and tab return with a large saved collection.
   await page.evaluate(()=>{
     const titles=Array.from({length:620},(_,i)=>({
       id:'open:long-'+i,name:'Library entry '+i,type:'movie',runtime:'100 min',metadataFetchedAt:Date.now(),
@@ -229,15 +233,32 @@ try{
   await page.reload();
   await button('Library').click();
   await items.first().waitFor();
-  const initial=await items.count();
-  assert(initial<100,'Expected progressive library rendering');
-  await page.evaluate(()=>window.scrollTo(0,1700));
-  await page.waitForFunction(()=>window.scrollY===1700);
+  const checkPages=async()=>{
+    for(const [width,height] of [[900,600],[1280,720],[1366,768],[1920,1080],[390,844],[320,760]]){
+      await page.setViewportSize({width,height});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      await fit('.collection-grid');
+      await fit('.collection-pager');
+      assert(await page.evaluate(()=>{
+        const grid=document.querySelector('.collection-grid'),pager=document.querySelector('.collection-pager');
+        return grid.childElementCount>0&&grid.childElementCount<100&&grid.scrollHeight<=grid.clientHeight+1&&
+          pager.getBoundingClientRect().bottom<=innerHeight&&document.documentElement.scrollHeight<=innerHeight+1;
+      }),'Titles and controls must fit '+width+'x'+height);
+    }
+    await mobile(1440);
+  };
+  await checkPages();
+  await button('Next titles page').click();
+  await page.locator('.collection-pager [aria-current=page]').filter({hasText:/^2$/}).waitFor();
+  const secondPage=await items.first().innerText();
   await button('Progress').click();
-  await page.locator('.progress-hero').waitFor();
+  await page.locator('.progress-movie').first().waitFor();
+  await checkPages();
   await button('Library').click();
-  await page.waitForFunction(()=>window.scrollY===1700);
-  console.log('PASS 620 titles, '+initial+' initially rendered, Progress tab and restored Library scroll');
+  await items.first().waitFor();
+  assert.equal(await page.locator('.collection-pager [aria-current=page]').innerText(),'2');
+  assert.equal(await items.first().innerText(),secondPage);
+  console.log('PASS 620 titles, paired viewport-sized grids, restored Library page');
   // Exercise the extra 32px of Windows chrome and the native updater with isolated data.
   await page.addInitScript(()=>{
     let publish;
@@ -288,6 +309,29 @@ try{
   await page.locator('.extension-group').first().waitFor();
   assert.equal(await page.locator('.update-panel,.engine-panel').count(),0);
   await button('Settings').click();
+  const palette=['#b5122a','#111111','#f5f0e6','#343434','#800020'];
+  const inputs=page.locator('.palette-field input[type=text]');
+  const readColors=async()=>{await inputs.first().waitFor();return inputs.evaluateAll(els=>els.map(el=>el.value));};
+  assert.deepEqual(await readColors(),palette);
+  await inputs.first().fill('oops');
+  assert(await button('Apply colors').isDisabled());
+  const custom=['#3377ee','#081725','#e1e4ff','#242942','#353973'];
+  for(const [i,color] of custom.entries())await inputs.nth(i).fill(color);
+  const cssColor=name=>page.evaluate(token=>getComputedStyle(document.documentElement).getPropertyValue(token).trim(),name);
+  assert.equal(await cssColor('--brand-accent'),palette[0]);
+  await button('Apply colors').click();
+  assert.equal(await cssColor('--brand-accent'),custom[0]);
+  await page.reload();
+  await button('Settings').click();
+  assert.deepEqual(await readColors(),custom);
+  await page.locator('.theme-choice.cinema').click();
+  assert.equal(await cssColor('--brand-accent'),'');
+  await page.locator('.theme-choice.crimson').click();
+  assert.deepEqual(await readColors(),custom);
+  await button('Restore defaults').click();
+  await button('Apply colors').click();
+  assert.equal(await cssColor('--brand-hover'),palette[4]);
+  console.log('PASS five-color editing, invalid input, preview, persistence, theme change and reset');
   await button('Updates').click();
   await button('Check for updates').click();
   await page.getByText('You have the latest version.').waitFor();

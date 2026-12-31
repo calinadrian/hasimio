@@ -8,7 +8,12 @@ export default function TVTimeImport({onImported}:{onImported:(titles:Meta[],mes
   const input=useRef<HTMLInputElement>(null),controller=useRef<AbortController|undefined>(undefined);
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[matches,setMatches]=useState<TVTimeMatch[]>([]),[skipped,setSkipped]=useState(0),[error,setError]=useState('');
   useEffect(()=>()=>controller.current?.abort(),[]);
-  function close(){controller.current?.abort();setBusy(false);setOpen(false);}
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const el=dialog.current;
+    if(open&&el&&!el.open)el.showModal();
+  },[open]);
+  function close(){dialog.current?.close();controller.current?.abort();setBusy(false);setOpen(false);}
   async function read(file?:File){
     if(!file)return;
     controller.current?.abort();const abort=new AbortController();controller.current=abort;
@@ -33,9 +38,9 @@ export default function TVTimeImport({onImported}:{onImported:(titles:Meta[],mes
     }catch(reason){setError(reason instanceof Error?reason.message:'Could not save watch history.');}
   }
   return <div className="tvtime-import">
-    <button className="button secondary" onClick={()=>input.current?.click()} disabled={busy}><Upload size={16}/> Import TV Time ZIP</button>
+    <button className="button secondary" title="Import TV Time ZIP" aria-label="Import TV Time ZIP" onClick={()=>input.current?.click()} disabled={busy}><Upload size={16}/> Import TV Time ZIP</button>
     <input ref={input} type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden aria-label="Import TV Time ZIP" onChange={event=>{void read(event.target.files?.[0]);event.currentTarget.value='';}}/>
-    {open&&<section className="tvtime-preview" aria-label="TV Time import preview" aria-busy={busy}>
+    {open&&<dialog ref={dialog} onCancel={close} className="tvtime-preview" aria-label="TV Time import preview" aria-busy={busy}>
       <div className="progress-section-heading"><h2>Import TV Time progress</h2><button className="icon-button" onClick={close} aria-label="Cancel TV Time import"><X size={18}/></button></div>
       <p>Choose your TV Time personal-data ZIP. Only watched episodes are imported; your existing progress is preserved. The ZIP stays on this device. Show IDs are matched using <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer">TVmaze</a>.</p>
       <p role="status">{busy&&<LoaderCircle className="spin" size={16}/>} {status}</p>
@@ -46,6 +51,6 @@ export default function TVTimeImport({onImported}:{onImported:(titles:Meta[],mes
         <details><summary>Review {matches.length} shows</summary><div className="tvtime-show-list">{matches.map((item,index)=><div className="tvtime-show" key={item.show.tvdb}><span><strong>{item.show.name}</strong><small>{item.show.episodes.length} {item.show.episodes.length===1?'episode':'episodes'} · {item.meta?`Matched: ${item.meta.name}`:item.error}</small></span><label><span className="tvtime-id-label">IMDb ID</span><input aria-label={`IMDb ID for ${item.show.name}`} placeholder="tt1234567" value={item.meta?.id??''} onChange={event=>{const id=event.target.value.trim();setMatches(previous=>previous.map((entry,i)=>i===index?{...entry,meta:id?{id,type:'series',name:entry.show.name,metadataPartial:true}:undefined}:entry));}} aria-invalid={!!item.meta&&!/^tt\d+$/.test(item.meta.id)}/></label></div>)}</div></details>
         <button className="button primary" disabled={!Object.keys(preview.history).length} onClick={apply}>Import watched progress</button>
       </>}
-    </section>}
+    </dialog>}
   </div>;
 }

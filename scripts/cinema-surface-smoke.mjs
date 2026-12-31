@@ -225,7 +225,7 @@ async function run({origin,folder,show,addon}){
  try{
   await win.loadURL(origin+'/favicon.png');
   const progress={};for(let i=0;i<3;i++){const video=show.videos[i],id=video.id;progress['series:'+id]={position:i<2?1440:660,duration:1440,updatedAt:Date.now()+i,completed:i<2,titleKey:'series:'+show.id,videoId:id,episodeLabel:'S2 · E'+(i+1),manual:i<2};}
-  const fixtureData={'hasimio:library':[show],'hasimio:addons':[addon],'hasimio:playback-progress:v1':progress,'hasimio:settings':{appearance:'cinema',preferredQuality:'1080p'}};
+  const fixtureData={'hasimio:library':[show],'hasimio:addons':[addon],'hasimio:playback-progress:v1':progress,'hasimio:settings':{interfaceTheme:'classic',appearance:'cinema',preferredQuality:'1080p'}};
   await js('localStorage.clear();for(const [k,v] of Object.entries('+JSON.stringify(fixtureData)+'))localStorage.setItem(k,JSON.stringify(v))');
   if(process.env.HASIMIO_COLORS_QA==='1'){await reviewColors({origin,win,js,wait,click,byText,style,shot,pointer,openSettings,openLibrary,openSources,sleep,assert});return app.exit(0);}
   await win.loadURL(origin);await openLibrary();

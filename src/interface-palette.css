@@ -1,0 +1,106 @@
+/* The five profile colors are paired with readable text in interface-palette.ts.
+   Existing Cinema and OLED settings remain available without these overrides. */
+html:root[data-appearance][data-palette=crimson]{
+  --bg:var(--brand-bg);--header:var(--brand-bg);--sidebar:var(--brand-bg);
+  --panel:var(--brand-panel);--surface:var(--brand-raised);--field:var(--brand-soft);--well:var(--brand-panel);
+  --highlight:var(--brand-text);--text:var(--brand-text);--text-strong:var(--brand-text);--muted:var(--brand-muted);
+  --line:var(--brand-line);--hairline:var(--brand-line);--control-fill:var(--brand-soft);
+  --control-hover:var(--brand-raised);--primary-action:var(--brand-accent);color:var(--brand-text);
+  --h-surface-canvas:var(--brand-bg);--h-surface-container:var(--brand-panel);--h-surface-elevated:var(--brand-soft);
+  --h-text:var(--brand-text);--h-text-muted:var(--brand-muted);--h-text-secondary:var(--brand-muted);
+  --h-divider:var(--brand-line);--h-control-border:var(--brand-line);
+  --user-select:var(--brand-accent);--user-select-ink:var(--brand-on-accent);
+  --user-hover:var(--brand-hover);--user-hover-ink:var(--brand-on-hover);
+  --h-selected:var(--brand-accent);--h-selected-ink:var(--brand-on-accent);
+  --h-action-primary:var(--brand-accent);--h-action-primary-ink:var(--brand-on-accent);--h-action-primary-border:transparent;
+  --h-action-primary-hover:var(--brand-hover);--h-action-primary-hover-ink:var(--brand-on-hover);
+  --h-action-secondary:var(--brand-soft);--h-action-hover:var(--brand-raised);
+  --h-hover:var(--brand-hover);--h-hover-ink:var(--brand-on-hover);
+  --h-focus:var(--brand-focus);--h-disabled-fill:var(--brand-panel);
+}
+html[data-palette=crimson] .desktop-layout{
+  --desktop-chrome:var(--brand-bg);--desktop-control:var(--brand-panel);
+  --desktop-line:var(--brand-line);--desktop-muted:var(--brand-muted)
+}
+html:root[data-palette=crimson] .desktop-rail .top-nav .nav-item{color:var(--brand-muted)}
+html:root[data-palette=crimson] .desktop-rail .top-nav .nav-item.active{
+  background:var(--brand-accent);color:var(--brand-on-accent);box-shadow:none
+}
+html:root[data-palette=crimson] .desktop-rail .top-nav .nav-item.active::after{display:none}
+html:root[data-palette=crimson] .rail-brand a{color:var(--brand-text)}
+html[data-palette=crimson] .brand-mark{color:var(--brand-accent)}
+html[data-palette=crimson] .media-tabs button[aria-pressed=true]::after{box-shadow:none}
+html:root[data-palette=crimson] .media-tabs button:is(:hover,[aria-pressed=true]){color:var(--brand-text)}
+html:root[data-palette=crimson] .button.primary:not(:disabled,:where(.playback-dialog *)){
+  background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent;box-shadow:none
+}
+html:root[data-palette=crimson] .button.primary:hover:not(:disabled,:where(.playback-dialog *)){
+  background:var(--brand-hover);color:var(--brand-on-hover)
+}
+html:root[data-palette=crimson][data-appearance] .button.secondary:not(:disabled,:where(.playback-dialog *)){
+  background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent;box-shadow:none
+}
+html:root[data-palette=crimson][data-appearance] .button.secondary:hover:not(:disabled,:where(.playback-dialog *)){
+  background:var(--brand-hover);color:var(--brand-on-hover)
+}
+html:root[data-palette=crimson] .button.secondary[aria-pressed=true]:not(:disabled){background:var(--brand-accent);color:var(--brand-on-accent)}
+html[data-palette=crimson] :is(.settings-nav,.ach-order-toggle,.ach-segmented,.progress-filters,.progress-categories,.view-tools) [aria-pressed=true] small{color:inherit}
+html:root[data-palette=crimson] .app-settings .theme-choice[aria-pressed=true] small{color:inherit}
+html[data-palette=crimson] .theme-choice[aria-pressed=true]{color:var(--brand-on-accent)}
+html:root[data-palette=crimson] .app-settings .theme-choice[aria-pressed=true]{background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent}
+html[data-palette=crimson] .detail-dialog[data-source-palette]:not(.playback-dialog){
+  --title-highlight:var(--brand-art-text);--media-canvas:var(--brand-bg);--media-text:var(--brand-text);
+  --media-secondary:var(--brand-muted);--media-muted:var(--brand-muted);--media-stroke:var(--brand-line);
+  --h-focus:var(--brand-focus);--media-bar:var(--brand-panel)
+}
+html[data-palette=crimson] .detail-dialog .detail-title h2{color:var(--brand-art-text)}
+html[data-palette=crimson] .detail-dialog :is(.quality-heading h3,.quality-warning button){color:var(--brand-text)}
+html[data-palette=crimson] .source-overview-options button:is(:hover,:focus-visible) :is(.quality-size,.quality-count,.quality-recommended){color:inherit}
+html[data-palette=crimson] .source-overview-options .quality-recommended{color:var(--brand-text)}
+html[data-palette=crimson] .source-redesign .source-quality-group{
+  --media-quality-current:var(--brand-accent);--media-quality-ink:var(--brand-on-accent);
+  --media-quality-marker:var(--brand-on-accent);--media-quality-hover-selected:var(--brand-accent);
+  --media-source-ring:var(--brand-art-text)
+}
+html[data-palette=crimson] .source-redesign .source-quality-group button[aria-pressed=false]:hover{
+  background:var(--brand-hover);color:var(--brand-on-hover)
+}
+html[data-palette=crimson] .source-redesign .source-quality-group button[aria-pressed=false]:hover small{color:inherit}
+html[data-palette=crimson] .stream-picker.source-redesign:not([data-custom-media]) .source-sheet-row:hover .source-sheet-play{
+  background:var(--brand-hover);color:var(--brand-on-hover)
+}
+html[data-palette=crimson] .stream-picker.source-redesign:not([data-custom-media]) .source-sheet-row .source-sheet-play:is(:hover,:focus-visible){
+  background:var(--brand-accent);color:var(--brand-on-accent)
+}
+html[data-palette=crimson] :is(.cinema-player,.episode-redesign)[data-source-palette]{
+  --media-main:var(--brand-accent);--media-main-ink:var(--brand-on-accent);
+  --media-main-hover:var(--brand-hover);--media-main-hover-ink:var(--brand-on-hover);
+  --media-quality-current:var(--brand-accent);--media-quality-ink:var(--brand-on-accent)
+}
+html:root[data-palette=crimson] :is(.poster-playback-track,.detail-resume>span,.progress-row-track,.progress-upnext-track,.ach-meter-track,.ach-dialog-progress)>:first-child{background:var(--brand-accent)}
+html:root[data-palette=crimson] .cal-day.cal-today .cal-day-number{background:var(--brand-accent);color:var(--brand-on-accent)}
+html:root[data-palette=crimson] .cal-day.cal-selected{box-shadow:inset 0 0 0 2px var(--brand-accent)}
+html[data-palette=crimson] :is(.poster-meta,.count-label,.progress-row-text>small){color:var(--brand-muted)}
+html[data-palette=crimson] :is(.poster-card>strong,.progress-row-text>strong){color:var(--brand-text)}
+html:root[data-palette=crimson] .detail-dialog .quality-warning button:hover{color:var(--brand-text)}
+html:root[data-palette=crimson] .desktop-layout .desktop-spotlight .button.primary:not(:disabled){
+  background:var(--brand-accent);color:var(--brand-on-accent)
+}
+html:root[data-palette=crimson] .desktop-layout .desktop-spotlight .button.primary:hover:not(:disabled){
+  background:var(--brand-hover);color:var(--brand-on-hover)
+}
+html:root[data-palette=crimson] .wide-card .poster-open{
+  background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent
+}
+html:root[data-palette=crimson] .wide-card:is(:hover,:focus-visible) .poster-open{
+  background:var(--brand-hover);color:var(--brand-on-hover)
+}
+html:root[data-palette=crimson] .progress-genre-bar>span{background:var(--brand-accent)}
+html[data-palette=crimson] .progress-insights .is-level-0{background:var(--brand-soft)}
+html[data-palette=crimson] .progress-insights .is-level-1{background:color-mix(in srgb,var(--brand-accent) 30%,var(--brand-raised))}
+html[data-palette=crimson] .progress-insights .is-level-2{background:color-mix(in srgb,var(--brand-accent) 65%,var(--brand-raised))}
+html[data-palette=crimson] .progress-insights .is-level-3{background:var(--brand-accent)}
+html[data-palette=crimson] .progress-insights .is-level-4{background:color-mix(in srgb,var(--brand-accent) 50%,var(--brand-text))}
+html[data-palette=crimson] .progress-upnext-play{background:var(--brand-accent);color:var(--brand-on-accent)}
+
+html[data-palette=crimson] .progress-hero:not(:has(.progress-hero-art)){color:var(--brand-text)}
