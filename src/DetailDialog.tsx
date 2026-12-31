@@ -17,7 +17,7 @@ import {type CardProgress,type ProgressMap,type WatchTarget,episodesBefore,nextE
 import {rankSources,usableSource} from './stream-options';
 import {subscribeTrackChanges,trackRevision} from './playback-tracks';
 import {useQuickTrackInspection} from './source-inspection';
-import {QUICK_PLAY_GRACE_MS,type PlaybackAttempt,type PlaybackStartup,playbackSourceKey,quickPlayDecision,recoverPlayback,nextRecoveryCandidate,beginPlayback,playbackStartupEvent,seederWaitBudget,type SeederWait} from './quick-play';
+import {canSwitchSource,QUICK_PLAY_GRACE_MS,type PlaybackAttempt,type PlaybackStartup,playbackSourceKey,quickPlayDecision,recoverPlayback,nextRecoveryCandidate,beginPlayback,playbackStartupEvent,seederWaitBudget,type SeederWait} from './quick-play';
 import {adjacentEpisodes} from './next-episode';
 import {similarSource,similarTitles} from './recommendations';
 import {isWebOS} from './webos/platform';
@@ -300,7 +300,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const attemptId=playback?.attemptId,attemptKind=playback?.kind;
   // While another provider is still answering, or an untried playable source
   // exists, keep the start screen instead of flashing a terminal error.
-  const waitingForAlternatives=!!playback&&(!playback.failed||streamLoading||streamsFor!==videoId||!!nextRecoveryCandidate(playback,rankedSources));
+  const waitingForAlternatives=!!playback&&canSwitchSource(playback)&&(!playback.failed||streamLoading||streamsFor!==videoId||!!nextRecoveryCandidate(playback,rankedSources));
   const startup=useMemo<PlaybackStartup|undefined>(()=>{
     if(!attemptId||attemptKind==='started')return;
     return {

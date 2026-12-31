@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {rankSources} from './stream-options';
 import {saveTrackSummary} from './playback-tracks';
-import {quickPlayDecision,QUICK_PLAY_GRACE_MS,recoverPlayback,nextRecoveryCandidate,beginPlayback,playbackStartupEvent,MAX_UNCERTAIN_SOURCES,seederWaitBudget,type PlaybackAttempt} from './quick-play';
+import {quickPlayDecision,QUICK_PLAY_GRACE_MS,recoverPlayback,nextRecoveryCandidate,beginPlayback,playbackStartupEvent,MAX_AUTO_SOURCES,seederWaitBudget,type PlaybackAttempt} from './quick-play';
 
 describe('queued episode playback',()=>{
   it('caps tracker waits independently of whether a candidate is found and resets for the next episode',()=>{
@@ -44,10 +44,7 @@ describe('automatic source recovery',()=>{
     expect(second.stream).toBe(ranked[1]);
     const third=recoverPlayback(second,ranked);
     expect(third.stream).toBe(ranked[2]);
-    const fourth=recoverPlayback(third,ranked);
-    expect(fourth.stream).toBe(ranked[3]);
-    // Every remaining source was tried: the error is shown.
-    expect(recoverPlayback(fourth,ranked)).toBe(fourth);
+    expect(recoverPlayback(third,ranked)).toBe(third);
   });
   it('does not retry the same season-pack source when a slow provider adds its file index',()=>{
     const pack={infoHash:'a'.repeat(40),seeders:12};
@@ -93,10 +90,10 @@ describe('automatic source recovery',()=>{
     expect(recoverPlayback(started,[first])).toBe(started);
     expect(playbackStartupEvent(started,alternative.attemptId!,'failed')).toBe(started);
   });
-  it('tries every viable distinct source instead of stopping before a sixth playable candidate',()=>{
-    const sources=Array.from({length:MAX_UNCERTAIN_SOURCES+3},(_,i)=>({url:'https://fixture.invalid/test-'+i+'.webm'}));
+  it('stops after three sources even if more become available',()=>{
+    const sources=Array.from({length:MAX_AUTO_SOURCES+3},(_,i)=>({url:'https://fixture.invalid/test-'+i+'.webm'}));
     let attempt=beginPlayback(sources[0],'automatic','kitsu:111:3');
-    for(let i=1;i<sources.length;i++){attempt=recoverPlayback(attempt,sources);expect(attempt.stream).toBe(sources[i]);}
+    for(let i=1;i<MAX_AUTO_SOURCES;i++){attempt=recoverPlayback(attempt,sources);expect(attempt.stream).toBe(sources[i]);}
     expect(recoverPlayback(attempt,sources)).toBe(attempt);
     expect(attempt.videoId).toBe('kitsu:111:3');
   });
@@ -111,14 +108,14 @@ describe('automatic source recovery',()=>{
     expect(second.stream).toBe(two);
     expect(recoverPlayback(second,ranked).stream).toBe(three);
   });
-  it('waits for pending providers before probing uncertain zero-seeder torrents and never caps viable ones',()=>{
-    const uncertain=Array.from({length:MAX_UNCERTAIN_SOURCES+2},(_,i)=>({infoHash:String(i+1).repeat(40),seeders:0}));
+  it('waits for pending providers before probing uncertain zero-seeder torrents and counts them towards the same limit',()=>{
+    const uncertain=Array.from({length:MAX_AUTO_SOURCES+2},(_,i)=>({infoHash:String(i+1).repeat(40),seeders:0}));
     let current=beginPlayback(first,'automatic','kitsu:111:3');
     expect(nextRecoveryCandidate(current,uncertain,false)).toBeUndefined();
-    for(let i=0;i<MAX_UNCERTAIN_SOURCES;i++)current=recoverPlayback(current,uncertain);
-    expect(current.stream).toBe(uncertain[MAX_UNCERTAIN_SOURCES-1]);
+    for(let i=0;i<MAX_AUTO_SOURCES-1;i++)current=recoverPlayback(current,uncertain);
+    expect(current.stream).toBe(uncertain[MAX_AUTO_SOURCES-2]);
     expect(recoverPlayback(current,uncertain)).toBe(current);
-    expect(recoverPlayback(current,[backup,...uncertain]).stream).toBe(backup);
+    expect(recoverPlayback(current,[backup,...uncertain])).toBe(current);
   });
   it('explicit retry clears the previous failure before a late provider update',()=>{
     const initial=beginPlayback(first,'manual','kitsu:111:3');
@@ -129,8 +126,8 @@ describe('automatic source recovery',()=>{
     const alternative={...first,fileIdx:4};
     expect(recoverPlayback(attempt,[first,alternative]).stream).toBe(alternative);
   });
-  it('moves on from a hand-picked source that fails before playing',()=>{
-    expect(recoverPlayback({kind:'manual',stream:first},[first,backup])).toMatchObject({stream:backup,kind:'fallback'});
+  it('keeps a hand-picked source that fails before playing',()=>{
+    expect(recoverPlayback({kind:'manual',stream:first},[first,backup])).toMatchObject({stream:first,kind:'manual'});
   });
   it('keeps playing sources and the normal error when no alternative is available',()=>{
     expect(recoverPlayback(attempt,[first])).toBe(attempt);

@@ -58,13 +58,14 @@ export function keyframeTime(input,start,signal) {
 // Read quickly at startup, then pace the source. The output window applies a
 // separate hard limit to read-ahead even if the viewer pauses indefinitely.
 export const CONVERSION_BURST_SECONDS=60,CONVERSION_SPEED=2;
-export function audioArguments(input,outputUrl,hevc=false,track=0,start=0) {
+export function audioArguments(input,outputUrl,hevc=false,track=0,start=0,initialBurst=process.platform!=='darwin') {
   if(!Number.isInteger(track)||track<0)throw new Error('Invalid audio track.');
   if(!Number.isFinite(start)||start<0)throw new Error('Invalid seek position.');
   // Preserve keyframe preroll in both tracks so input seeking keeps them in sync.
   return ['-hide_banner','-nostdin','-loglevel','warning',...inputGuard,
     ...(start?['-ss',String(start),'-noaccurate_seek']:[]),
-    '-readrate',String(CONVERSION_SPEED),'-readrate_initial_burst',String(CONVERSION_BURST_SECONDS),'-i',input,
+    // The bundled macOS FFmpeg 6.0 rejects -readrate_initial_burst before opening the input.
+    '-readrate',String(CONVERSION_SPEED),...(initialBurst?['-readrate_initial_burst',String(CONVERSION_BURST_SECONDS)]:[]),'-i',input,
     '-map','0:v:0','-map',`0:a:${track}`,'-c:v','copy',...(hevc?['-tag:v','hvc1']:[]),
     '-c:a','aac','-ac','2','-ar','48000','-af','aresample=async=1','-b:a','192k','-sn','-dn','-avoid_negative_ts','make_zero',
     '-f','hls','-hls_segment_type','fmp4','-hls_time','4','-hls_list_size',String(HLS_WINDOW),'-hls_flags','independent_segments',

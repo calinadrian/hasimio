@@ -2,14 +2,16 @@ import {safeHttp,type Stream} from './media';
 import {usableSource} from './stream-options';
 import {verifiedTracks} from './playback-tracks';
 
-export type PlaybackAttempt={stream:Stream;kind:'automatic'|'fallback'|'manual'|'started';tried?:string[];videoId?:string;attemptId?:symbol;failed?:boolean;uncertainAttempts?:number};
-/** Limit only speculative zero-seeder probes, not genuinely viable sources. */
-export const MAX_UNCERTAIN_SOURCES=5;
+export type PlaybackAttempt={stream:Stream;kind:'automatic'|'fallback'|'manual'|'started';tried?:string[];videoId?:string;attemptId?:symbol;failed?:boolean;sourceCount?:number};
+export const MAX_AUTO_SOURCES=3;
+export function canSwitchSource(attempt:PlaybackAttempt){
+  return (attempt.kind==='automatic'||attempt.kind==='fallback')&&(attempt.sourceCount??1)<MAX_AUTO_SOURCES;
+}
 // switched: an earlier source failed and this one replaced it.
 export type PlaybackStartup={started:()=>void;failed:()=>void;retrying?:()=>void;switched?:boolean;waitingForAlternatives?:boolean};
 
 export function beginPlayback(stream:Stream,kind:'automatic'|'manual',videoId:string):PlaybackAttempt{
-  return {stream,kind,videoId,attemptId:Symbol(),uncertainAttempts:Number(uncertainSource(stream))};
+  return {stream,kind,videoId,attemptId:Symbol(),sourceCount:1};
 }
 
 export function playbackStartupEvent(current:PlaybackAttempt|undefined,attemptId:symbol,event:'started'|'failed'|'retrying'){
@@ -43,17 +45,13 @@ function sourceKeys(stream:Stream,videoId?:string){
 // be useful. Never auto-start an uncached debrid link that requires a download.
 const uncertainSource=(stream:Stream)=>!!stream.infoHash&&stream.debrid!=='uncached'&&!usableSource(stream);
 function attemptedKeys(attempt:PlaybackAttempt){return [...new Set([...(attempt.tried??[]),...sourceKeys(attempt.stream,attempt.videoId)])];}
-function uncertainAttempts(attempt:PlaybackAttempt){return attempt.uncertainAttempts??Number(uncertainSource(attempt.stream));}
-
-// Language preference only ranks the sources, never filters them. Every
-// distinct viable candidate remains eligible no matter how many have failed.
 // Save zero-seeder guesses for when every provider has finished answering.
 export function nextRecoveryCandidate(attempt:PlaybackAttempt,ranked:Stream[],allowUncertain=true){
-  if(attempt.kind==='started')return undefined;
+  if(!canSwitchSource(attempt))return undefined;
   const tried=new Set(attemptedKeys(attempt));
   const untried=(stream:Stream)=>{const keys=sourceKeys(stream,attempt.videoId);return keys.length>0&&keys.every(key=>!tried.has(key));};
   return ranked.find(stream=>usableSource(stream)&&untried(stream))??
-    (allowUncertain&&uncertainAttempts(attempt)<MAX_UNCERTAIN_SOURCES?ranked.find(stream=>uncertainSource(stream)&&untried(stream)):undefined);
+    (allowUncertain?ranked.find(stream=>uncertainSource(stream)&&untried(stream)):undefined);
 }
 
 // Providers sometimes list the same file under different names. Skip aliases
@@ -61,7 +59,7 @@ export function nextRecoveryCandidate(attempt:PlaybackAttempt,ranked:Stream[],al
 export function recoverPlayback(attempt:PlaybackAttempt,ranked:Stream[],allowUncertain=true):PlaybackAttempt{
   const next=nextRecoveryCandidate(attempt,ranked,allowUncertain);
   return next?{...attempt,stream:next,kind:'fallback',tried:attemptedKeys(attempt),attemptId:Symbol(),failed:false,
-    uncertainAttempts:uncertainAttempts(attempt)+Number(uncertainSource(next))}:attempt;
+    sourceCount:(attempt.sourceCount??1)+1}:attempt;
 }
 // How long a queued episode keeps collecting sources after the first playable one appears.
 export const QUICK_PLAY_GRACE_MS=2500;

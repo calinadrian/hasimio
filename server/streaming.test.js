@@ -170,7 +170,9 @@ describe('embedded audio discovery',()=>{
     expect(args[args.indexOf('-ss')+1]).toBe('1200');
     expect(args.indexOf('-noaccurate_seek')).toBeLessThan(args.indexOf('-i'));
     // The read limit is an input option: after -i it would be ignored.
-    expect(args.indexOf('-readrate')).toBeLessThan(args.indexOf('-i'));expect(args.indexOf('-readrate_initial_burst')).toBeLessThan(args.indexOf('-i'));
+    expect(args.indexOf('-readrate')).toBeLessThan(args.indexOf('-i'));expect(args.includes('-readrate_initial_burst')).toBe(process.platform!=='darwin');
+    expect(audioArguments('input','output',false,0,0,false)).not.toContain('-readrate_initial_burst');
+    expect(audioArguments('input','output',false,0,0,true)).toContain('-readrate_initial_burst');
     expect(args).toContain('aresample=async=1');
     expect(args[args.indexOf('-ar')+1]).toBe('48000');
     expect(args[args.indexOf('-avoid_negative_ts')+1]).toBe('make_zero');
