@@ -2,10 +2,10 @@ import {Children,useEffect,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,LoaderCircle,RefreshCw} from 'lucide-react';
 import './media-shelf.css';
 import ProgressiveList from './ProgressiveList';
-import {isWebOS} from './webos/platform';
+import {isTelevision} from './webos/platform';
 import {isAndroidArm32,isAndroidTV} from './android/platform';
 
-const pagedCatalog=isWebOS||isAndroidArm32;
+const pagedCatalog=isTelevision||isAndroidArm32;
 const detailOpen=()=>document.documentElement.classList.contains('hasimio-detail-open')||!!document.querySelector('dialog.detail-dialog[open]');
 
 export default function MediaShelf({initialCount,onExpand,title,source,children,wrap=false,hasMore=false,onMore,onBrowse,onBack,backLabel='Back to Discover',expanded=false,variant,availabilityMode=false,initialScan=false,emptyMessage}:{initialCount?:number;onExpand?:(count:number)=>void;title:string;source?:string;children:ReactNode;wrap?:boolean;hasMore?:boolean;onMore?:(signal?:AbortSignal)=>Promise<boolean>;onBrowse?:()=>void;onBack?:()=>void;backLabel?:string;expanded?:boolean;variant?:'wide'|'ranked';availabilityMode?:boolean;initialScan?:boolean;emptyMessage?:string}){
@@ -138,7 +138,7 @@ export default function MediaShelf({initialCount,onExpand,title,source,children,
   const more=useRef({hasMore,loading});more.current={hasMore,loading};
   const focusFirst=useRef(false);
   useEffect(()=>{
-    const element=row.current;if(!isWebOS||!element)return;
+    const element=row.current;if(!isTelevision||!element)return;
     const edge=(event:Event)=>{
       if((event as CustomEvent<string>).detail!=='ArrowRight'||!more.current.hasMore||more.current.loading)return;
       focusFirst.current=!availabilityMode;void load();
@@ -207,6 +207,6 @@ export default function MediaShelf({initialCount,onExpand,title,source,children,
 
     </div>
     {availabilityMode&&!childCount&&emptyMessage&&<p className="romanian-availability-note" role="status">{loading?'Checking sources...':emptyMessage}</p>}
-    {!availabilityMode&&pagedCatalog&&!isWebOS&&hasMore&&<button className="button secondary" disabled={loading} onClick={()=>void load()}>Next page</button>}
+    {!availabilityMode&&pagedCatalog&&!isTelevision&&hasMore&&<button className="button secondary" disabled={loading} onClick={()=>void load()}>Next page</button>}
   </section>;
 }

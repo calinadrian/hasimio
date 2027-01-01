@@ -1,7 +1,7 @@
 import {useEffect,useRef,type ReactNode} from 'react';
 import {ArrowLeft} from 'lucide-react';
 import './playback-loading.css';
-import {isWebOS} from './webos/platform';
+import {isTelevision} from './webos/platform';
 
 // A start passes through three screens (finding a source, connecting to the
 // torrent, the first video frames). One bar value carries across them, so
@@ -34,7 +34,7 @@ export default function PlaybackLoading({progressKey,title,detail,backdrop,messa
     <div className="playback-loading-shade"/>
     {/* Pointer only: the remote's Back key cancels (bootstrap.ts clicks .cinema-back),
         and a focusable arrow would let a stray OK cancel the start. */}
-    {isWebOS?<div role="button" className="cinema-back playback-loading-back" onClick={onCancel} aria-label="Back"><ArrowLeft size={24}/></div>
+    {isTelevision?<div role="button" className="cinema-back playback-loading-back" onClick={onCancel} aria-label="Back"><ArrowLeft size={24}/></div>
       :<button type="button" className="cinema-back playback-loading-back" onClick={onCancel} aria-label="Back" title="Back"><ArrowLeft size={24}/></button>}
     <div className="playback-loading-body">
       <h2>{title}</h2>

@@ -42,7 +42,7 @@ import {BrowseControls,BrowseEmpty,DesktopBrowseHeading,DesktopBrowseTools,Searc
 import {useCardSize} from './card-size';
 import PagedCollection from './PagedCollection';
 import {deviceSync,useDeviceSync} from './device-sync';
-import {isWebOS} from './webos/platform';
+import {isTelevision,isWebOS,isTizen} from './webos/platform';
 import {isAndroid,isAndroidArm32,isAndroidTV} from './android/platform';
 import TVStoragePanel from './webos/StoragePanel';
 import MobileNavigation from './android/MobileNavigation';
@@ -75,7 +75,7 @@ function hasTitleKey(keys:Set<string>, meta:Meta) {
   return keys.has(`${meta.type}:${meta.id}`) || !!meta.seasonIds?.some(id => keys.has(`${meta.type}:${id}`)) || !!meta.imdbIds?.some(id => keys.has(`${meta.type}:${id}`));
 }
 // Computers get a top bar; the TV keeps its rail, Android its own navigation.
-const topNavigation = !isWebOS && !isAndroid;
+const topNavigation = !isTelevision && !isAndroid;
 /** Past this scroll position the top bar turns solid over the billboard. */
 const SOLID_TOPBAR_AT = 40;
 export default function App() {
@@ -97,7 +97,7 @@ export default function App() {
   const storedHistory=useMemo(()=>playbackHistory(progressVersion),[progressVersion]);
   useEffect(()=>{upgradeCreditsBookmarks();deviceSync.start();},[]);
   const cardSize=useCardSize();
-  useEffect(()=>{if(!isWebOS)return;const frame=requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('nav button.active')?.focus({preventScroll:true}));return()=>cancelAnimationFrame(frame);},[]);
+  useEffect(()=>{if(!isTelevision)return;const frame=requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('nav button.active')?.focus({preventScroll:true}));return()=>cancelAnimationFrame(frame);},[]);
   const detailRef=useRef<DetailDialogHandle>(null);
   const [actor,setActor]=useState<Person>();
   const openActor=useCallback((person:Person)=>{detailRef.current?.close();setActor(person);setCollectionKey(undefined);setPage('Actor');setQuery('');window.scrollTo({top:0,behavior:'instant'});},[]);
@@ -172,7 +172,7 @@ export default function App() {
   const searchPage = page === 'Live TV' || page === 'Discover' || page === 'Library' || page === 'Progress' || page === 'Achievements';
   useEffect(() => {if (!searchPage) setTvKeyboard(false);},[searchPage]);
   useEffect(() => {
-    if (!isWebOS) return;
+    if (!isTelevision) return;
     const show = () => {setTvKeyboard(true);window.scrollTo(0,0);requestAnimationFrame(()=>(document.querySelector<HTMLElement>('.tv-keyboard [data-last]') ?? document.querySelector<HTMLElement>('.tv-keyboard .tv-key'))?.focus());};
     document.addEventListener('hasimio:search-keyboard',show);return () => document.removeEventListener('hasimio:search-keyboard',show);
   },[]);
@@ -340,7 +340,7 @@ export default function App() {
       const added=next.items.filter(item=>!known.has(progressKey(item.type,item.id)));
       setCatalogs(previous=>previous.map(current=>{
         if(current.key!==row.key||current.skip!==row.skip)return current;
-        const items=isWebOS?next.items.slice(0,30):isAndroidArm32?next.items:
+        const items=isTelevision?next.items.slice(0,30):isAndroidArm32?next.items:
           [...new Map([...current.items,...next.items].map(item=>[progressKey(item.type,item.id),item])).values()];
         return {...next,items,hasMore:next.hasMore&&added.length>0};
       }));
@@ -481,7 +481,7 @@ export default function App() {
     // Metadata writes do not restart this batch; identity changes and explicit retries do.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[lookupRuntimes,addons,progressLookupKey,progressKnownKey,progressRefresh]);
-  const fittedLibrary=page==='Library'&&!isWebOS&&!isAndroidTV;
+  const fittedLibrary=page==='Library'&&!isTelevision&&!isAndroidTV;
   const continueItems = useMemo(() => continueWatching(history,knownTitles,fittedLibrary?knownTitles.length:20,hiddenContinue),[history,knownTitles,hiddenContinue,fittedLibrary]);
   const continueRow = useMemo(() => query.trim() || (page==='Library'&&!fittedLibrary&&libraryStatus!=='all') ? [] : [{title:'Continue watching',key:'continue',items:page === 'Library' ? continueItems.filter(saved) : continueItems}].filter(row => row.items.length),[query,page,continueItems,saved,libraryStatus,fittedLibrary]);
   const watchLaterRow = useMemo(() => {
@@ -562,7 +562,7 @@ export default function App() {
     : chosenFeature,[chosenFeature,featuredDetails]);
   const showHero = page === 'Discover' && !collectionRow && !query.trim() && filter === 'All' && genre==='All genres' && !tvKeyboard;
   // Off the TV the billboard spans the window, under a top bar that stays clear until you scroll.
-  const billboard = showHero && !isWebOS && (!!featured || loading || !featuredChoice.settled);
+  const billboard = showHero && !isTelevision && (!!featured || loading || !featuredChoice.settled);
   const topbarRef = useRef<HTMLElement>(null);
   const backToTopRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -577,7 +577,7 @@ export default function App() {
     return () => window.removeEventListener('scroll',update);
   },[billboard]);
   const episodeStill = (meta:Meta) => {const progress = cardProgress(meta);return progress?.videoId ? (cardMetadata.get(progressKey(meta.type,meta.id)) ?? meta).videos?.find(v => v.id === progress.videoId)?.thumbnail : undefined;};
-  const heroElement = featured ? <Hero desktop={desktop} slides={featuredChoice} featured={featured} progressOf={cardProgress} label={starterFeature?()=> 'Starter pick':mediaLabel} saved={saved} onPlay={meta => detailRef.current?.open(meta,{play:preferences.directPlay,rowKey:undefined})} onInfo={meta => detailRef.current?.open(meta,{rowKey:undefined})} onToggleSave={toggleSave}/> : <section className={`hero hero-placeholder${isWebOS ? '' : ' billboard'}`} aria-hidden="true"/>;
+  const heroElement = featured ? <Hero desktop={desktop} slides={featuredChoice} featured={featured} progressOf={cardProgress} label={starterFeature?()=> 'Starter pick':mediaLabel} saved={saved} onPlay={meta => detailRef.current?.open(meta,{play:preferences.directPlay,rowKey:undefined})} onInfo={meta => detailRef.current?.open(meta,{rowKey:undefined})} onToggleSave={toggleSave}/> : <section className={`hero hero-placeholder${isTelevision ? '' : ' billboard'}`} aria-hidden="true"/>;
   const spotlightKey = showHero && featured ? `${featured.type}:${featured.id}` : '';
   const filtered = useCallback((items:Meta[]) => shelfTitles(items).filter(meta =>
     progressKey(meta.type,meta.id)!==spotlightKey &&
@@ -667,8 +667,8 @@ export default function App() {
       {page!=='Settings'&&page!=='Extensions'&&page!=='Calendar'&&page!=='Progress'&&page!=='Library'&&<UpdateBanner state={update}/>}
       {libraryIssue&&<div role="alert" className="storage-warning">{libraryIssue}{retryLibrary&&<button className="button secondary" onClick={retryLibrary}>Retry</button>}</div>}
       {addonsIssue&&<div role="alert" className="storage-warning">{addonsIssue}{retryAddons&&<button className="button secondary" onClick={retryAddons}>Retry</button>}</div>}
-      {isWebOS && tvKeyboard && searchPage && <SearchKeyboard value={searchText} onChange={changeSearch} onDone={closeKeyboard}/>}
-      {isWebOS && showHero && (featured || loading) && heroElement}
+      {isTelevision && tvKeyboard && searchPage && <SearchKeyboard value={searchText} onChange={changeSearch} onDone={closeKeyboard}/>}
+      {isTelevision && showHero && (featured || loading) && heroElement}
       {(page === 'Discover' || page === 'Library') && <>
       {desktop?<DesktopBrowseHeading {...browseTools}/>:<BrowseControls key={page} {...browseTools}/>}
       {!addons.some(a => a.manifest.id === titles.manifest.id) && page === 'Discover' && <div className="source-banner"><span className="small-puzzle"><Puzzle size={18}/></span><p><strong>Make room for more.</strong> Add Hasimio Titles for live movie and series catalogs. Featured picks below are a starter selection.</p><button onClick={() => setAddons(previous => replaceCinemeta(previous))}>Add catalog<ArrowUpRight size={15}/></button></div>}{installError && page === 'Discover' && <p className="error" role="alert">{installError}</p>}{catalogError && page === 'Discover' && <p className="error" role="alert">{catalogError}</p>}
@@ -732,7 +732,7 @@ export default function App() {
       </React.Suspense>
       {page === 'Extensions' && <><div className="section-intro"><h1>Extensions</h1><span className="count-label">{addons.filter(a => a.enabled).length} of {addons.length} active</span></div>{isWebOS&&<TVStoragePanel/>}{[['Catalogs & metadata',addons.filter(a=>a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const,['Playback sources',addons.filter(a=>!a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const].filter(([,items])=>items.length).map(([groupTitle,items])=><section className="extension-group" key={groupTitle}><h2 className="extension-group-heading">{groupTitle}</h2><div className="extension-list">{items.map(addon => {const logo=safeHttp(addon.manifest.logo);return <article className="extension-item" key={addon.manifest.id}><div className={`extension-logo ${addon.builtin ? 'orange' : ''}`}>{addon.builtin?<Film size={25}/>:<Puzzle size={25}/>}{logo&&<img key={logo} src={logo} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>}</div><div className="extension-info"><h3>{addon.manifest.name}<span>v{addon.manifest.version}</span></h3><p>{addon.manifest.description}</p><div className="resource-tags">{addon.manifest.resources.map(r => typeof r === 'string' ? r : r.name).map(r => <span key={r}>{r==='catalog'?'Catalogs':r==='meta'?'Details':r==='stream'?'Streams':r==='subtitles'?'Subtitles':r}</span>)}</div></div><div className="extension-controls"><span className="extension-state" aria-hidden="true">{addon.enabled?'Enabled':'Disabled'}</span><button role="switch" aria-checked={addon.enabled} aria-label={`Enable ${addon.manifest.name}`} className={`switch ${addon.enabled ? 'on' : ''}`} onClick={() => setAddons(previous => previous.map(a => a.manifest.id === addon.manifest.id ? {...a,enabled:!a.enabled} : a))}><span/></button>{!addon.builtin && <button className="icon-button" aria-label={`Remove ${addon.manifest.name}`} onClick={() => removeAddon(addon)}><Trash2 size={17}/></button>}</div></article>;})}</div></section>)}<section className="install-panel"><div className="extension-intro-icon"><Puzzle size={28}/></div><div><h3>Add an extension</h3><p>Paste a Stremio-compatible manifest URL. Only install sources you trust. They receive your catalog and playback requests.</p><form className="install-form" onSubmit={e => {e.preventDefault();install();}}><input type="url" required aria-label="Extension manifest URL" placeholder="https://your-extension.com/manifest.json" value={installUrl} onChange={e => setInstallUrl(e.target.value)}/><button className="button primary" disabled={installing}>{installing ? <LoaderCircle className="spin" size={17}/> : <Plus size={17}/>} Install extension</button></form>{installError && <p className="error" role="alert">{installError} The source must allow browser requests (CORS).</p>}</div></section>{!addons.some(a => a.manifest.id === titles.manifest.id) && <section className="recommended-extension"><div><h3>Hasimio Titles</h3><p>Hasimio’s own movie and series catalogs, built locally from IMDb’s public datasets, with Wikipedia movie posters and TVmaze series artwork and air dates.</p><a href="https://developer.imdb.com/non-commercial-datasets/" target="_blank" rel="noreferrer">About the IMDb datasets <ExternalLink size={13}/></a></div><button className="button secondary" onClick={() => setAddons(previous => replaceCinemeta(previous))}><Plus size={17}/> Add Hasimio Titles</button></section>}<p className="extension-footnote">Extensions connect to external services. Availability, content, and stream quality are managed by each provider. The Pirate Bay, YTS, EZTV, TorrentDownloads, TorrentClaw, and Torrentio use Hasimio’s local torrent service. Playback depends on available peers and browser codec support; closing the player stops the torrent and clears temporary data.</p></>}
     </div></main>
-    {!isWebOS&&<button ref={backToTopRef} type="button" className="back-to-top" aria-label="Back to top" title="Back to top" onClick={()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}><ArrowUp size={20}/></button>}
+    {!isTelevision&&<button ref={backToTopRef} type="button" className="back-to-top" aria-label="Back to top" title="Back to top" onClick={()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}><ArrowUp size={20}/></button>}
     <DetailDialog
       ref={detailRef}
       addons={addons}

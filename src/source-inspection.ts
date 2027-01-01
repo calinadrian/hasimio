@@ -1,11 +1,11 @@
-import {isWebOS} from './webos/platform';
+import {isTelevision} from './webos/platform';
 import {useEffect,useRef,useState} from 'react';
 import {INSPECTION_CONCURRENCY} from '../shared/inspection-policy.mjs';
 import {engineUrl} from './engine';
 import type {Stream} from './media';
 import {saveTrackSummary,trackSourceKey,verifiedTracks,validTracks} from './playback-tracks';
 
-export const deviceTrackChecks=isWebOS||import.meta.env.VITE_ANDROID==='true';
+export const deviceTrackChecks=isTelevision||import.meta.env.VITE_ANDROID==='true';
 export const inspectionWorkers=deviceTrackChecks?1:INSPECTION_CONCURRENCY;
 // The engine itself could not be reached: every other check would fail the same way.
 export class EngineUnreachableError extends Error{}

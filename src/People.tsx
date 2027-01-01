@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,ChevronLeft,ChevronRight,LoaderCircle,UserRound} from 'lucide-react';
-import {isWebOS} from './webos/platform';
+import {isTelevision} from './webos/platform';
 import {engineUrl} from './engine';
 import {type Meta,safeHttp} from './media';
 import type {CardProgress} from './playback-progress';
@@ -88,7 +88,7 @@ function PeopleList({people,onSelect,heading,skeleton=false}:{people:Person[];on
     element.scrollBy({left:step*direction,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
   // Like the poster rows: a hidden scrollbar and arrows beside the heading (the TV remote scrolls by focus instead).
-  return <>{heading&&<div className="people-heading"><h3>{heading}{people.length>0&&<small>{people.length}</small>}</h3>{!isWebOS&&(edges.left||edges.right)&&<div className="people-arrows"><button type="button" className="shelf-arrow" aria-label={`Previous ${heading.toLowerCase()}`} disabled={!edges.left} onClick={()=>scroll(-1)}><ChevronLeft size={20}/></button><button type="button" className="shelf-arrow" aria-label={`More ${heading.toLowerCase()}`} disabled={!edges.right} onClick={()=>scroll(1)}><ChevronRight size={20}/></button></div>}</div>}
+  return <>{heading&&<div className="people-heading"><h3>{heading}{people.length>0&&<small>{people.length}</small>}</h3>{!isTelevision&&(edges.left||edges.right)&&<div className="people-arrows"><button type="button" className="shelf-arrow" aria-label={`Previous ${heading.toLowerCase()}`} disabled={!edges.left} onClick={()=>scroll(-1)}><ChevronLeft size={20}/></button><button type="button" className="shelf-arrow" aria-label={`More ${heading.toLowerCase()}`} disabled={!edges.right} onClick={()=>scroll(1)}><ChevronRight size={20}/></button></div>}</div>}
     <div className={heading?'people-list people-list-arrows':'people-list'} ref={row} onKeyDown={event=>{
       if(event.defaultPrevented||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
       const buttons=Array.from(event.currentTarget.querySelectorAll('button')),index=buttons.indexOf(document.activeElement as HTMLButtonElement);

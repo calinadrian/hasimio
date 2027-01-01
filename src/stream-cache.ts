@@ -1,10 +1,11 @@
 import type {Stream} from './media';
 import {currentProfile} from './profile-storage';
+import {isTizen} from './webos/platform';
 
 // Sources found for an episode, kept for a while on the TV. The next episode
 // is looked up near the end of the current one, so Up next can start it
 // without searching every source again; reopening a title is instant too.
-const TTL=20*60*1000,LIMIT=12;
+const TTL=(isTizen?10:20)*60*1000,LIMIT=isTizen?6:12;
 const entries=new Map<string,{streams:Stream[];at:number}>();
 let generation=0;
 const profile=()=>currentProfile()?.id??'default';

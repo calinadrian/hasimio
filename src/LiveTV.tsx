@@ -3,6 +3,7 @@ import {ChevronLeft,ChevronRight,LoaderCircle,Play,Radio,RefreshCw,SlidersHorizo
 import {liveChannels,type LiveChannel} from './live-tv';
 import {engineUrl} from './engine';
 import LiveVideo from './LiveVideo';
+import {isTizen} from './webos/platform';
 import './live-tv.css';
 import {liveTvTopRank} from './live-tv-top100';
 import {profileStorage,storageKey} from './profile-storage';
@@ -190,6 +191,7 @@ function ChannelPlayer({channel,favorite,topRank,onFavorite,refreshServers,direc
   const failures=useRef(0),retryTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),session=useRef(Date.now().toString(36));
   const cancelRetry=()=>{clearTimeout(retryTimer.current);retryTimer.current=undefined;};
   useEffect(()=>()=>clearTimeout(retryTimer.current),[]);
+  useEffect(()=>{if(!isTizen)return;const suspend=()=>{if(document.hidden){cancelRetry();setPlaying(false);setLoading(false);setReconnecting(false);setSlow(false);}};document.addEventListener('visibilitychange',suspend);return()=>document.removeEventListener('visibilitychange',suspend);},[]);
   useEffect(()=>{if(!playing||loading||reconnecting)return;const timer=setTimeout(()=>{failures.current=0;},20000);return()=>clearTimeout(timer);},[playing,loading,reconnecting,serverIndex,attempt]);
   function recover(){
     if(!playing||retryTimer.current!==undefined)return;

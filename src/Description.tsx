@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react';
-import {isWebOS} from './webos/platform';
+import {isTelevision} from './webos/platform';
 import {synopsis} from './synopsis';
 
 /** A title's description, cut to three lines with More / Less when it runs longer. The TV shows it whole:
@@ -11,13 +11,13 @@ export default function Description({text}:{text:string}){
   const short=synopsis(text),trimmed=short!==text.trim();
   useLayoutEffect(()=>{
     setOpen(false);
-    const element=paragraph.current;if(!element||isWebOS)return;
+    const element=paragraph.current;if(!element||isTelevision)return;
     const measure=()=>setLong(element.scrollHeight-element.clientHeight>2);
     measure();const resize=new ResizeObserver(measure);resize.observe(element);return()=>resize.disconnect();
   },[text]);
-  const clamp=!isWebOS&&!open;
+  const clamp=!isTelevision&&!open;
   return <div className="description-block">
-    <p ref={paragraph} className={`description${clamp?' description-clamped':''}`}>{open||isWebOS?text:short}</p>
-    {!isWebOS&&(long||open||trimmed)&&<button type="button" className="description-toggle" aria-expanded={open} onClick={()=>setOpen(value=>!value)}>{open?'Less':'More'}</button>}
+    <p ref={paragraph} className={`description${clamp?' description-clamped':''}`}>{open||isTelevision?text:short}</p>
+    {!isTelevision&&(long||open||trimmed)&&<button type="button" className="description-toggle" aria-expanded={open} onClick={()=>setOpen(value=>!value)}>{open?'Less':'More'}</button>}
   </div>;
 }

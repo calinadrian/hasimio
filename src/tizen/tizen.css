@@ -1,0 +1,24 @@
+/* Target Samsung 2018: keep fixed remote-friendly card geometry even where
+   Chromium 56 has no Grid, aspect-ratio or modern CSS sizing functions. */
+.hasimio-tizen .poster-row{display:flex;flex-flow:row nowrap;overflow-x:auto;align-items:flex-start;}
+.hasimio-tizen .poster-row>.poster-card{flex:0 0 140px;margin-right:16px}
+.hasimio-tizen .poster-row.wide-row>.poster-card{flex-basis:280px}
+.hasimio-tizen .poster-row.ranked-row>.poster-card{flex-basis:214px}
+.hasimio-tizen .poster-row.wrap{flex-wrap:wrap;overflow-x:visible;}
+.hasimio-tizen .poster-row.wrap>.poster-card{margin-bottom:20px}
+.hasimio-tizen .poster-image{width:140px;height:210px}
+.hasimio-tizen .wide-card .poster-image{width:280px;height:158px}
+.hasimio-tizen .profile-grid{display:flex;flex-wrap:wrap;justify-content:center}
+.hasimio-tizen .profile-grid .profile-card{flex:0 0 150px;margin:12px}
+.hasimio-tizen .detail-content,.hasimio-tizen .settings-content{max-width:100%}
+.hasimio-tizen .tizen-connection{margin:12px 0}
+.hasimio-tizen .caption-languages,.hasimio-tizen .theme-choices{display:flex;flex-wrap:wrap}
+.hasimio-tizen .caption-languages>*{width:calc(50% - 12px);margin:4px}
+.hasimio-tizen .theme-choices>*{min-width:220px;flex:1}
+.hasimio-tizen .tv-keyboard-row{display:flex}
+@supports not (display:grid){
+ .hasimio-tizen .calendar-grid{display:flex;flex-wrap:wrap}
+ .hasimio-tizen .calendar-grid>*{width:14.28%}
+ .hasimio-tizen .source-row,.hasimio-tizen .extension-item,.hasimio-tizen .episode-row{display:flex;align-items:center}
+ .hasimio-tizen .extension-info,.hasimio-tizen .episode-info{flex:1}
+}

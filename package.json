@@ -45,7 +45,8 @@
     "test:inspections": "node scripts/inspection-smoke.mjs",
     "test:player": "node scripts/player-smoke.mjs",
     "test:controls": "node scripts/remote-controls-smoke.mjs --electron",
-    "auth:ext": "node scripts/ext-auth.mjs"
+    "auth:ext": "node scripts/ext-auth.mjs",
+    "build:tizen": "tsc -b && node scripts/package-tizen.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",

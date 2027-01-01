@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {Maximize,Minimize} from 'lucide-react';
 import {playerSettings,savePlayerSettings} from './preferences';
-import {isWebOS,tvVideoBufferBytes} from './webos/platform';
+import {isTelevision,isTizen,tvVideoBufferBytes} from './webos/platform';
+import {mediaRelease,tizenHlsLimits} from './tizen/media-lifecycle';
 
 import {androidHlsLimits,isAndroid,isAndroidArm32,isAndroidTV} from './android/platform';
 
@@ -45,6 +46,9 @@ export default function LiveVideo({url,onLoading,onError}:{url:string;onLoading:
     playbackIntent.current=true;
     let active=true,hls:import('hls.js').default|undefined,reported=false,blocked=false,softRecovery=false,mediaRecoveries=0,networkRecoveries=0,repairing=false;
     let loading=true;
+    const release=mediaRelease(video,()=>hls);
+    const abandon=()=>{active=false;release();hls=undefined;};
+    if(isTizen)window.addEventListener('pagehide',abandon);
     const reportLoading=(value:boolean)=>{
       if(loading===value)return;
       loading=value;
@@ -52,7 +56,7 @@ export default function LiveVideo({url,onLoading,onError}:{url:string;onLoading:
     };
     let lastTime=0,lastAdvance=performance.now(),stableSince=lastAdvance;
     const settings=playerSettings();video.volume=settings.volume;video.muted=settings.muted;
-    const fail=()=>{if(active&&!reported){reported=true;reportLoading(true);callbacks.current.onError();}};
+    const fail=()=>{if(active&&!reported){reported=true;reportLoading(true);if(isTizen)abandon();callbacks.current.onError();}};
     const play=()=>{if(active&&playbackIntent.current)void video.play().catch(error=>{if(!active||error?.name==='AbortError')return;if(error?.name==='NotAllowedError'){blocked=true;reportLoading(false);}else fail();});};
     const requestedPlay=()=>{playbackIntent.current=true;blocked=false;lastAdvance=performance.now();};
     const started=()=>{requestedPlay();repairing=false;reported=false;reportLoading(false);};
@@ -90,7 +94,7 @@ export default function LiveVideo({url,onLoading,onError}:{url:string;onLoading:
     else void import('hls.js').then(({default:Hls})=>{
       if(!active)return;
       if(!Hls.isSupported()){playNative();return;}
-      const limits=isWebOS?{maxBufferLength:15,maxMaxBufferLength:20,maxBufferSize:tvVideoBufferBytes,backBufferLength:0,enableWorker:false}
+      const limits=isTizen?tizenHlsLimits:isTelevision?{maxBufferLength:15,maxMaxBufferLength:20,maxBufferSize:tvVideoBufferBytes,backBufferLength:0,enableWorker:false}
         :isAndroidTV||isAndroidArm32?{...androidHlsLimits,startLevel:0}:{maxBufferLength:30,backBufferLength:30};
       hls=new Hls({liveSyncDurationCount:3,liveMaxLatencyDurationCount:8,...limits});
       hls.on(Hls.Events.MANIFEST_PARSED,play);
@@ -108,7 +112,7 @@ export default function LiveVideo({url,onLoading,onError}:{url:string;onLoading:
       video.removeEventListener('playing',started);video.removeEventListener('play',requestedPlay);video.removeEventListener('pause',paused);
       video.removeEventListener('timeupdate',progress);video.removeEventListener('waiting',waiting);video.removeEventListener('stalled',waiting);
       video.removeEventListener('error',error);video.removeEventListener('ended',fail);window.removeEventListener('online',online);
-      hls?.destroy();video.pause();video.removeAttribute('src');video.load();
+      if(isTizen)window.removeEventListener('pagehide',abandon);abandon();
     };
   },[url]);
   const video=<video ref={videoRef} className="live-tv-video" controls playsInline controlsList="nodownload" aria-label="Live TV video player" onVolumeChange={event=>savePlayerSettings({...playerSettings(),volume:event.currentTarget.volume,muted:event.currentTarget.muted})}/>;

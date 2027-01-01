@@ -13,7 +13,8 @@ import {useState} from 'react';
 import {desktop,UpdatePanel,type UpdateState} from './DesktopUpdates';
 import {Captions,Check,Download,Keyboard,Palette,PlayCircle,Server,Users} from 'lucide-react';
 import {debridProviders,saveDebrid,savedDebrid,validDebridKey} from './debrid';
-import {isWebOS} from './webos/platform';
+import {isTelevision,isTizen} from './webos/platform';
+import TizenConnection from './tizen/Connection';
 import {isAndroidTV} from './android/platform';
 import './settings.css';
 
@@ -28,7 +29,7 @@ const groups=[
   {id:'updates',name:'Updates',icon:Download},
 ] as const;
 type Group=typeof groups[number]['id'];
-const television=isWebOS||isAndroidTV;
+const television=isTelevision||isAndroidTV;
 
 // Debrid, as in Stremio: Torrentio sources come through the service, and files
 // it already holds play at once. The key is kept on this device only.
@@ -163,13 +164,13 @@ export default function Settings({updateState,trakt}:{updateState?:UpdateState;t
     {trakt&&<div id="settings-trakt" hidden={hide('trakt')}><TraktSettings state={trakt}/></div>}
     <div id="settings-services" hidden={hide('services')}>
     <div className="settings-card">
-      <h2>Streaming service</h2>
+      <h2>Streaming service</h2>{isTizen&&<TizenConnection/>}
       <EnginePanel engine={engine}/>
     </div>
     <DebridSettings/>
     </div>
     <div id="settings-shortcuts" hidden={hide('shortcuts')}>
-    {isWebOS?<p className="settings-saved">Hasimio v{appVersion}</p>:<div className="settings-card">
+    {isTelevision?<p className="settings-saved">Hasimio v{appVersion}</p>:<div className="settings-card">
       <h2>Keyboard shortcuts</h2>
       <dl className="settings-shortcuts">
         <div><dt><kbd>/</kbd></dt><dd>Focus search</dd></div>

@@ -4,7 +4,7 @@ import 'core-js/actual/string/replace-all';
 import 'core-js/actual/promise/any';
 import dialogPolyfill from 'dialog-polyfill';
 import 'dialog-polyfill/dist/dialog-polyfill.css';
-import {bridge} from './platform';
+import {bridge,isWebOS,isTizen} from './platform';
 import {startTelemetry} from './telemetry';
 import {disposableProfileKeys,logicalStorageKey} from '../profile-storage';
 import {pickTarget,type Direction} from './spatial';
@@ -14,7 +14,7 @@ import {installAbortSignalCompatibility} from '../abort-signal-compat';
 // Vite handles syntax for Chromium 79. These newer web APIs need runtime
 // fallbacks too; merely lowering the JavaScript build target is insufficient.
 installAbortSignalCompatibility();
-if(!crypto.randomUUID)crypto.randomUUID=()=>{
+if(window.crypto&&!crypto.randomUUID)crypto.randomUUID=()=>{
   const data=crypto.getRandomValues(new Uint8Array(16));data[6]=data[6]&15|64;data[8]=data[8]&63|128;
   const hex=Array.from(data,value=>value.toString(16).padStart(2,'0')).join('');
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}` as `${string}-${string}-${string}-${string}-${string}`;
@@ -25,12 +25,12 @@ if(!crypto.randomUUID)crypto.randomUUID=()=>{
 const keepAlive=bridge();
 if(keepAlive){keepAlive.onservicecallback=()=>{};keepAlive.call('luna://app.hasimio.tv.service/start',JSON.stringify({subscribe:true}));}
 const nativeFetch=window.fetch.bind(window);
-startTelemetry(nativeFetch);
+if(isWebOS)startTelemetry(nativeFetch);
 window.fetch=(input,options)=>{
   const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);
   // Extension HTTP APIs go through the TV service, avoiding browser CORS and
   // old browser certificate stores. Video/image resources remain native URLs.
-  if(options?.mode!=='cors'&&url.origin!==location.origin&&['http:','https:'].includes(url.protocol)&&!new Headers(options?.headers??(input instanceof Request?input.headers:undefined)).has('Authorization')&&(options?.method??(input instanceof Request?input.method:'GET')).toUpperCase()==='GET'){
+  if(isWebOS&&options?.mode!=='cors'&&url.origin!==location.origin&&['http:','https:'].includes(url.protocol)&&!new Headers(options?.headers??(input instanceof Request?input.headers:undefined)).has('Authorization')&&(options?.method??(input instanceof Request?input.method:'GET')).toUpperCase()==='GET'){
     return nativeFetch('/api/webos/fetch?url='+encodeURIComponent(url.href),{signal:options?.signal,cache:'no-store'});
   }
   // webOS 6 rejects every keepalive request outright ("Failed to fetch"), so
@@ -196,7 +196,7 @@ document.addEventListener('keydown',event=>{
     if(editorInput.closest('.search')){openSearchKeyboard();return;}
     startTyping(editorInput);return;
   }
-  const back=event.key==='Escape'||event.key==='GoBack'||event.keyCode===461;
+  const back=event.key==='Escape'||event.key==='GoBack'||event.keyCode===461||(isTizen&&event.keyCode===10009);
   if(back){
     if(document.querySelector('.tv-select')){event.preventDefault();event.stopImmediatePropagation();closeSelect();return;}
     const active=document.activeElement;
@@ -234,7 +234,8 @@ document.addEventListener('keydown',event=>{
     }
     const home=Array.from(document.querySelectorAll<HTMLButtonElement>('nav button')).find(button=>button.textContent?.includes('Discover'));
     if(home&&!home.classList.contains('active')){event.preventDefault();event.stopImmediatePropagation();home.click();home.focus();return;}
-    // At the root, let webOS handle Back and exit normally.
+    // At the root, exit through the Tizen application API when on Samsung.
+    if(isTizen){const tv=(window as any).tizen;if(tv?.application){event.preventDefault();tv.application.getCurrentApplication().exit();}}
     return;
   }
   // OK on the remote sends Enter, which does not toggle checkboxes in Chromium.
@@ -334,7 +335,7 @@ function reveal(target:HTMLElement){
 }
 // keepalive fetches fail on this browser. Send a beacon, which can still leave
 // while the app closes, and an ordinary request too; stopping twice is harmless.
-const stop=()=>{try{navigator.sendBeacon?.('/api/webos/stop');}catch{/* Beacons unavailable. */}void nativeFetch('/api/webos/stop',{method:'POST'}).catch(()=>{});};
+const stop=()=>{if(!isWebOS)return;try{navigator.sendBeacon?.('/api/webos/stop');}catch{/* Beacons unavailable. */}void nativeFetch('/api/webos/stop',{method:'POST'}).catch(()=>{});};
 window.addEventListener('pagehide',()=>{stop();keepAlive?.cancel?.();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){document.querySelector<HTMLButtonElement>('.cinema-back')?.click();stop();}});
 
@@ -342,7 +343,17 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){document.q
 // credentials are never evicted to make room for caches.
 const setItem=Storage.prototype.setItem;
 Storage.prototype.setItem=function(key,value){
-  if(this===localStorage&&disposableProfileKeys.includes(logicalStorageKey(String(key)))&&new Blob([String(value)]).size>1024*1024)return;
+  if(this===localStorage&&disposableProfileKeys.includes(logicalStorageKey(String(key)))){
+    const bytes=new Blob([String(value)]).size;
+    if(bytes>1024*1024)return;
+    if(isTizen){
+      // Only evict reproducible metadata; never touch library, history, settings
+      // or pairing keys. Bound all persisted disposable caches to 2 MiB.
+      const cached:string[]=[];let total=bytes;
+      for(let index=0;index<localStorage.length;index++){const other=localStorage.key(index);if(other&&other!==key&&disposableProfileKeys.includes(logicalStorageKey(other))){total+=new Blob([localStorage.getItem(other)||'']).size;cached.push(other);}}
+      for(const other of cached){if(total<=2*1024*1024)break;total-=new Blob([localStorage.getItem(other)||'']).size;localStorage.removeItem(other);}
+    }
+  }
   try{setItem.call(this,key,value);}catch(error){
     if(this!==localStorage)throw error;
     const cachedKeys:string[]=[];

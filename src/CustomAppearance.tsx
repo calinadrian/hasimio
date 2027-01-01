@@ -4,10 +4,10 @@ import type {CustomColors,ColorRole} from './custom-colors';
 import {colorRoles,ink,normalizeHex,paletteColors,readableFill,contrast} from './custom-colors';
 import type {SourcePalette} from './preferences';
 import {isAndroidTV} from './android/platform';
-import {isWebOS} from './webos/platform';
+import {isTelevision} from './webos/platform';
 const title={selection:'Selection',hover:'Hover',surface:'Playback surface'};
 const hints={selection:'Active tabs and filters',hover:'Pointed or focused rows',surface:'Sources and episode menus'};
-const isTV=isWebOS||isAndroidTV;
+const isTV=isTelevision||isAndroidTV;
 const quick=['#287565','#7969a8','#a85a37','#b8cbd8','#212631'];
 export default function CustomAppearance({value={},palette,onSave}:{value?:CustomColors;palette:SourcePalette;onSave:(o:CustomColors)=>boolean}){
  const [expanded,expand]=useState(false),[draft,setDraft]=useState<CustomColors>({...value}),[notice,setNotice]=useState('');

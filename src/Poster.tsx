@@ -7,7 +7,7 @@ import {backdropSources,posterSources} from './poster-artwork';
 import {posterTitles} from './poster-registry';
 import {type CardProgress,isFinishedProgress} from './playback-progress';
 import {playbackTime} from './player-utils';
-import {isWebOS} from './webos/platform';
+import {isTelevision} from './webos/platform';
 import './poster.css';
 import './poster-caption.css';
 
@@ -104,7 +104,7 @@ function StatusGlyph({status,className}:{status:'watch-later'|'watched';classNam
 function CardSlot({meta,card,actions,saved,watched,pinnedStatus}:{meta:Meta;card:ReactElement;actions:Removable;saved:boolean;watched:boolean;pinnedStatus?:PosterPinnedStatus}){
   const {onRemove,removeLabel,onInfo,onToggleSave,onToggleWatched}=actions;
   const menuHandlers=[onToggleSave,onToggleWatched].filter(Boolean);
-  const showMenuButton=!isWebOS&&menuHandlers.length>0;
+  const showMenuButton=!isTelevision&&menuHandlers.length>0;
   const useDropdown=showMenuButton&&menuHandlers.length>1;
   const [menuOpen,setMenuOpen]=useState(false);
   const [menuPos,setMenuPos]=useState<{top:number;left:number}>();
@@ -239,9 +239,9 @@ export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,
   // Keep one status/menu target, with an independent Watched status.
   // TV and passive cards retain their badges and native detail-action path.
   const watched=isFinishedProgress(progress);
-  const pinnedStatus=isWebOS?undefined:posterActionStatus(saved,watched,!hideSavedMark,!!removable.onToggleSave,!!removable.onToggleWatched);
+  const pinnedStatus=isTelevision?undefined:posterActionStatus(saved,watched,!hideSavedMark,!!removable.onToggleSave,!!removable.onToggleWatched);
   const overlay=!showTitlesBelow&&!keepCaption&&!plays;
-  const peek=!plays&&!isWebOS;
+  const peek=!plays&&!isTelevision;
   const label=mediaKind(meta);
   const status=progress?.status??(progress?.completed?'Watched':progress?.episode??'Continue');
   const accessibleLabel=[rank?`Number ${rank}`:'',meta.name,releaseLabel(meta.releaseInfo)||'Year unavailable',label,saved?'In Watch later':'',progress?status:''].filter(Boolean).join(', ');
@@ -287,6 +287,6 @@ export function WideCard({meta,onClick,saved=false,progress,still,plays=true,...
       :<span className="poster-meta">{releaseLabel(meta.releaseInfo)||'Year unavailable'}<i aria-hidden="true"/>{mediaKind(meta)}</span>}
   </button>;
   const watched=isFinishedProgress(progress);
-  const pinnedStatus=isWebOS?undefined:posterActionStatus(saved,watched,true,!!removable.onToggleSave,!!removable.onToggleWatched);
+  const pinnedStatus=isTelevision?undefined:posterActionStatus(saved,watched,true,!!removable.onToggleSave,!!removable.onToggleWatched);
   return <CardSlot meta={meta} card={card} actions={removable} saved={saved} watched={watched} pinnedStatus={pinnedStatus}/>;
 }

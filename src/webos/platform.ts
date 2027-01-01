@@ -1,4 +1,6 @@
 export const isWebOS = import.meta.env.VITE_WEBOS === 'true';
+export const isTizen = import.meta.env.VITE_TIZEN === 'true';
+export const isTelevision = isWebOS || isTizen;
 export const tvVideoBufferBytes = 16 * 1024 * 1024;
 export const tvCatalogPageSize = 30;
 

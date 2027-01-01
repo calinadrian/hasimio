@@ -154,7 +154,8 @@ export function createMediaService({clientFactory,inspectionClientFactory,fetchI
       inspectionCache.set(key,result);return result;
     }finally{await stop(session.id);}
   }
-  const cleanup=setInterval(()=>{for(const session of sessions.values())if(Date.now()-session.touched>3*60*1000)stop(session.id).catch(()=>{});for(const [key,item] of searches)if(item.expires<Date.now())searches.delete(key);},60000);cleanup.unref();
+  const tizenCompanion=process.env.HASIMIO_TIZEN_COMPANION==='1';
+  const cleanup=setInterval(()=>{for(const session of sessions.values())if(Date.now()-session.touched>(tizenCompanion?45000:3*60*1000))stop(session.id).catch(()=>{});for(const [key,item] of searches)if(item.expires<Date.now())searches.delete(key);},tizenCompanion?10000:60000);cleanup.unref();
   // Debrid links carry the key, the info hash and an encoded file name, so allow more than a torrent request needs.
   async function body(req) {let text='';for await(const chunk of req){text+=chunk;if(text.length>8192)throw new Error('Request is too large.');}return JSON.parse(text);}
   async function handle(req,res,next=()=>{res.writeHead(404);res.end();}) {

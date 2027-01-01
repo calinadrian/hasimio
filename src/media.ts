@@ -1,4 +1,4 @@
-import { engineBase } from './engine';
+import { engineUrl } from './engine';
 export type Video = { id: string; title?: string; name?: string; season?: number; seasonName?: string; episode?: number; released?: string; aired?: boolean; releaseSource?: 'tvmaze'; episodeDetailsSource?: 'tvmaze'; thumbnail?: string; overview?: string; description?: string; runtime?:string|number };
 export type Meta = { id: string; type: string; name: string; originalName?: string; animeFormat?: string; seriesName?: string; seasonLabel?: string; seriesKeys?: string[]; seasonIds?: string[]; episodeDatesVersion?: number; imdbIds?: string[]; aliases?: string[]; poster?: string; background?: string; description?: string; releaseInfo?: string; released?: string; imdbRating?: string; votes?: number; genres?: string[]; runtime?: string; videos?: Video[]; category?: 'anime'; sourceUrl?: string; metadataFetchedAt?: number; metadataError?: string; metadataPartial?: boolean };
 export type Resource = string | { name: string; types?: string[]; idPrefixes?: string[] };
@@ -45,7 +45,7 @@ export function supports(addon: Addon, resource: string, type: string, id: strin
 }
 export function resourceUrl(base: string, resource: string, type: string, id: string, extras?: Record<string,string>) {
   // Relative add-on URLs are served by Hasimio Engine (the built-in title index and Pirate Bay source).
-  const url = new URL(base,engineBase()); url.pathname = url.pathname.replace(/\/manifest.json$/, '') + `/${resource}/${encodeURIComponent(type)}/${encodeURIComponent(id)}` + (extras && Object.keys(extras).length ? '/' + new URLSearchParams(extras).toString().replace(/\+/g,'%20') : '') + '.json'; return url.toString();
+  const url = new URL(engineUrl(base)); url.pathname = url.pathname.replace(/\/manifest.json$/, '') + `/${resource}/${encodeURIComponent(type)}/${encodeURIComponent(id)}` + (extras && Object.keys(extras).length ? '/' + new URLSearchParams(extras).toString().replace(/\+/g,'%20') : '') + '.json'; return url.toString();
 }
 export async function getJson<T>(url: string, signal?: AbortSignal, timeoutMs = 15000, headers?: Record<string,string>): Promise<T> {
   const timeout = AbortSignal.timeout(timeoutMs);

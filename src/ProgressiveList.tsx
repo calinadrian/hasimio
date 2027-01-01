@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {isWebOS} from './webos/platform';
+import {isTelevision} from './webos/platform';
 import {isAndroidTV} from './android/platform';
 
 // Mount the next group just before it scrolls into view. A real button keeps
@@ -25,7 +25,7 @@ export default function ProgressiveList<T>({items,step,children,label,initial=0,
     observer.observe(button);
     return ()=>observer.disconnect();
   },[limit,more,step,items.length]);
-  if(isWebOS||isAndroidTV)return <>{items.map(children)}</>;
+  if(isTelevision||isAndroidTV)return <>{items.map(children)}</>;
   return <>{items.slice(0,limit).map((item,i)=>children(item,i,items))}
     {more&&<button type="button" className="progressive-more button secondary" ref={edge} onClick={()=>setLimit(limit+step)}>{label}</button>}
   </>;

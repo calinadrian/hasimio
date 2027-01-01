@@ -1,13 +1,16 @@
 /// <reference types="vite/client" />
 import { engineCompatible } from '../shared/engine-api.mjs';
+import {isTizen} from './webos/platform';
+import {companionEndpoint} from './tizen/address';
 // Where the torrent streaming API lives. Unset: the same origin, as with npm run dev / preview.
 // Hosted builds set VITE_ENGINE_URL=http://127.0.0.1:11475 so each visitor's own Hasimio Engine does the work.
 export function engineBase(configured: string | undefined = import.meta.env.VITE_ENGINE_URL) {
   if (configured) return new URL(configured).origin;
+  if(isTizen){const companion=companionEndpoint();if(companion)return companion;if(typeof location!=='undefined'&&!/^https?:$/.test(location.protocol))return 'http://127.0.0.1:11475';}
   return typeof location === 'undefined' ? 'http://127.0.0.1' : location.origin;
 }
-export function engineUrl(path: string) { return new URL(path, engineBase()).href; }
-export const engineIsSeparate = Boolean(import.meta.env.VITE_ENGINE_URL);
+export function engineUrl(path: string) { const base=engineBase();return new URL(isTizen&&base.includes('/tizen/')&&path.startsWith('/')?path.slice(1):path,base).href; }
+export const engineIsSeparate = Boolean(import.meta.env.VITE_ENGINE_URL)||isTizen;
 // Where visitors download the engine installer; hosted builds set VITE_ENGINE_DOWNLOAD_URL (absolute, or relative to the site).
 export function engineDownloadUrl(configured: string | undefined = import.meta.env.VITE_ENGINE_DOWNLOAD_URL) {
   if (!configured) return undefined;
