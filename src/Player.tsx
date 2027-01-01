@@ -159,6 +159,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
     setBuffering(false);
     setError('');
     persist(true);
+    if(progressKey)window.dispatchEvent(new CustomEvent('hasimio:trakt-pause',{detail:progressKey}));
     if(next&&autoPlayNext&&!nextDismissed&&!autoAdvanced.current){autoAdvanced.current=true;playNext();}
   }
   const finishPlaybackRef=useRef(finishPlayback);finishPlaybackRef.current=finishPlayback;
@@ -404,7 +405,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   },[watchDirect,url,retry]);
   useEffect(()=>{if(error)startup?.failed();},[error,startup]);
   useEffect(()=>{sync();},[durationHint]);
-  useEffect(()=>{const leave=()=>persist(true,true);const hidden=()=>{if(document.visibilityState==='hidden')persist(true);};window.addEventListener('pagehide',leave);document.addEventListener('visibilitychange',hidden);return()=>{leave();window.removeEventListener('pagehide',leave);document.removeEventListener('visibilitychange',hidden);};},[progressKey,titleKey,videoId,episodeLabel]);
+  useEffect(()=>{const leave=()=>{persist(true,true);if(progressKey)window.dispatchEvent(new CustomEvent('hasimio:trakt-pause',{detail:progressKey}));};const hidden=()=>{if(document.visibilityState==='hidden')persist(true);};window.addEventListener('pagehide',leave);document.addEventListener('visibilitychange',hidden);return()=>{leave();window.removeEventListener('pagehide',leave);document.removeEventListener('visibilitychange',hidden);};},[progressKey,titleKey,videoId,episodeLabel]);
   useEffect(()=>{if(choice){autoOnline.current='';setAutomaticSubtitle(undefined);}},[choice]);
   useEffect(()=>{if(stream.subtitleTrack)setAutomaticSubtitle(undefined);},[stream.subtitleTrack?.url]);
   useEffect(()=>{if(!needsOnline||autoOnline.current===autoSubtitleKey||online.search.state==='idle'||online.search.state==='loading')return;autoOnline.current=autoSubtitleKey;
@@ -542,9 +543,9 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
       onLoadedData={event=>{sync(event);setBuffering(false);}}
       onCanPlay={()=>{setBuffering(false);window.clearTimeout(readyTimer.current);if(!isWebOS)readyTimer.current=window.setTimeout(()=>{if(videoRef.current?.paused&&!videoRef.current.seeking)setStarted(true);},1200);}}
       onWaiting={()=>{if(!finished.current)setBuffering(true);}}
-      onPlaying={()=>{if(finished.current)return;window.clearTimeout(readyTimer.current);window.clearTimeout(quietRetry.current.timer);hasPlayed.current=true;if(Date.now()-quietRetry.current.at>20000)quietRetry.current.count=0;startup?.started();setStarted(true);setPlaying(true);setBuffering(false);}}
+      onPlaying={()=>{if(finished.current)return;if(progressKey)window.dispatchEvent(new CustomEvent('hasimio:trakt-start',{detail:progressKey}));window.clearTimeout(readyTimer.current);window.clearTimeout(quietRetry.current.timer);hasPlayed.current=true;if(Date.now()-quietRetry.current.at>20000)quietRetry.current.count=0;startup?.started();setStarted(true);setPlaying(true);setBuffering(false);}}
       onPlay={()=>{if(finished.current)videoRef.current?.pause();else setPlaying(true);}}
-      onPause={()=>{setPlaying(false);sync();persist(true);}}
+      onPause={()=>{setPlaying(false);sync();persist(true);if(progressKey)window.dispatchEvent(new CustomEvent('hasimio:trakt-pause',{detail:progressKey}));}}
       onEnded={finishPlayback}
       onVolumeChange={()=>{if(videoRef.current){setVolume(videoRef.current.volume);setMuted(videoRef.current.muted);}}}
       onError={()=>{if(!videoRef.current?.currentSrc||videoRef.current.ended||finished.current)return;if(recoverQuietly())return;setBuffering(false);if(onRecoverAudio)onRecoverAudio();else setError('This browser could not decode the video. Retry playback or choose another source.');}}

@@ -2,6 +2,7 @@
 const {contextBridge,ipcRenderer}=require('electron');
 
 contextBridge.exposeInMainWorld('hasimioDesktop',{
+  trakt:(profile,action,input)=>ipcRenderer.invoke('hasimio:trakt',profile,action,input),
   windowChrome:process.platform==='win32',
   windowAction:action=>ipcRenderer.invoke('hasimio:window-action',action),
   getWindowState:()=>ipcRenderer.invoke('hasimio:window-state'),

@@ -27,6 +27,7 @@ const Calendar = React.lazy(() => import('./Calendar'));
 const Progress = React.lazy(() => import('./Progress'));
 const Achievements = React.lazy(() => import('./Achievements'));
 const LiveTV = React.lazy(() => import('./LiveTV'));
+import {useTrakt} from './use-trakt';
 const Settings = React.lazy(() => import('./Settings'));
 const SyncDevices = React.lazy(() => import('./SyncDevices'));
 import './shell.css';
@@ -137,6 +138,7 @@ export default function App() {
   },[page,romanianScope]);
   const progressRefreshApplied=useRef(0);
   const [progressMetadata,setProgressMetadata]=useState<Meta[]>(cachedProgressTitles);const history=useMemo(()=>canonicalHistory(storedHistory,[...progressMetadata,...library]),[storedHistory,progressMetadata,library]);const [progressLoading,setProgressLoading]=useState(false);const [progressRefresh,setProgressRefresh]=useState(0);
+  const trakt=useTrakt(setLibrary,setProgressMetadata);
   // TV: OK on the search bar opens Hasimio's own keyboard (webos/SearchKeyboard.tsx).
   const [tvKeyboard,setTvKeyboard]=useState(false);
   const [installUrl,setInstallUrl] = useState(''); const [installing,setInstalling] = useState(false); const [installError,setInstallError] = useState('');
@@ -722,7 +724,7 @@ export default function App() {
       {page==='Actor'&&actor&&<ActorTitles person={actor} saved={saved} progressOf={cardProgress} onOpen={openTitle} onToggleSave={toggleSave} onToggleWatched={toggleCardWatched} onBack={()=>setPage('Discover')}/>}
       <React.Suspense fallback={<div className="loading" role="status"><LoaderCircle className="spin" size={17}/> Loading…</div>}>
       {page === 'Live TV' && <LiveTV query={liveQuery} setQuery={setLiveQuery}/>}
-      {page === 'Settings' && <Settings updateState={update}/>}
+      {page === 'Settings' && <Settings trakt={trakt} updateState={update}/>}
       {page === 'Sync devices' && <SyncDevices/>}
       {page === 'Progress' && <Progress onImported={(items,message)=>{setProgressMetadata(previous=>[...previous,...items.map(englishMeta).filter(item=>!previous.some(meta=>meta.id===item.id&&meta.type===item.type))]);notify(message);}} searchQuery={progressQuery} onSearchChange={setProgressQuery} loading={progressLoading} onRefresh={()=>setProgressRefresh(value=>value+1)} history={history} titles={knownTitles} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}
       {page === 'Achievements' && <Achievements initialCount={visibleCounts.current.Achievements} onExpand={count=>{visibleCounts.current.Achievements=count;}} history={history} titles={knownTitles} onOpen={openTitle} onToggleWatched={toggleCardWatched} searchQuery={achievementsQuery} onSearchChange={setAchievementsQuery}/>}

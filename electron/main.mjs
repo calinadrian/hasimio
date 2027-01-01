@@ -1,4 +1,6 @@
 // Hasimio desktop app: runs Hasimio Engine in a utility process and shows the Hasimio UI it serves.
+import {safeStorage} from 'electron';
+import {createTrakt} from './trakt.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -109,6 +111,11 @@ async function start() {
     quitting=true;app.quit();return;
   }
   origin=`http://127.0.0.1:${port}`;
+  const trakt=createTrakt({dir:app.getPath('userData'),safeStorage});
+  ipcMain.handle('hasimio:trakt',(event,profile,action,input)=>{
+    if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame||new URL(event.senderFrame.url).origin!==origin)throw Error('Invalid window');
+    return trakt(profile,action,input);
+  });
   ipcMain.handle('hasimio:window-state',event=>{if(event.sender!==win?.webContents)throw Error('Invalid window');return {maximized:win.isMaximized(),fullscreen:win.isFullScreen()};});
   ipcMain.handle('hasimio:window-action',(event,action)=>{if(event.sender!==win?.webContents)throw Error('Invalid window');if(action==='minimize')win.minimize();else if(action==='maximize'){if(win.isMaximized())win.unmaximize();else win.maximize();}else if(action==='close')win.close();else throw Error('Invalid window action');});
   ipcMain.handle('hasimio:pip',(event,enabled)=>{if(event.sender!==win?.webContents||typeof enabled!=='boolean')throw Error('Invalid player window');return pictureInPicture.set(enabled);});

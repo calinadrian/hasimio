@@ -1,3 +1,5 @@
+import TraktSettings from './TraktSettings';
+import type {TraktState} from './use-trakt';
 import PaletteEditor from './PaletteEditor';
 import {themeColors,themeKeys,selectedTheme} from './interface-palette';
 import {playerSettings,savePlayerSettings,preferredQualities,preferredQualityFor,qualityKeys,type PreferredQuality,type PlayerSettings} from './preferences';
@@ -20,6 +22,7 @@ const groups=[
   {id:'playback',name:'Playback',icon:PlayCircle},
   {id:'subtitles',name:'Subtitles',icon:Captions},
   {id:'profile',name:'Profile & Discover',icon:Users},
+  {id:'trakt',name:'Trakt',icon:Check},
   {id:'services',name:'Streaming services',icon:Server},
   {id:'shortcuts',name:'Keyboard shortcuts',icon:Keyboard},
   {id:'updates',name:'Updates',icon:Download},
@@ -57,8 +60,8 @@ function DebridSettings(){
   </div>;
 }
 
-export default function Settings({updateState}:{updateState?:UpdateState}){
-  const sections=groups.filter(item=>item.id!=='updates'||desktop);
+export default function Settings({updateState,trakt}:{updateState?:UpdateState;trakt?:TraktState}){
+  const sections=groups.filter(item=>(item.id!=='updates'||desktop)&&(item.id!=='trakt'||trakt));
   const sectionName=(item:typeof groups[number])=>item.id==='updates'&&updateState?.status==='ready'?'Updates · Ready':item.name;
   const [group,setGroup]=useState<Group>('appearance');
   const [saveFailed,setSaveFailed]=useState(false);
@@ -157,6 +160,7 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
       <p>If a matching track is missing, Hasimio looks online. You can change the language, size and timing in the player.</p>
     </div>
     </div>
+    {trakt&&<div id="settings-trakt" hidden={hide('trakt')}><TraktSettings state={trakt}/></div>}
     <div id="settings-services" hidden={hide('services')}>
     <div className="settings-card">
       <h2>Streaming service</h2>
