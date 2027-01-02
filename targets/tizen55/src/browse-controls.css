@@ -1,0 +1,71 @@
+/* Keep type selection visible. Extra controls fold into a disclosure on phones. */
+.library-header>div:first-child{display:flex;align-items:baseline;gap:14px}
+.library-header .count-label{color:var(--h-text-muted)}
+.library-header .library-actions{width:auto;gap:8px;flex-wrap:nowrap}
+.results-header h1{overflow-wrap:anywhere}
+.filter-bar.browse-tools{
+  min-width:0;
+  gap:12px;
+  flex-wrap:wrap;
+  border:0;
+  padding:0;
+  margin-bottom:0;
+}
+.browse-tools .segmented button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.browse-tools .filters{gap:10px;display:flex;align-items:center;flex-wrap:wrap}
+.browse-tools .filters select{max-width:200px}
+:root .browse-tools .toggle-filters{display:none}
+:root .browse-tools .card-size{
+  background:var(--h-surface-container);
+  border:1px solid var(--hairline);
+  border-radius:var(--h-radius-control);
+  padding:3px;
+}
+.browse-tools .card-size>button{width:36px;height:34px;border-radius:5px;color:var(--h-text-muted)}
+.browse-tools .card-size>button[aria-pressed=true]{background:var(--browse-selected);color:var(--browse-selected-ink)}
+.browse-tools .card-size>button:not([aria-pressed=true]):hover{background:var(--browse-hover);color:var(--browse-hover-ink)}
+.browse-tools+.media-section{margin-top:24px}
+.browse-empty{gap:12px;padding:24px 0}
+.browse-empty .button{margin-top:8px}
+.browse-empty h3{font-size:clamp(22px,2vw,28px)}
+.browse-empty p{max-width:40ch;line-height:1.55}
+.storage-warning{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:12px;padding:12px 16px;margin-bottom:16px;line-height:1.5;
+  background:var(--h-surface-container);color:var(--h-status-warning);
+  border:1px solid var(--h-divider);border-radius:var(--h-radius-card)
+}
+.app-shell .search input{min-width:0}
+.app-shell .search:focus-within>input:focus-visible{outline:0}
+.app-shell .search button{flex:none}
+@media(max-width:1100px){
+  .browse-tools .segmented button svg{display:none}
+  .browse-tools .filters{gap:8px}
+}
+@media(max-width:760px){
+  .library-header>div:first-child{display:block}
+  .library-header .count-label{display:block;margin-top:3px;font-size:13px}
+  .library-header .library-actions{align-self:center}
+  .library-header .library-actions>.button{min-width:44px;height:44px;flex:none;padding:0 10px;gap:6px;font-size:13px}
+  .filter-bar.browse-tools{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:10px}
+  .browse-tools .segmented{min-width:0}
+  :root[data-appearance] .browse-tools .segmented button{padding-inline:2px;flex:1 1 0}
+  :root .browse-tools .toggle-filters{display:flex;border-radius:var(--h-radius-control);position:relative}
+  :root .browse-tools .toggle-filters[aria-expanded=true]{background:var(--browse-selected);color:var(--browse-selected-ink)}
+  .toggle-filters.applied::after{content:'';position:absolute;top:6px;right:6px;width:6px;height:6px;background:currentColor;border-radius:50%}
+  .browse-tools .filters.expanded{grid-column:1/-1}
+  .browse-tools .filters.expanded select{width:auto;max-width:100%;flex:1}
+  .browse-tools.library-filter-bar .filters.expanded{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .browse-tools.library-filter-bar .filters.expanded select{width:100%;font-size:14px}
+  .browse-tools .filters .card-size{display:none}
+  .browse-tools .filters:not(.expanded){display:none}
+  .top-nav-layout .topbar .search{height:44px}
+  .top-nav-layout .topbar .search input{font-size:16px}
+}
+@media(max-width:355px){
+  .library-header .library-actions span{display:none}
+}
+@media(max-width:350px){
+  :root[data-appearance] .browse-tools .segmented button{font-size:12px}
+  .browse-tools .segmented button:first-child{flex:.65}
+}

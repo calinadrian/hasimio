@@ -1,0 +1,103 @@
+/* Hasimio's semantic color contract. The OLED values match the approved
+   mock; the Cinema shell and both playback palettes keep their own existing
+   neutral values. A status role never doubles as an action/selection role. */
+:root {
+  --h-status-info-base:#8ebeff;
+  --h-status-error-base:#ff9a9f;
+  --h-status-warning-base:#f0cf82;
+  --h-status-success-base:#a2cdb7;
+  --h-status-info:var(--h-status-info-base);
+  --h-status-error:var(--h-status-error-base);
+  --h-status-warning:var(--h-status-warning-base);
+  --h-status-success:var(--h-status-success-base);
+  --h-text-secondary:var(--h-text-muted);
+}
+/* Semantic OLED values and compatibility aliases for earlier component CSS. */
+html:root[data-appearance="oled"] {
+  --h-role-background:#000000;
+  --h-role-chrome:#000000;
+  --h-role-surface:#101010;
+  --h-role-elevated:#191919;
+  --h-role-secondary:#202020;
+  --h-role-secondary-hover:#303030;
+  --h-role-primary:#50545a;
+  --h-role-primary-hover:#62666b;
+  --h-role-primary-ink:#f5f5f6;
+  --h-role-selected:#42464b;
+  --h-role-accent:#d9dadc;
+  --h-role-focus:#dedede;
+  --h-role-border:#85898f;
+  --h-role-divider:#262626;
+  --h-role-text:#dedede;
+  --h-role-text-secondary:#c6c7ca;
+  --h-role-text-muted:#aeaeae;
+  --h-role-disabled:#292929;
+  --h-role-scrollbar:#92959a;
+  --bg:var(--h-role-background);--header:var(--h-role-chrome);--sidebar:var(--h-role-chrome);
+  --panel:var(--h-role-surface);--surface:var(--h-role-elevated);
+  --field:var(--h-role-secondary);--field-border:var(--h-role-border);--line:var(--h-role-divider);
+  --text:var(--h-role-text);--muted:var(--h-role-text-muted);--accent:var(--h-role-accent);--highlight:var(--h-role-focus);
+  --control-fill:var(--h-role-secondary);--control-hover:var(--h-role-secondary-hover);
+  /* Legacy logo and scrubber accent remain silver; semantic CTA fill is separate. */
+  --primary-action:var(--h-role-accent);
+  --h-surface-canvas:var(--h-role-background);
+  --h-surface-container:var(--h-role-surface);
+  --h-surface-elevated:var(--h-role-elevated);
+  --h-text:var(--h-role-text);--h-text-secondary:var(--h-role-text-secondary);--h-text-muted:var(--h-role-text-muted);
+  --h-divider:var(--h-role-divider);--h-control-border:var(--h-role-border);
+  --h-action-primary:var(--user-select,var(--h-role-primary));
+  --h-action-primary-ink:var(--user-select-ink,var(--h-role-primary-ink));
+  --h-action-primary-hover:var(--user-hover,var(--h-role-primary-hover));
+  --h-action-primary-hover-ink:var(--user-hover-ink,var(--h-role-primary-ink));
+  --h-action-primary-border:var(--h-role-border);
+  --h-action-secondary:var(--h-role-secondary);--h-action-hover:var(--h-role-secondary-hover);
+  --h-selected:var(--user-select,var(--h-role-selected));--h-selected-ink:var(--user-select-ink,var(--h-role-text));
+  --h-hover:var(--user-hover,var(--h-role-secondary-hover));--h-hover-ink:var(--user-hover-ink,var(--h-role-text));
+  --h-focus:var(--h-role-focus);--h-disabled-fill:var(--h-role-disabled);--h-scroll-thumb:var(--h-role-scrollbar);
+}
+/* Keep media palettes independent. The root's secondary text alias isn't
+   appropriate inside a custom-colored playback surface. */
+[data-source-palette]{--h-text-secondary:var(--media-secondary)}
+/* OLED ordinary secondary/selection states: quiet silver hierarchy.
+   Playback panes keep their own component treatments. Custom opt-in colors
+   and their paired inks keep precedence. No sizes or corner radii change. */
+html:root[data-appearance="oled"] .button.secondary:not(:disabled):not(:where([data-source-palette] *)){
+  background:var(--h-action-secondary);color:var(--h-text);border-color:var(--h-control-border)
+}
+html:root[data-appearance="oled"] .button.secondary:not(:disabled):not(:where([data-source-palette] *)):hover{
+  background:var(--h-action-hover);color:var(--h-text)
+}
+html:root[data-appearance="oled"] .app-settings .theme-choice{
+  background:var(--h-action-secondary);border-color:var(--h-control-border);color:var(--h-text)
+}
+html:root[data-appearance="oled"] .app-settings .theme-choice:not([aria-pressed=true]):hover{
+  background:var(--h-hover);color:var(--h-hover-ink)
+}
+html:root[data-appearance="oled"] .app-settings .theme-choice[aria-pressed=true]{
+  background:var(--h-selected);border-color:var(--h-control-border);color:var(--h-selected-ink)
+}
+html:root[data-appearance="oled"]:not([data-custom-selection]) .app-settings .theme-choice[aria-pressed=true] small{
+  color:var(--h-text-secondary)
+}
+/* Status messages are clearly labeled, not identified by color alone. In
+   custom media panes the per-surface readable colors are supplied by
+   mediaAppearance; a fixed dark toast/video notice uses the base ink. */
+html:root[data-appearance] :is([data-status-tone="info"],.update-banner :is(.small-puzzle,strong)){color:var(--h-status-info)}
+html:root[data-appearance] :is([data-status-tone="success"],.engine-panel.ready :is(.engine-icon,strong)){color:var(--h-status-success)}
+html:root[data-appearance] :is([data-status-tone="warning"],.source-partial-error,.source-engine-down p,.engine-panel.needed :is(.engine-icon,h4)){color:var(--h-status-warning)}
+html:root[data-appearance] :is([data-status-tone="error"],p[role=alert],span[role=alert],.personal-error){color:var(--h-status-error)}
+html:root[data-appearance] .personal-inputs input[aria-invalid=true]{border-color:var(--h-status-error)}
+html:root[data-appearance] .source-redesign[data-custom-media] .source-engine-down{
+  background:var(--media-control);border-color:var(--media-boundary)
+}
+html:root[data-appearance] .source-redesign[data-custom-media] .source-engine-down button{
+  background:var(--media-control);color:var(--media-text);border-color:var(--media-action-border)
+}
+html:root[data-appearance] :is(.cinema-notice,.toast) [data-status-tone="error"],html:root[data-appearance] .cinema-state p[role=alert]{color:var(--h-status-error-base)}
+html:root[data-appearance] :is(.cinema-notice,.toast) [data-status-tone="warning"]{color:var(--h-status-warning-base)}
+html:root[data-appearance] .toast [data-status-tone="info"]{color:var(--h-status-info-base)}
+html:root[data-appearance] .toast [data-status-tone="success"]{color:var(--h-status-success-base)}
+/* Native OS forced colors remain authoritative. */
+@media(forced-colors:active){
+ html:root[data-appearance] :is([data-status-tone],p[role=alert],span[role=alert],.personal-error,.source-partial-error,.source-engine-down p,.engine-panel :is(.engine-icon,strong,h4),.update-banner :is(.small-puzzle,strong)){color:CanvasText}
+}

@@ -1,0 +1,127 @@
+/* One viewport for browsing. Only variable-length dialogs scroll. */
+.hasimio-desktop-chrome:not(.hasimio-window-fullscreen) .app-shell{--window-strip:32px}
+.app-shell>main>.page-content:has(.library-workspace,.progress-page){
+  height:calc(100vh - var(--topbar) - var(--window-strip,0px) - var(--bottom-nav,0px));
+  height:calc(100dvh - var(--topbar) - var(--window-strip,0px) - var(--bottom-nav,0px));
+  display:flex;flex-direction:column;padding-top:6px;padding-bottom:clamp(10px,2vh,22px);
+  gap:clamp(10px,1.8vh,22px)
+}
+.library-workspace,.progress-page,#progress-view,.paged-collection,.progress-history{
+  display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;gap:clamp(10px,1.7vh,20px)
+}
+.library-workspace,.progress-page{container-type:inline-size}
+.page-content:has(.library-workspace) :is(.library-header,.active-browse-filters,.browse-tools),
+.progress-page>.progress-header,.progress-page .progress-search{margin:0}
+.page-content:has(.library-workspace) .library-header>div:first-child{display:flex;align-items:baseline;gap:12px}
+.library-actions,.progress-page .progress-header{display:flex;align-items:center;gap:9px}
+.library-actions .button,.progress-page .progress-header .button{gap:8px;font-size:14px}
+.library-actions .resume-library small{font-size:13px;font-variant-numeric:tabular-nums}
+.collection-tools,.progress-page .progress-toolbar,.progress-options{display:flex;align-items:center;gap:12px}
+.collection-tools,.progress-page .progress-toolbar{justify-content:space-between;margin:0;flex-wrap:nowrap}
+.library-resuming{font-size:14px;color:var(--h-text-muted)}
+:root .collection-tabs,:root .progress-page .progress-categories.collection-tabs{
+  display:flex;align-items:center;flex-wrap:nowrap;gap:clamp(12px,1.5vw,26px);background:none;border:none;padding:0;border-radius:0
+}
+:root[data-appearance] .collection-tabs button,
+:root[data-appearance] .progress-page .progress-categories.collection-tabs button[aria-pressed]{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;
+  padding:0 1px;border:0;border-radius:0;background:transparent;box-shadow:none;
+  color:var(--h-text-muted);font:580 15px/1.35 var(--h-font-body);white-space:nowrap
+}
+:root[data-appearance] .collection-tabs button:is(:hover,[aria-pressed=true]),
+:root[data-appearance] .progress-page .progress-categories.collection-tabs button[aria-pressed]:is(:hover,[aria-pressed=true]){
+  background:transparent;color:var(--h-text);box-shadow:none;font-weight:580
+}
+.collection-tabs button::after{content:'';position:absolute;inset:auto 0 0;height:3px;border-radius:3px}
+.collection-tabs button:hover::after{background:var(--user-hover,var(--h-text-muted))}
+.collection-tabs button[aria-pressed=true]::after{background:var(--user-select,var(--h-text))}
+.collection-tabs button span{font-size:13px;color:var(--h-text-muted);font-weight:500;font-variant-numeric:tabular-nums}
+:root[data-appearance] .progress-page .progress-filters{display:flex;gap:3px;flex-wrap:nowrap;padding:3px;background:var(--h-surface-container);border:0;border-radius:10px}
+:root[data-appearance] .progress-page .progress-filters button[aria-pressed]{
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;font-size:14px;
+  font-weight:580;white-space:nowrap;border:0;padding:7px 12px;border-radius:8px
+}
+:root[data-appearance] .progress-page .progress-filters button[aria-pressed=true]{background:var(--h-selected);color:var(--h-selected-ink);box-shadow:none}
+:root[data-appearance] .progress-page .progress-filters button[aria-pressed=false]:hover{background:var(--h-hover);color:var(--h-hover-ink)}
+:root[data-appearance] .progress-page .progress-filters button[aria-pressed=true]:hover{box-shadow:none}
+.progress-page .progress-filters button>span{font-size:12px;font-weight:550;opacity:1;font-variant-numeric:tabular-nums}
+:root .collection-tools select:not([multiple]),:root .progress-page .progress-sort select:not([multiple]),.progress-page .progress-refresh{
+  border:none;background:var(--h-action-secondary);color:var(--h-text);border-radius:var(--h-radius-control);font-size:14px;min-height:42px;
+  display:inline-flex;align-items:center;gap:10px;margin:0
+}
+.progress-page .progress-refresh{padding:0 12px;justify-content:center;min-width:42px}
+.progress-sort{position:relative;display:flex;align-items:center}
+.progress-sort>svg{display:none;pointer-events:none}
+:root .collection-tools select:not([multiple]):hover,:root .progress-page .progress-sort select:not([multiple]):hover,.progress-page .progress-refresh:not(:disabled):hover{
+  background:var(--h-hover);color:var(--h-hover-ink)
+}
+.progress-page .progress-note{margin:0;max-width:none;line-height:1.35}
+.paged-collection{gap:10px}
+.paged-collection .collection-grid{
+  display:grid;flex:1;min-width:0;min-height:0;align-content:start;
+  grid-template-columns:repeat(var(--grid-columns),minmax(0,1fr));
+  grid-auto-rows:calc(var(--poster-height) + 52px);gap:var(--grid-gap)
+}
+.paged-collection.is-list .collection-grid,.paged-collection.is-wide .collection-grid,.paged-collection.no-captions .collection-grid{grid-auto-rows:var(--poster-height)}
+.paged-collection.is-wide .wide-card{
+  --inset:12px;--glyph:32px;position:relative;isolation:isolate;width:100%
+}
+.paged-collection.is-wide .poster-card.wide-card>:is(strong,.poster-meta){
+  left:calc(var(--inset) + var(--glyph) + 10px);right:var(--inset);width:auto;gap:4px
+}
+@media(hover:none){
+  .paged-collection .poster-slot .poster-action{opacity:1;display:inline-flex;width:36px;height:36px}
+}
+.collection-grid .poster-slot,.collection-grid .poster-card,.collection-grid .progress-row,.collection-grid .progress-movie{min-width:0;min-height:0;gap:0}
+.collection-grid .poster-card .poster-image,.collection-grid .progress-poster,.collection-grid .progress-upnext-card{
+  height:var(--poster-height);min-height:0;aspect-ratio:auto;width:100%;border-radius:var(--h-radius-card);flex:none
+}
+.collection-grid .poster-card>.poster-image img{object-fit:cover;object-position:center 34%}
+.collection-grid .poster-card>strong,.collection-grid .progress-row-text>strong{
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;
+  margin:8px 0 0;letter-spacing:-.01em;line-height:1.3;font-size:15px;font-weight:650
+}
+.collection-grid .poster-card>.poster-meta,.collection-grid .progress-row-text>small{
+  display:flex;align-items:center;gap:5px;margin:3px 0 0;font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;flex-wrap:nowrap
+}
+.collection-grid .progress-row-text{gap:0}
+.collection-grid .poster-card>.poster-meta>i{margin:0 2px}
+.collection-grid .poster-card{container-type:inline-size}
+.collection-grid .poster-card>.poster-meta{max-width:100%}
+.library-workspace .empty-state,.progress-page .empty-state{min-height:0;flex:1}
+@media(max-height:700px){
+  .library-workspace .empty-state,.progress-page .empty-state{gap:9px}
+}
+@container(max-width:130px){
+  .collection-grid .poster-card>.poster-meta{gap:3px;font-size:12px}
+  .collection-grid .poster-card>.poster-meta>i{margin:0}
+}
+.collection-grid .progress-row-text small>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.collection-grid .progress-row-text>small>.progress-row-state{flex:none;color:var(--h-text)}
+.collection-grid .progress-unknown{color:var(--h-text-muted)}
+.collection-grid .progress-row-text .progress-unknown{color:inherit}
+.collection-grid :is(.progress-row,.progress-movie):hover .progress-poster{outline:2px solid var(--user-select,var(--h-focus));outline-offset:1px}
+.collection-pager{display:flex;flex-direction:row;margin:0;align-items:center;justify-content:space-between;gap:10px;flex:none;min-height:40px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--h-text-muted)}
+.collection-pager>div,.collection-pager>div>span{display:flex;align-items:center;gap:6px}
+.collection-pager>div>span>span{padding-inline:6px}
+.collection-pager button{padding-inline:8px;height:40px;min-width:40px;border-radius:var(--h-radius-control);display:grid;place-items:center;color:var(--h-text);font-weight:600}
+.collection-pager button[aria-label^="Next"],.collection-pager button[aria-label^="Previous"]{background:var(--h-surface-elevated)}
+.collection-pager button:not(:disabled):hover{background:var(--h-hover);color:var(--h-hover-ink)}
+.collection-pager button[aria-current=page]{background:var(--h-selected);color:var(--h-selected-ink)}
+.collection-pager button:disabled{opacity:.42;cursor:default}
+.collection-grid :is(button,a):focus-visible{outline:2px solid var(--h-focus);outline-offset:2px}
+@media(max-width:760px){
+  .app-shell{--bottom-nav:calc(var(--tabbar) + env(safe-area-inset-bottom) + 12px)}
+  .page-content:has(.library-workspace) .library-header>div:first-child{gap:5px;flex-direction:column}
+  .library-actions .button span,.library-actions small{display:none}
+  .library-actions .button{width:44px;min-width:44px;justify-content:center;padding:0}
+  .collection-pager{font-size:12px;gap:6px}
+  .collection-pager button{min-width:44px;height:44px}
+  .collection-pager>div{gap:8px}
+  .collection-grid .poster-card>strong,.collection-grid .progress-row-text>strong{font-size:14px}
+  .collection-grid .poster-card>.poster-meta,.collection-grid .progress-row-text>small{font-size:12px}
+}
+@media(max-height:680px){
+  .app-shell>main>.page-content:has(.library-workspace,.progress-page){gap:7px;padding-block:4px 8px}
+  .library-workspace,.progress-page,#progress-view,.paged-collection{gap:8px}
+}

@@ -1,0 +1,4 @@
+# Preserve the exact pinned Tizen 5.5 source and standalone player inputs.
+/targets/tizen55/** -text
+/tizen55/** -text
+/tv-player/** -text

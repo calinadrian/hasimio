@@ -1,0 +1,46 @@
+.media-shelf .row-heading{margin-bottom:14px;gap:14px}
+.media-shelf .row-heading>span{font-size:12px;color:#aaa}
+.media-shelf .shelf-status{margin-left:auto;display:flex;align-items:center;gap:6px;min-height:24px}
+.shelf-stage{position:relative}
+.shelf-heading-button{display:flex;align-items:center;gap:8px;min-height:36px;padding:0;font:inherit;color:inherit;text-align:left}
+.shelf-heading-button>svg{color:#999;transition:transform .15s}
+.shelf-heading-button:hover>svg{transform:translateX(3px);color:white}
+.shelf-back{display:flex;align-items:center;gap:5px;min-height:44px;margin-bottom:12px;padding:0;color:#bcbcbc;font-size:14px}
+.shelf-back:hover{color:#fff}
+.media-shelf{contain:layout style}
+html:not(.hasimio-tv) .media-shelf{content-visibility:auto;contain-intrinsic-size:auto 340px}
+/* A multi-row grid has a real scroll target on return to Library. A single
+   shelf's estimated height would clamp the saved offset before first paint. */
+html:not(.hasimio-tv) .media-shelf:first-of-type,html:not(.hasimio-tv) .shelf-grid{content-visibility:visible}
+.media-shelf .poster-row{scroll-padding-inline:4px;overscroll-behavior-x:contain}
+/* A row scrolls sideways only. Left to overflow-y:auto, a few pixels of overflow (the Top 10 numbers)
+   made the row vertically scrollable, and a mouse wheel over it scrolled the row instead of the page. */
+.media-shelf .poster-row:not(.wrap){overflow-y:hidden;contain:layout style;will-change:scroll-position}
+@media(hover:hover){.media-shelf .poster-row:not(.wrap){scroll-snap-type:none}}
+.shelf-controls{display:flex;gap:6px;flex-shrink:0}
+.shelf-arrow{width:40px;height:40px;padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#292929;color:#eee;transition:background .15s}
+
+.shelf-arrow:disabled{opacity:.3;cursor:default}
+.shelf-arrow:hover{background:#242424f0}
+.shelf-retry{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:#ddd}
+.detail-browse{display:flex;align-items:center;gap:6px;margin-left:auto}
+.detail-browse .icon-button{width:40px;height:40px;border-radius:50%;background:#242424e8;color:#eee}
+.detail-browse .icon-button:disabled{opacity:.3;cursor:default}
+.detail-browse .icon-button:hover:not(:disabled){background:#484848}
+@media(max-width:760px){.media-shelf .row-heading>span:not(.shelf-status){display:none}.media-shelf .shelf-status{font-size:12px}.shelf-arrow{width:44px;height:44px}.detail-browse{gap:4px}}
+@media(hover:none){.media-shelf .shelf-controls{display:none}}
+@media(max-width:440px){
+  .media-shelf .row-heading{gap:6px;flex-wrap:nowrap}
+  .media-shelf .row-heading h3{min-width:0;font-size:clamp(17px,5vw,20px);overflow-wrap:anywhere}
+  .media-shelf .shelf-heading-button{gap:4px;line-height:1.25}
+  .media-shelf .shelf-heading-button svg{flex:none}
+  .media-shelf .shelf-status:empty{display:none}
+  .media-shelf .shelf-controls{margin-left:auto;gap:3px}
+  .media-shelf .shelf-status:not(:empty){font-size:0}
+}
+
+.romanian-availability-note{margin:8px 0 12px;color:var(--text-muted,inherit);font-size:14px;line-height:1.45}
+
+/* Use the ordinary next arrow even on touch/TV when a sparse or empty
+   availability shelf has no poster to swipe or focus. */
+@media(hover:none){.media-shelf.availability-shelf .shelf-controls{display:flex}}

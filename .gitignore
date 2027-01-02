@@ -13,3 +13,15 @@ out/
 # The hosted sync site is its own git repository.
 sites/hasimio-sync/
 playwright/.auth/
+
+# Samsung development packages and private signing material (never commit).
+*.wgt
+*.tpk
+*.p12
+*.pfx
+*.pem
+author-signature.xml
+signature[0-9]*.xml
+tv-player/**/bin/
+tv-player/**/obj/
+tv-player/**/fixture-journal/

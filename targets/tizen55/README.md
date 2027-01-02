@@ -1,0 +1,3 @@
+# Pinned Samsung Tizen 5.5 source
+
+This source snapshot is the tested standalone Samsung edition from commit `2e2409e29f373d729b40c7f9abb6d9874fdc5e07`. It is deliberately separate from main's Tizen 4.0, desktop, LG and Android frontend. The root build/test commands materialize this code into an ignored temporary source directory and resolve dependencies from the root lockfile. Two exact inherited reference PNGs are kept only in the main source tree and copied into the temporary build; the widget uses the canonical public favicon and native player icon. The matching manifest/diagnostic clip and native player live at root `tizen55/` and `tv-player/`. See [the build and maintenance guide](../../README-TIZEN55.md).

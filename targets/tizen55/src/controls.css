@@ -1,0 +1,80 @@
+@import './design-system.css';
+
+/* Shared controls, loaded after surface styles. Keep media tiles and toggles
+   distinct; action buttons and pop-up menus share one neutral visual language. */
+:root{
+  --radius-control:var(--h-radius-control);
+  --control-fill:#303030;
+  --control-hover:#3b3b3b;
+  --control-pressed:#454545;
+  --control-radius:var(--h-radius-control);
+  --control-ink:#ededed;
+}
+:root button:not(:where(.poster-card,.switch,.caption-colors>button,.cal-day,.cinema-up-next)){transition:background-color .15s,color .15s,opacity .15s}
+:root .button{min-height:var(--h-height-interactive);padding:8px 14px;border:1px solid transparent;border-radius:var(--h-radius-control);font-weight:600;line-height:1.35;box-shadow:none}
+:root .button.primary,:root[data-appearance] .button.primary{background:var(--h-action-primary);color:var(--h-action-primary-ink);border-color:var(--h-action-primary-border)}
+:root .button.primary:hover:not(:disabled),:root[data-appearance] .button.primary:hover:not(:disabled){background:var(--h-action-primary-hover);color:var(--h-action-primary-hover-ink)}
+:root .button.secondary{background:transparent;color:var(--h-text);border-color:var(--h-control-border)}
+:root .button.quiet{background:transparent;color:var(--h-text);border-color:transparent}
+:root .button:is(.secondary,.quiet):hover:not(:disabled){background:var(--h-action-hover)}
+:root .button:active:not(:disabled){filter:brightness(.88)}
+:root .button:disabled,:root[data-appearance] .button:disabled{background:var(--h-disabled-fill);color:var(--h-text-muted);opacity:.55;cursor:default;border-color:transparent;filter:none}
+:root :is(.icon-button,.shelf-arrow,.cinema-icon){width:var(--h-height-interactive);min-width:var(--h-height-interactive);height:var(--h-height-interactive);min-height:var(--h-height-interactive);padding:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:var(--h-radius-round);background:var(--h-action-secondary);color:var(--h-text)}
+:root :is(.icon-button,.shelf-arrow,.cinema-icon):hover:not(:disabled){background:var(--h-action-hover);color:var(--h-text)}
+:root :is(.icon-button,.shelf-arrow,.cinema-icon):disabled{opacity:.35;cursor:default}
+:root .cinema-tool{border-radius:var(--h-radius-control)}
+:root :is(.detail-browse,.cal-month-arrows) .icon-button{border:1px solid transparent;border-radius:var(--h-radius-round)}
+:root :is(.segmented,.progress-filters){padding:var(--h-space-1);gap:var(--h-space-1);background:var(--h-surface-container);border-radius:var(--h-radius-card)}
+:root :is(.segmented,.progress-filters) button{min-height:var(--h-height-interactive);border:1px solid transparent;border-radius:var(--h-radius-control);padding:8px 14px;background:transparent;color:var(--h-text-muted);font-weight:500}
+:root :is(.segmented .selected,.progress-filters button[aria-pressed=true]){background:var(--h-selected);color:var(--h-selected-ink)}
+:root :is(.segmented,.progress-filters) button:hover:not(.selected):not([aria-pressed=true]){background:var(--h-hover);color:var(--h-hover-ink)}
+:root .season-tabs button{min-height:var(--h-height-interactive);padding:8px 14px;border:1px solid transparent;border-radius:var(--h-radius-control);background:transparent}
+:root .season-tabs button[aria-pressed=true]{background:var(--h-selected);color:var(--h-selected-ink);border-color:var(--h-control-border)}
+:root :is(.episode-more,.toast-action){min-height:var(--h-height-interactive);border:1px solid var(--h-control-border);border-radius:var(--h-radius-control);background:transparent}
+:root :is(.episode-more,.toast-action):hover{background:var(--h-action-hover)}
+:root :is(button,select,summary):focus-visible{outline:2px solid var(--h-focus);outline-offset:2px}
+:root button:disabled{cursor:default}
+/* Use a simple rounded thumb instead of Windows scrollbar arrow buttons. */
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar{width:var(--h-scroll-width);height:var(--h-scroll-width)}
+::-webkit-scrollbar-thumb{background:var(--h-scroll-thumb);border:2px solid transparent;background-clip:padding-box;border-radius:var(--h-radius-pill)}
+::-webkit-scrollbar-track{background:transparent}
+/* Hide only the application's outer viewport rail, not overflow itself or
+   scrollbars inside dialogs, menus, and lists. Native wheel, touch and keyboard
+   scrolling still work, without changing the usable page width. */
+:root,body{scrollbar-width:none;scrollbar-gutter:auto}
+:root::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* Native form semantics remain intact, including labels, type-ahead, arrows,
+   Escape, change events and fullscreen/top-layer behavior. */
+:root select:not([multiple]){min-height:var(--h-height-interactive);min-width:0;padding:8px 12px;border:1px solid var(--h-control-border);border-radius:var(--h-radius-control);background:var(--h-action-secondary);color:var(--h-text);font:inherit;font-size:14px;line-height:1.5;cursor:pointer;color-scheme:dark}
+:root select:not([multiple]):hover:not(:disabled){background:var(--h-action-hover)}
+:root select:disabled{opacity:.45;cursor:default}
+:root input::file-selector-button{min-height:var(--h-height-interactive);padding:8px 14px;margin-right:var(--h-space-2);border:1px solid var(--h-control-border);border-radius:var(--h-radius-control);background:transparent;color:var(--h-text);font:inherit;cursor:pointer}
+:root input::file-selector-button:hover{background:var(--h-action-hover)}
+@supports(appearance:base-select){
+  :root select:not([multiple]),:root select:not([multiple])::picker(select){appearance:base-select}
+  :root select:not([multiple]){gap:20px;align-items:center;white-space:nowrap;overflow:clip;text-overflow:ellipsis}
+  :root select::picker-icon{color:#c7c7c7;font-size:12px;margin-left:auto;transition:rotate .15s}
+  :root select:open::picker-icon{rotate:180deg}
+  :root select:not([multiple])::picker(select){margin-block:6px;padding:8px;max-block-size:min(360px,60dvh);max-inline-size:min(440px,calc(100vw - 24px));overflow:auto;overscroll-behavior:contain;border:1px solid var(--h-control-border);border-radius:var(--h-radius-card);background:var(--h-surface-elevated);color:var(--h-text);font:inherit;font-size:14px;box-shadow:0 12px 36px #0008;scrollbar-width:auto;scrollbar-color:auto}
+  select::picker(select)::-webkit-scrollbar{width:var(--h-scroll-width);height:var(--h-scroll-width)}
+  select::picker(select)::-webkit-scrollbar-track{margin-block:12px;background:transparent}
+  select::picker(select)::-webkit-scrollbar-thumb{background:var(--h-scroll-thumb);border:2px solid transparent;background-clip:padding-box;border-radius:var(--h-radius-pill)}
+  select::picker(select)::-webkit-scrollbar-button{display:none;width:0;height:0}
+  :root select option{display:flex;align-items:center;gap:12px;min-height:var(--h-height-interactive);padding:8px 12px;border-radius:var(--h-radius-control);background:transparent;color:var(--h-text);font-size:14px;line-height:1.5;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+  :root select option:checked{background:transparent;color:var(--h-text);font-weight:650}
+  :root select option:hover{background:var(--h-action-hover);color:var(--h-text)}
+  :root select option:focus-visible{outline:2px solid var(--h-focus);outline-offset:-2px}
+  :root select option:disabled{color:#888;background:transparent;cursor:default}
+  :root select option::checkmark{order:1;margin-left:auto;color:var(--h-text);font-size:13px}
+  /* Source dropdowns sit inside their own bordered box: the select's own arrow replaces the chevron icon (the TV
+     turns that arrow off and keeps the icon),
+     and the select takes no second fill inside the box. */
+  html:not(.hasimio-tv) .source-select>.lucide-chevron-down{display:none}
+  :root .source-select select:not([multiple]),:root .source-select select:not([multiple]):hover:not(:disabled){background:none;padding:10px 0;border-radius:0}
+  .source-select:has(select:hover:not(:disabled)){background:var(--h-action-hover)}
+}
+@media(pointer:coarse){:root select option{min-height:44px}}
+@media(max-width:760px){:root select:not([multiple]){font-size:16px}}
+@media(prefers-reduced-motion:reduce){:root button,:root select::picker-icon{transition:none}}

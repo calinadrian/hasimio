@@ -43,3 +43,8 @@ Enter the passphrase displayed by Developer Mode when requested. Keep the Develo
 Download the **.dmg** for Apple Silicon, open it, and drag Hasimio into **Applications**.
 
 Installers labeled **ad-hoc** are manual downloads without Apple notarization. macOS may display a warning. See the [Mac installation guide](docs/MACOS.md) for signing and update details.
+
+## Samsung TV development targets
+
+- [Samsung Tizen 4.0 companion-computer edition (1.0.10)](README-SAMSUNG.md): `npm run build:tizen`.
+- [Samsung Tizen 5.5 standalone compatibility edition (1.0.59)](README-TIZEN55.md): `npm run build:tizen55`, with matching native player 1.0.21. The separately maintained source is under `targets/tizen55/`.

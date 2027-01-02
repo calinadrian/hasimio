@@ -1,0 +1,217 @@
+/* Discover home: billboard, top bar, wide and ranked rows, and
+   OLED care. Pure black behind everything; static chrome stays dim grey so no
+   bright shape sits in one place for hours. Neutral: no brand colour.
+   The TV's layout of these pieces lives in webos/tv.css. */
+
+/* ---------- Computers: a top bar instead of the rail (TopNavigation.tsx) ---------- */
+.top-nav-layout{--rail:0px;--gutter:clamp(24px,3.6vw,64px);--topbar:68px}
+.top-nav-layout main{margin-left:0}
+.top-nav-layout .topbar{gap:clamp(16px,2vw,32px);background:#000;transition:background-color .3s}
+.top-nav-layout .topbar-brand{display:flex;align-items:center;gap:9px;flex:none;color:#a6a6a6;text-decoration:none;font:700 clamp(20px,1.3vw,24px)/1 'Manrope Variable',Manrope,sans-serif;letter-spacing:-.02em}
+.topbar-brand .brand-mark{width:30px;height:30px}
+.top-nav{display:flex;flex-direction:row;align-items:center;gap:clamp(2px,.7vw,12px);margin:0;flex:none}
+:root .top-nav .nav-item{min-height:40px;padding:8px;border-radius:8px;background:none;color:#9a9a9a;font-size:clamp(14px,.9vw,16px);font-weight:500;white-space:nowrap}
+:root .top-nav .nav-item:hover{background:none;color:#dcdcdc}
+:root .top-nav .nav-item.active{background:none;color:#e6e6e6;font-weight:650}
+.top-nav-layout .search{margin-left:auto;flex:0 1 340px;min-width:150px;height:40px;min-height:0;gap:10px;padding:0 7px 0 13px;border-radius:10px;background:#161616;border:1px solid #2a2a2a;color:#9a9a9a;cursor:text;transition:background-color .2s,border-color .2s,color .2s}
+.top-nav-layout .search:hover{background:#1c1c1c;border-color:#363636}
+.top-nav-layout .search:focus-within{background:#1c1c1c;border-color:#5a5a5a;outline:none;color:#e6e6e6}
+.top-nav-layout .search input{height:100%;padding:0;font-size:14px;color:#ededed}
+.top-nav-layout .search input::placeholder{color:#8a8a8a;opacity:1}
+.top-nav-layout .search button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;line-height:1;border-radius:6px;color:inherit}
+.top-nav-layout .search button:hover{background:#ffffff14}
+.top-nav-layout .search kbd{display:grid;place-items:center;flex:none;min-width:22px;height:22px;padding:0 6px;border:1px solid #ffffff1f;border-radius:5px;background:#ffffff0d;color:#9a9a9a;font:500 12px/1 'DM Sans Variable','DM Sans',sans-serif}
+.top-nav-layout .search:focus-within kbd{display:none}
+
+/* Profile menu: pages visited now and then, sync, profiles and the version. */
+.profile-menu{position:relative;flex:none}
+:root .profile-menu-button{display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 2px;border-radius:8px;color:#9a9a9a;background:none}
+:root .profile-menu-button:hover,.profile-menu.open .profile-menu-button{color:#e0e0e0}
+.profile-menu-button .profile-avatar{width:32px;height:32px;margin:0;border-radius:7px;font-size:15px;opacity:.8}
+.profile-menu-button:hover .profile-avatar,.profile-menu.open .profile-avatar{opacity:1}
+.profile-menu.current .profile-avatar{box-shadow:0 0 0 2px #8a8a8a}
+.profile-menu-button>svg{transition:transform .2s}
+.profile-menu.open .profile-menu-button>svg{transform:rotate(180deg)}
+.profile-menu-list{position:absolute;right:0;top:calc(100% + 10px);z-index:30;width:250px;padding:8px;display:grid;gap:2px;background:#080808f7;border:1px solid #262626;border-radius:10px;box-shadow:0 18px 50px #000c}
+:root .profile-menu-list>button{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:9px 10px;border-radius:6px;background:none;color:#bdbdbd;font-size:14px;font-weight:500;text-align:left}
+:root .profile-menu-list>button:hover,:root .profile-menu-list>button[aria-current=page]{background:#1c1c1c;color:#fff}
+.profile-menu-list>button>svg{flex:none;color:#8a8a8a}
+.profile-menu-list>button>small{margin-left:auto;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6f6f6f;font-size:12px}
+.profile-menu-list .profile-sync{display:block;color:inherit;font-size:12px;margin-top:3px;opacity:.85}
+.profile-menu-list .profile-sync:is(.offline,.revoked){color:var(--h-status-warning)}
+.profile-menu-list{max-height:calc(100vh - var(--topbar) - 48px);overflow-y:auto;overscroll-behavior:contain}
+.profile-menu-list hr{width:auto;margin:6px 4px;border:0;border-top:1px solid #222}
+.profile-menu-version{display:block;padding:6px 10px 2px;color:#5f5f5f;font-size:12px}
+
+/* ---------- Billboard (Hero.tsx) ---------- */
+.hero.billboard{position:relative;isolation:isolate;height:56.25vw;max-height:82vh;min-height:520px;margin:0;border-radius:0;overflow:hidden;background:#000}
+.billboard .hero-backdrop{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;z-index:-3;opacity:0;transition:opacity .7s}
+.billboard .hero-backdrop.loaded{opacity:1}
+.billboard .hero-shade{position:absolute;top:0;right:0;bottom:0;left:0;z-index:-2;background:linear-gradient(77deg,#000000f0 0%,#000000cc 30%,#00000080 46%,#00000000 66%),linear-gradient(0deg,#000 0%,#00000099 12%,#00000000 32%)}
+.billboard .hero-content{position:absolute;left:var(--gutter);bottom:33%;width:38vw;min-width:340px;max-width:640px;padding:0}
+.billboard .hero-kicker{display:block;margin:0 0 14px;color:#8f8f8f;font-size:12px;font-weight:700;letter-spacing:.24em}
+.hero.billboard h1,.hero.billboard h1.long{max-width:none;margin:0 0 16px;font:800 clamp(34px,4vw,64px)/1.05 'Manrope Variable',Manrope,sans-serif;letter-spacing:-.03em;color:#e6e6e6}
+.billboard .hero-logo{max-height:clamp(70px,min(9vw,17vh),150px);margin-bottom:20px}
+.billboard .hero-meta{gap:6px 14px;margin-bottom:12px;color:#b3b3b3;font-size:clamp(14px,1.05vw,17px)}
+.hero.billboard p{max-width:none;margin:0 0 24px;color:#c9c9c9;font-size:clamp(15px,1.12vw,19px);line-height:1.45;-webkit-line-clamp:3;text-shadow:0 1px 3px #00000080}
+.billboard .hero-actions{gap:12px}
+.billboard .hero-resume{display:flex;align-items:center;gap:12px;margin-top:16px;color:#b3b3b3;font-size:14px;font-weight:600}
+.billboard .hero-resume-track{width:clamp(120px,12vw,200px);height:4px;border-radius:2px;background:#ffffff33;overflow:hidden}
+.billboard .hero-resume-track>span{display:block;height:100%;background:#e6e6e6}
+:root .billboard .hero-actions .button{height:clamp(42px,3vw,52px);min-height:0;padding:0 clamp(18px,1.9vw,30px);gap:10px;border-radius:6px;font-size:clamp(15px,1.12vw,19px)}
+:root .billboard .hero-actions .button.primary{background:#f0f0f0;color:#000}
+:root .billboard .hero-actions .button.primary:hover{background:#d4d4d4}
+:root .billboard .hero-actions .button.secondary{background:#6d6d6e8c;color:#ededed}
+:root .billboard .hero-actions .button.secondary:hover{background:#6d6d6e61}
+:root .billboard .hero-actions .hero-save{width:clamp(42px,3vw,52px);padding:0;line-height:1;border-radius:50%;background:#14141499;box-shadow:inset 0 0 0 2px #8a8a8a}
+:root .billboard .hero-actions .hero-save:hover{background:#14141499;box-shadow:inset 0 0 0 2px #e6e6e6}
+.hero-placeholder.billboard{animation:none;background:#000}
+/* 720p and 768-line screens (laptops, Android TV): keep the text clear of the top bar. */
+@media(min-width:761px) and (max-height:800px){
+  .billboard .hero-content{bottom:24%}
+  .billboard .hero-kicker{margin-bottom:10px}
+  .billboard .hero-logo{margin-bottom:14px}
+  .hero.billboard p{margin-bottom:18px;-webkit-line-clamp:2}
+}
+/* A logo stands in for the name; the name stays for screen readers. */
+.hero-title{position:relative}
+.hero-title.title-pending h1{visibility:hidden}
+.hero-title.has-logo h1{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hero-logo{display:block;width:auto;height:auto;max-width:100%}
+
+/* Rows start over the bottom of the artwork. */
+.page-content.after-billboard{position:relative;z-index:2;margin-top:calc(clamp(48px,7vw,140px)*-1);padding-top:0}
+.after-billboard>.filter-bar{border-bottom:0;padding-bottom:0;margin-bottom:0}
+.after-billboard .media-section{margin-top:28px}
+.after-billboard .media-section:first-of-type{margin-top:18px}
+.top-nav-layout .page-content{max-width:none}
+.top-nav-layout .row-heading h3{color:#d9d9d9}
+
+/* ---------- Rows: Continue watching (wide) and Top 10 (ranked) ---------- */
+/* Column counts come from the card size (poster.css). */
+.poster-row.wide-row{grid-auto-columns:calc((100% - var(--wide-gaps)*var(--card-gap))/var(--wide-cards))}
+.wide-card .poster-image{aspect-ratio:16/9;border-radius:8px}
+.wide-card .poster-image img{object-position:50% 22%}
+.wide-card.is-watching .poster-image::before{height:40%}
+.poster-row.ranked-row{grid-auto-columns:calc((100% - (var(--cards) - 1)*var(--card-gap))/var(--cards)*1.32)}
+.poster-card.ranked{position:relative;isolation:isolate;padding-left:25%;container-type:inline-size}
+.poster-card.ranked>strong,.poster-card.ranked>.poster-meta{display:none}
+.poster-card.ranked .poster-image{z-index:1}
+/* Outlined, not filled: a large white number would be the brightest thing on screen. */
+.poster-card.ranked>.rank-number{position:absolute;left:0;bottom:-.06em;z-index:0;display:block;min-height:0;font:800 clamp(110px,10vw,220px)/.8 'Manrope Variable',Manrope,sans-serif;font-size:130cqw;letter-spacing:-.08em;color:#000;-webkit-text-stroke:3px #555;pointer-events:none;user-select:none}
+.poster-card.ranked:hover>.rank-number{-webkit-text-stroke-color:#777}
+
+/* ---------- OLED care: the idle home (home-idle.ts) ---------- */
+/* Menus, rows and text go; the artwork dims, then goes black. A small mark
+   keeps moving so the screen is plainly still on. Stepped, not animated. */
+.home-idle-layer{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;pointer-events:none}
+.home-idle-mark{position:absolute;display:flex;align-items:center;gap:8px;white-space:nowrap;font:600 18px 'Manrope Variable',Manrope,sans-serif;color:#5a5a5a}
+html.home-idle .sidebar,html.home-idle .topbar,html.home-idle .hero-content,html.home-idle .hero-progress,html.home-idle .page-content>:not(.hero),html.home-idle .android-tabs{visibility:hidden}
+html.home-idle .hero-backdrop,html.home-idle .hero-keyart,html.home-idle .billboard .hero-backdrop.loaded{opacity:.35}
+html.home-idle-off .hero-backdrop,html.home-idle-off .hero-keyart{visibility:hidden}
+
+/* ---------- Phones ---------- */
+@media(max-width:760px){
+  .top-nav,.profile-menu,.brand-name{display:none}
+  .top-nav-layout .search{margin-left:0;flex:1}
+  /* Artwork on top at its own shape, details below, centred. */
+  .hero.billboard{height:auto;min-height:0;max-height:none;display:flex;flex-direction:column;border-radius:0;background:#000}
+  .billboard .hero-backdrop{position:relative;top:auto;left:auto;width:100%;height:auto;aspect-ratio:16/9}
+  .billboard .hero-shade{bottom:auto;height:auto;aspect-ratio:16/9;background:linear-gradient(0deg,#000 0%,#00000000 45%),linear-gradient(180deg,#000000a6 0%,#00000000 32%)}
+  .billboard .hero-content{position:relative;left:auto;bottom:auto;width:auto;min-width:0;max-width:none;margin-top:-34px;padding:0 var(--gutter) 6px;text-align:center}
+  .billboard .hero-kicker{margin-bottom:8px}
+  .billboard .hero-logo{max-width:72%;max-height:76px;margin:0 auto 14px}
+  .hero.billboard h1,.hero.billboard h1.long{font-size:28px;margin-bottom:10px}
+  .billboard .hero-meta{justify-content:center;font-size:13px}
+  .hero.billboard p{margin-bottom:16px;font-size:14px}
+  .billboard .hero-actions,.billboard .hero-resume{justify-content:center}
+  :root .billboard .hero-actions .button{flex:1;height:46px;padding:0 12px;font-size:15px}
+  :root .billboard .hero-actions .hero-save{flex:none;width:46px}
+  .page-content.after-billboard{margin-top:0;padding-top:8px}
+  .poster-row.wide-row{grid-auto-columns:78%}
+  .poster-row.ranked-row{grid-auto-columns:calc(42% * 1.32)}
+}
+@media(prefers-reduced-motion:reduce){.billboard .hero-backdrop{transition:none}}
+
+/* A title-specific horizon sits behind portrait artwork or stands in for
+   a missing backdrop. No network request or animated filter is needed. */
+.feature-horizon,.spotlight-thumb{
+  background:
+    radial-gradient(ellipse 52% 12% at var(--horizon-x,54%) 66%,hsl(var(--tint) 75% 82% / .65),transparent 90%),
+    radial-gradient(ellipse 53% 55% at var(--horizon-x,53%) 74%,hsl(var(--tint) 48% 47%),transparent),
+    linear-gradient(165deg,#07070b,hsl(var(--tint) 27% 18%) 62%,#070709);
+}
+.feature-horizon{position:absolute;inset:0;z-index:-4;overflow:hidden}
+.hero:not(.touch-spotlight) .feature-horizon{--horizon-x:66%}
+.desktop-spotlight.with-lineup .hero .feature-horizon{--horizon-x:55%}
+.hero.tv-spotlight .feature-horizon{top:0;right:0;bottom:0;left:0}
+.feature-horizon::before,.spotlight-thumb::before{
+  content:'';position:absolute;left:var(--horizon-x,53%);top:66%;width:35%;aspect-ratio:1;border-radius:50%;
+  transform:translate(-50%,-50%);background:linear-gradient(180deg,#0c0c14 2%,hsl(var(--tint) 34% 27%) 34%,transparent 55%);
+  box-shadow:inset 0 1px 2px #fff9,inset 0 4px 18px #ffffff17,0 -2px 18px #ffffff21,0 0 0 2.4vw #ffffff04,0 0 0 calc(2.4vw + 1px) #ffffff0f;
+}
+.feature-horizon::after{
+  content:'';position:absolute;inset:61% 0 0;
+  background:linear-gradient(180deg,hsl(var(--tint) 25% 24%),#0a0a0d 48%);
+  clip-path:polygon(0 4%,22% 12%,30% 23%,37% 17%,45% 21%,51% 17%,56% 19%,66% 8%,69% 10%,79% 1%,100% 3%,100% 100%,0 100%);
+}
+:root[data-appearance] .hero.billboard:is(.touch-spotlight,.desktop-spotlight .hero) .hero-actions .button.secondary{
+  color:#fff;background:#222227ac;border-color:#ffffff38;backdrop-filter:blur(14px);
+}
+:root[data-appearance] .hero.billboard:is(.touch-spotlight,.desktop-spotlight .hero) .hero-actions .button.secondary:hover{
+  background:var(--user-hover,#49494fc9);color:var(--user-hover-ink,#fff);
+}
+.billboard .hero-actions .button.is-saved svg{stroke-width:2.5}
+
+/* Phone discovery keeps touch controls within reach and preserves vertical
+   space for the first shelf even when the artwork has not arrived yet. */
+@media(max-width:760px){
+  :root[data-appearance] .hero.billboard.touch-spotlight{
+    margin:0 var(--gutter);border-radius:18px;background:#1a1b1e;
+    min-height:clamp(314px,90vw,410px);justify-content:flex-end;box-shadow:0 0 0 1px #ffffff1a;
+  }
+  :root[data-panel-corners=square] .hero.billboard.touch-spotlight{border-radius:2px}
+  .hero.billboard.touch-spotlight .hero-backdrop{position:absolute;inset:0;width:100%;height:100%;object-position:center 25%}
+  .hero.billboard.touch-spotlight .hero-shade{
+    display:block;position:absolute;inset:0;height:100%;aspect-ratio:auto;
+    background:linear-gradient(180deg,#08080a52,transparent 25%,#07070aba 67%,#07070af5);
+  }
+  .hero.billboard.touch-spotlight .hero-content{padding:84px 16px 16px;margin:0;text-align:left;width:100%}
+  .hero.billboard.touch-spotlight :is(.hero-kicker,.hero-meta,.hero-resume){justify-content:flex-start}
+  .touch-spotlight .feature-horizon::before{width:70%;top:48%}
+  .hero.billboard.touch-spotlight .hero-kicker{font-size:10px;letter-spacing:.16em;color:#eee;gap:7px}
+  .hero.billboard.touch-spotlight .hero-logo{margin:0 0 12px;max-height:68px}
+  .hero.billboard.touch-spotlight h1{font-size:clamp(28px,8.5vw,40px);letter-spacing:-.04em;line-height:1.1;overflow-wrap:anywhere;text-wrap:balance}
+  .touch-spotlight .hero-title:not(.has-logo) h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .hero.billboard.touch-spotlight .hero-meta{color:#f2f2f4;margin-bottom:16px}
+  .hero.billboard.touch-spotlight p{display:none}
+  .hero.billboard.touch-spotlight .hero-resume{margin-top:12px}
+  :root[data-appearance] .hero.billboard.touch-spotlight .hero-actions .button{
+    padding:0 5px;gap:6px;min-height:44px;font-size:14px;border-radius:24px;
+  }
+  .hero.billboard.touch-spotlight .hero-actions .button.secondary:not(.hero-save){flex-grow:1.22}
+  .hero.billboard.touch-spotlight+.after-billboard{padding-top:16px}
+  .hero.billboard.touch-spotlight .hero-carousel{left:16px;justify-content:flex-end}
+  .hero.billboard.touch-spotlight .hero-steps{display:flex;margin-inline:auto;gap:5px}
+  .touch-spotlight .hero-steps i{width:5px;height:5px}
+  .touch-spotlight .hero-steps i.current{width:22px}
+  .touch-spotlight .hero-carousel button{background:#121216a6;backdrop-filter:blur(12px)}
+  .hero.billboard.touch-spotlight.no-backdrop .hero-keyart{position:absolute;right:0;top:0;height:85%;margin:0;object-fit:cover;z-index:-3}
+}
+@media(max-width:365px){
+  .hero.billboard.touch-spotlight .hero-content{padding-inline:12px}
+  .hero.billboard.touch-spotlight .hero-actions .secondary:not(.hero-save)>svg{display:none}
+}
+
+/* ---------- “All” home sections: Movies, Series, Anime ---------- */
+/* A quiet heading above each group of rows, larger than a row title, with a link to that tab. */
+.discover-section{display:flex;align-items:baseline;gap:16px;margin:56px 0 -6px;padding-top:22px;border-top:1px solid #262626}
+.discover-section>h2{font-size:30px;font-weight:700;letter-spacing:-.5px;color:#f2f2f2}
+.filter-bar{scroll-margin-top:88px}
+.discover-section>button{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 4px;font-size:14px;font-weight:600;color:#a8a8a8}
+.discover-section>button:hover{color:#fff}
+.discover-section>button>svg{transition:transform .15s}
+.discover-section>button:hover>svg{transform:translateX(3px)}
+.after-billboard .discover-section+.media-section{margin-top:14px}
+@media(max-width:760px){.discover-section{margin-top:40px;padding-top:16px}.discover-section>h2{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.discover-section>button>svg{transition:none}}

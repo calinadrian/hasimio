@@ -1,0 +1,169 @@
+/* Every nested player, source sheet and episode list receives a full set of roles.
+   Graphite and Mineral set the panel depth. Solid actions use their own paired ink. */
+html[data-palette] [data-source-palette]{
+ --media-canvas:var(--brand-bg);--media-bar:var(--brand-panel);--media-sheet:var(--brand-panel);
+ --media-text:var(--brand-text);--media-secondary:var(--brand-muted);--media-muted:var(--brand-muted);
+ --media-accent:var(--brand-link);--media-positive:var(--brand-muted);--media-stroke:var(--brand-line);
+ --media-boundary:var(--brand-line);--media-outline:var(--brand-line);--media-focus:var(--brand-focus);
+ --media-control:var(--brand-raised);--media-hover:var(--brand-tint);--media-active:var(--brand-tint);
+ --media-popup:var(--brand-soft);--media-popup-hover:var(--brand-hover);--media-subpanel:var(--brand-bg);
+ --media-action:var(--brand-surface);--media-action-hover:var(--brand-hover);--media-action-border:transparent;
+ --media-main:var(--brand-accent);--media-main-ink:var(--brand-on-accent);
+ --media-main-hover:var(--brand-hover);--media-main-hover-ink:var(--brand-on-hover);
+ --media-row-hover:var(--brand-tint);--media-row-focus:var(--brand-soft);--media-row-stroke:var(--brand-line);
+ --media-row-ink:var(--brand-text);--media-row-muted:var(--brand-muted);--media-row-action:var(--brand-surface);
+ --media-row-action-hover:var(--brand-hover);--media-row-action-border:transparent;
+ --media-quality-current:var(--brand-accent);--media-quality-hover:var(--brand-hover);--media-quality-ink:var(--brand-on-accent);
+ --media-quality-border:var(--brand-accent);--media-quality-marker:var(--brand-on-accent);
+ --media-source-ring:var(--brand-focus);--media-thumb:var(--brand-muted);
+}
+html[data-palette] [data-source-palette=mineral]{
+ --media-sheet:var(--brand-soft);--media-bar:var(--brand-soft);--media-subpanel:var(--brand-panel)
+}
+html[data-palette] .detail-dialog[data-source-palette]:not(.playback-dialog){
+ --title-highlight:var(--brand-link);--h-focus:var(--brand-focus);border-color:var(--brand-line)
+}
+html[data-palette] .detail-dialog .detail-heading{color:var(--brand-art-text)}
+html[data-palette] .detail-dialog .detail-heading :is(.detail-kind,.detail-meta-line,.detail-resume,.description-block p){color:var(--brand-art-text)}
+html[data-palette] .detail-dialog .detail-title h2{color:var(--brand-art-text);
+ font-size:clamp(28px,3.35vw,46px);line-height:1.1;letter-spacing:-.04em
+}
+html[data-palette] .detail-dialog .detail-meta-line{font-size:13px}
+html[data-palette] .detail-dialog .description-block p{font-size:15px;line-height:1.52}
+html[data-palette] .source-compact-title{color:var(--brand-art-text)}
+html[data-palette] .source-compact-copy h2{font-size:clamp(21px,1.9vw,28px)}
+html[data-palette] .source-overview-options .quality-name strong{font-size:15px}
+html[data-palette] .source-overview-options button:is(:hover,:focus-visible) :is(.quality-size,.quality-count,.quality-recommended){color:inherit}
+html[data-palette] .detail-dialog .detail-resume>span>i{background:var(--brand-accent)}
+html[data-palette] .detail-dialog .detail-resume>span{background:#ffffff42}
+html:root[data-palette] .detail-dialog .detail-actions .button.secondary.is-saved{color:var(--brand-on-surface)!important}
+html:root[data-palette] .detail-dialog .detail-actions .button.secondary.is-saved[aria-pressed=true]{background:var(--brand-surface);color:var(--brand-on-surface)!important}
+html:root[data-palette] .detail-dialog .detail-actions .button.secondary.is-saved[aria-pressed=true] svg{color:inherit}
+html:root[data-palette] .detail-dialog .detail-actions .button.secondary.is-saved:hover:not(:disabled){background:var(--brand-hover);color:var(--brand-on-hover)!important}
+html[data-palette] .detail-dialog:not(.playback-dialog)[data-source-palette] .dialog-bar :is(.close-dialog,.detail-browse .icon-button){
+ background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent
+}
+html[data-palette] .detail-dialog:not(.playback-dialog)[data-source-palette] .dialog-bar :is(.close-dialog,.detail-browse .icon-button):hover:not(:disabled),
+html[data-palette] :is(.source-title-back,.episode-more):hover{background:var(--brand-hover);color:var(--brand-on-hover)}
+html[data-palette] .episode-list.episode-redesign .episode-rows>li.is-current{
+ background:var(--brand-tint);box-shadow:none
+}
+html[data-palette] .episode-redesign .episode-kicker b,
+html[data-palette] .episode-redesign :is(.episode-summary-meter,.episode-inline-progress)>span{
+ background:var(--brand-accent);color:var(--brand-on-accent)
+}
+html[data-palette] .episode-list.episode-redesign .episode-redesign-text strong{font-size:15px}
+html[data-palette] .episode-list.episode-redesign .episode-watch-toggle .episode-watch-check{border-color:var(--brand-muted)}
+html[data-palette] .episode-list.episode-redesign .episode-watch-toggle[aria-pressed=true] .episode-watch-check{border-color:transparent}
+html[data-palette] .episode-list.episode-redesign .episode-watch-toggle:hover .episode-watch-check{
+ background:var(--brand-hover);border-color:transparent;color:var(--brand-on-hover)
+}
+html[data-palette] .episode-list.episode-redesign .episode-watch-toggle:hover .episode-watch-check svg{color:inherit;opacity:1}
+html:root[data-palette] .episode-redesign :is(.episode-season-trigger,.episode-manage-trigger),
+html:root[data-palette] .detail-dialog .stream-picker.source-redesign .source-sheet-toolbar :is(.source-refresh,.media-choice-trigger),
+html:root[data-palette] .cinema-player .cinema-menu[aria-label="Episodes"] .media-choice-trigger,
+html:root[data-palette] .stream-picker.source-redesign .source-sheet-row .source-sheet-play,
+html:root[data-palette] .stream-picker .source-sheet-more{
+ background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent;box-shadow:none
+}
+html[data-palette] .detail-dialog .source-redesign .source-quality-group{
+ --media-quality-current:var(--brand-accent);--media-quality-hover-selected:var(--brand-accent);
+ --media-quality-ink:var(--brand-on-accent);--media-quality-marker:var(--brand-on-accent);--media-source-ring:var(--brand-focus)
+}
+html[data-palette] .detail-dialog .source-redesign .source-quality-group button[aria-pressed=false]:hover{
+ background:var(--brand-hover);color:var(--brand-on-hover);box-shadow:none
+}
+html[data-palette] .detail-dialog .source-quality-group button[aria-pressed=false]:hover small{color:inherit}
+html[data-palette] .detail-dialog .stream-picker.source-redesign .source-sheet-row{
+ border-color:transparent;transition:background-color .15s
+}
+html[data-palette] .source-redesign .source-sheet-row .source-row-provider strong{font-size:15px;letter-spacing:-.015em}
+html[data-palette] .source-redesign .source-row-facts{font-size:14px}
+html[data-palette] .stream-picker.source-redesign:not([data-custom-media]) .source-sheet-row.recommended .source-row-provider small{
+ color:var(--brand-link);background:var(--brand-bg);border-color:transparent
+}
+html[data-palette] .stream-picker.source-redesign .source-release-toggle[aria-expanded=true]{color:var(--brand-link)}
+html:root[data-palette] .detail-dialog .stream-picker.source-redesign .source-sheet-row:hover .source-sheet-play{
+ background:var(--brand-hover);color:var(--brand-on-hover);border-color:transparent
+}
+html:root[data-palette] .detail-dialog .stream-picker.source-redesign .source-sheet-row .source-sheet-play:is(:hover,:focus-visible){
+ background:var(--brand-accent);color:var(--brand-on-accent)
+}
+html:root[data-palette] :is(.episode-redesign .episode-popup,.media-choice-popup){background:var(--brand-panel);color:var(--brand-text);border-color:var(--brand-line)}
+html:root[data-palette] .episode-redesign :is(.episode-season-trigger,.episode-manage-trigger)[aria-expanded=true],
+html:root[data-palette] :is(.episode-redesign .episode-popup,.media-choice-popup) button[aria-checked=true]{
+ background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent
+}
+html:root[data-palette] .episode-redesign :is(.episode-season-trigger,.episode-manage-trigger):hover,
+html:root[data-palette] :is(.episode-redesign .episode-popup,.media-choice-popup) button:not(:disabled):hover,
+html:root[data-palette] .detail-dialog .stream-picker.source-redesign .source-sheet-toolbar :is(.source-refresh,.media-choice-trigger):hover:not(:disabled),
+html:root[data-palette] .cinema-player .cinema-menu[aria-label="Episodes"] .media-choice-trigger:hover,
+html:root[data-palette] .stream-picker .source-sheet-more:hover{
+ background:var(--brand-hover);color:var(--brand-on-hover);border-color:transparent
+}
+html[data-palette] :is(.episode-popup,.media-choice-popup) button:is([aria-checked=true],:hover) :is(svg,small,.episode-menu-check,.media-choice-check){color:inherit}
+
+/* Video and subtitle samples retain their authored colors. Keep controls legible over artwork. */
+html:root[data-palette] .cinema-player[data-source-palette]{
+ --player-ink:var(--brand-art-text);--player-accent:var(--brand-art-text);--player-muted:#c9c8c6;
+ --h-action-primary:var(--brand-accent);--h-action-primary-ink:var(--brand-on-accent);
+ --h-action-primary-hover:var(--brand-hover);--h-action-primary-hover-ink:var(--brand-on-hover)
+}
+html[data-palette] .cinema-player .cinema-title h2{font-size:clamp(17px,1.6vw,23px)}
+html[data-palette] .cinema-player .cinema-title :is(p,.cinema-episode){font-size:13px}
+html:root[data-palette] .cinema-player .cinema-seek::before{
+ background:linear-gradient(to right,var(--brand-accent) 0 var(--played),#ffffff80 var(--played) var(--buffered),#ffffff38 var(--buffered) 100%)
+}
+html[data-palette] .cinema-seek input::-webkit-slider-thumb{background:var(--brand-art-text);box-shadow:0 0 0 2px var(--brand-accent)}
+html[data-palette] .cinema-player input[type=range],html[data-palette] .cinema-player input[type=checkbox]{accent-color:var(--brand-accent)}
+html[data-palette] .playback-loading-bar>span{background:var(--brand-accent)}
+html:root[data-palette] .cinema-player :is(.cinema-sources,.cinema-back,.cinema-text-action,.cinema-cast-device,.caption-step),
+html:root[data-palette] .cinema-player[data-source-palette] .cinema-menu .cinema-menu-header .cinema-icon{
+ background:var(--brand-surface);color:var(--brand-on-surface);border-color:transparent;box-shadow:none;text-decoration:none
+}
+html[data-palette] .cinema-player .cinema-text-action{padding:8px 12px;border-radius:var(--h-radius-control);font-weight:600}
+html:root[data-palette] .cinema-player :is(.cinema-big-play,.cinema-action,.cinema-skip-intro),
+html:root[data-palette] .cinema-player .cinema-chrome :is(.cinema-icon,.cinema-tool):is(.selected,.cinema-play,[aria-pressed=true]):not(:disabled){
+ background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent;box-shadow:none
+}
+html:root[data-palette] .cinema-player .cinema-chrome :is(.cinema-icon,.cinema-tool,.cinema-sources,.cinema-play):not(:disabled):hover,
+html:root[data-palette] .cinema-player :is(.cinema-big-play,.cinema-skip-intro,.cinema-action,.cinema-text-action,.cinema-cast-device,.caption-step):not(:disabled):hover,
+html:root[data-palette] .cinema-player[data-source-palette] .cinema-menu .cinema-menu-header .cinema-icon:hover{
+ background:var(--brand-hover);color:var(--brand-on-hover);border-color:transparent
+}
+html[data-palette] .cinema-player[data-source-palette] .cinema-menu,
+html[data-palette] .cinema-player[data-source-palette] .cinema-menu .cinema-menu-header{
+ --player-ink:var(--brand-text);--player-accent:var(--brand-link);--player-muted:var(--brand-muted);
+ background:var(--media-sheet);color:var(--brand-text);border-color:var(--brand-line)
+}
+html[data-palette] .cinema-player[data-source-palette] .cinema-menu .cinema-menu-header h3{font-size:17px;font-weight:700}
+html[data-palette] .cinema-menu .cinema-menu-content :is(p,.cinema-field,.caption-choice,.caption-version,.audio-controls label){font-size:14px}
+html[data-palette] .cinema-player .cinema-menu-divider{background:var(--brand-line)}
+html[data-palette] .cinema-menu .cinema-field input[type=number]{background:var(--brand-raised);color:var(--brand-text);border-color:var(--brand-line)}
+html[data-palette] .cinema-player .cinema-menu :is(.caption-choice,.caption-version,.caption-preset,.caption-sync-status,.cinema-shortcuts kbd){
+ background:var(--brand-soft);color:var(--brand-text);border-color:transparent
+}
+html[data-palette] .cinema-player .cinema-menu :is(.caption-choice,.caption-version,.caption-preset).selected,
+html[data-palette] .cinema-player .cinema-menu .cinema-episode-item.is-current .cinema-episode-state{
+ background:var(--brand-accent);color:var(--brand-on-accent);border-color:transparent;--player-muted:var(--brand-on-accent)
+}
+html[data-palette] .cinema-player .cinema-menu :is(.caption-choice,.caption-version,.caption-preset):hover{
+ background:var(--brand-hover);color:var(--brand-on-hover);--player-muted:var(--brand-on-hover)
+}
+html[data-palette] .cinema-menu :is(.cinema-cast-device,.caption-choice,.caption-version,.caption-preset):is(:hover,.selected) :is(small,.caption-version-meta,.caption-preset-label){color:inherit}
+html[data-palette] .cinema-player[data-source-palette] .cinema-episode-item.is-current{
+ background:var(--brand-tint);border-radius:var(--h-radius-control);border-color:transparent
+}
+html[data-palette] .cinema-player .cinema-episode-item.is-current .cinema-episode-state{padding:4px 7px;border-radius:6px}
+html[data-palette] .cinema-player .cinema-episode-item.is-current .cinema-episode-state::before{display:none}
+html[data-palette] .cinema-player[data-source-palette] .cinema-episode-item:hover:not(:disabled){
+ background:var(--brand-hover);--media-text:var(--brand-on-hover);--media-secondary:var(--brand-on-hover);--media-accent:var(--brand-on-hover)
+}
+html[data-palette] .cinema-chrome :is(button,input,a):focus-visible{outline:2px solid var(--brand-art-text);outline-offset:3px}
+html[data-palette] .cinema-menu :is(button,input,a,select,summary):focus-visible{outline:2px solid var(--brand-focus)}
+@media(max-width:540px){
+ html[data-palette] .detail-dialog .detail-title h2{font-size:26px}
+ html[data-palette] .detail-dialog .description-block p{font-size:14px}
+ html[data-palette] .cinema-player .cinema-title h2{font-size:16px}
+ html[data-palette] .cinema-player .cinema-menu .cinema-episode-item.is-current .cinema-episode-state{padding:4px}
+}

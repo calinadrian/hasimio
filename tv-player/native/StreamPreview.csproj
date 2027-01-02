@@ -1,0 +1,6 @@
+<Project Sdk="Tizen.NET.Sdk/1.0.3">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>tizen55</TargetFramework><AssemblyName>StreamPreview</AssemblyName><DebugType>None</DebugType><LangVersion>7.3</LangVersion><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+ <ItemGroup><Compile Remove="Status.cs" /></ItemGroup>
+</Project>
+
+

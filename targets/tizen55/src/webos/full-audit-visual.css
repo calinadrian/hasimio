@@ -1,0 +1,73 @@
+/* Samsung household TV: keep functional chrome at the actual remote focus
+   position; never draw rings beyond the overscan-safe control rectangle. */
+html[data-tizen-ui-size] .topbar .search:focus-within{
+  outline:none!important;
+  box-shadow:var(--tv-focus-inset)!important
+}
+html[data-tizen-ui-size] .sidebar:not(:focus-within) .nav-item:not(.active){
+  color:var(--h-text-muted,#969696)
+}
+
+/* Progress is a browser-like paged collection. At 150%, its header can
+   consume nearly the whole desktop-sized viewport. Reserve a legible
+   poster grid, allow the page itself to scroll, and leave the pager below
+   the actual grid. No nested scroll container and no squashed posters. */
+html[data-tizen-ui-size] main[data-page="Progress"]>.page-content{
+  height:auto!important;min-height:calc(100vh - var(--topbar));
+  padding-bottom:24px;
+}
+html[data-tizen-ui-size] main[data-page="Progress"] .progress-page .paged-collection .collection-grid{
+  flex:0 0 auto;
+  height:calc(100vh - 340px);
+  min-height:300px;
+}
+html[data-tizen-ui-size] main[data-page="Progress"] .progress-page .paged-collection.is-wide .collection-grid,
+html[data-tizen-ui-size] main[data-page="Progress"] .progress-page .paged-collection.is-list .collection-grid{
+  height:calc(100vh - 340px);min-height:200px;
+}
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-row-text .episode-long{display:none}
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-row-text .episode-short{display:inline}
+/* Focus is the same artwork frame as Discover and Library; a white fill
+   underneath a poster leaves only a harsh white caption sliver visible. */
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-row:focus,
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-movie:focus{
+  color:var(--h-text,#f5f0e6)!important;
+  background:transparent!important;
+  outline:none!important;box-shadow:none!important
+}
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-row:focus .progress-row-text,
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-movie:focus .progress-row-text,
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-row:focus .progress-row-text span,
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-movie:focus .progress-row-text span{
+  background:transparent!important;border-color:transparent!important
+}
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-row:focus .progress-poster::after,
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-movie:focus .progress-poster::after{
+  content:'';position:absolute;top:0;right:0;bottom:0;left:0;height:auto;
+  border:3px solid #fff;box-shadow:inset 0 0 0 3px #141414;
+  border-radius:inherit;pointer-events:none;background:none;z-index:5;box-sizing:border-box
+}
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-row:focus .progress-row-track,
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-movie:focus .progress-row-track{background:#ffffff42!important}
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-row:focus .progress-row-state.is-finished,
+html[data-tizen-ui-size] .progress-page .collection-grid .progress-movie:focus .progress-row-state.is-finished{background:#101010e8!important;color:#fff!important}
+
+/* At the 720p TV logical viewport the default 150% rail previously
+   clipped Settings and the profile. Compact only the rail when necessary;
+   retain scrolling for genuine overscan or still smaller viewports.
+   Grid gap works on the older engine as well as current Chromium. */
+html[data-tizen-ui-compact] .sidebar{padding-top:8px;padding-bottom:8px}
+html[data-tizen-ui-compact] .sidebar .brand{min-height:30px;flex-shrink:0}
+html[data-tizen-ui-compact] .sidebar>nav{
+  display:grid;grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:minmax(37px,auto);gap:3px;margin-top:8px;
+}
+html[data-tizen-ui-compact] .sidebar nav .nav-item{
+  min-height:37px;align-self:stretch;padding:5px 12px;
+}
+html[data-tizen-ui-compact].no-flex-gap .sidebar>nav>.nav-item{margin:0!important}
+html[data-tizen-ui-compact] .sidebar .profile-switch{min-height:40px;padding-top:5px;padding-bottom:5px}
+
+/* Selected theme descriptors use the paired button ink, not muted text
+   on an accent fill. Unselected samples keep their quiet descriptions. */
+html[data-tizen-ui-size] .app-settings .theme-choice[aria-pressed=true] small{color:inherit!important}

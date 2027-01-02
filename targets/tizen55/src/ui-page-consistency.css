@@ -1,0 +1,216 @@
+/* Shared control language for browsing pages. Scoped to their DOM; Title Details,
+   Sources and Cinema have their own palette-aware design-system implementation. */
+:root{--browse-selected:var(--h-selected);--browse-selected-ink:var(--h-selected-ink);--browse-hover:var(--h-hover);--browse-hover-ink:var(--h-hover-ink);}
+:where(.app-settings,.watch-calendar,.progress-page,.achievements-page,.live-tv-page){min-width:0}
+:where(.app-settings,.watch-calendar,.progress-page,.achievements-page,.live-tv-page) :is(button,input,select,summary):focus-visible{outline:2px solid var(--h-focus);outline-offset:2px}
+:root :is(.settings-card,.progress-panel,.progress-activity,.progress-filter-empty,.ach-empty,.live-tv-browser,.cal-agenda,.cal-grid,.tvtime-preview){
+  border-radius:var(--h-radius-card);background-color:var(--h-surface-container);border:1px solid var(--h-divider);box-shadow:none
+}
+:root :is(.progress-hero,.ach-hero,.ach-dialog){border-radius:var(--h-radius-dialog)}
+:root :is(.progress-upnext-card,.progress-stats>.progress-stat,.progress-facts>div,.ach-card,.ach-rail-banner){border-radius:var(--h-radius-card)}
+:root :is(.progress-poster,.ach-poster-btn,.wide-card .poster-image){border-radius:var(--h-radius-control)}
+:root :is(.cal-artwork,.cal-event,.cal-event>.cal-artwork,.cal-day-count,.ach-order-tag,.ach-type-tag,.ach-check-kind,.progress-row-state.is-finished,.progress-heatmap-grid>span,.progress-legend>i){border-radius:var(--h-radius-micro)}
+:root :is(.shelf-arrow,.ach-rail-arrow,.progress-upnext-play,.progress-pagination button,.profile-menu-button .profile-avatar,.cal-today .cal-day-number){border-radius:var(--h-radius-round)}
+/* Controls: matching 42px geometry, matte actions and hairline outlines. */
+:root :is(.progress-sort select,.progress-search,.live-tv-search,.live-tv-filters select,.live-tv-server select,.cal-month-controls input,.cal-month-arrows .icon-button,.settings-field select,.settings-field input,.tvtime-show input,.personal-inputs input[type=text],.personal-inputs .personal-well,.personal-inputs button,.personal-swatches button){
+  border-radius:var(--h-radius-control);min-height:var(--h-height-control);border-color:var(--h-control-border);background-color:var(--h-action-secondary);color:var(--h-text)
+}
+:root .personal-inputs .personal-well{background-color:transparent}
+:root .personal-preview{border-radius:var(--h-radius-card)}
+:root .personal-preview>div>span{border-radius:var(--h-radius-control)}
+:root :is(.top-nav-layout .search,.top-nav-layout .profile-menu-button,.top-nav .nav-item){border-radius:var(--h-radius-control)}
+:root .profile-menu-list{border-radius:var(--h-radius-card);background:var(--h-surface-container);padding:var(--h-space-2)}
+:root .profile-menu-list>button{border-radius:var(--h-radius-control);min-height:var(--h-height-control)}
+:root :is(.profile-menu-list>button:hover,.profile-menu-list>button[aria-expanded=true],.top-nav .nav-item:not(.active):hover){background:var(--browse-hover);color:var(--browse-hover-ink)}
+:root .android-tabs [aria-current=page]{background:var(--browse-selected);color:var(--browse-selected-ink)}
+@media(min-width:1101px){
+  :root .top-nav .nav-item{font-size:clamp(15px,1vw,17px);padding-inline:10px}
+}
+:root .top-nav-layout .search:focus-within,:root .live-tv-search:focus-within,:root .progress-search:focus-within{outline:2px solid var(--h-focus);outline-offset:2px}
+:root :is(.billboard .hero-actions .button:not(.hero-save),.cal-month-controls>.button,.live-tv-actions .button,.settings-actions .button,.personal-actions .button,.ach-goal-actions .button,.ach-dialog .ach-open-btn,.ach-dialog .ach-catchup-btn){min-height:var(--h-height-control);height:auto;border-radius:var(--h-radius-control)}
+:root .billboard .hero-actions .button:not(.hero-save){min-height:var(--h-height-touch)}
+:root :is(.billboard .hero-actions,.ach-goal-actions) .button.primary{background:var(--h-action-primary);color:var(--h-action-primary-ink);box-shadow:none}
+:root :is(.billboard .hero-actions,.ach-goal-actions) .button.primary:hover:not(:disabled){background:var(--h-action-primary-hover);color:var(--h-action-primary-hover-ink)}
+:root .billboard .hero-actions .button.secondary:not(.hero-save){background:var(--h-action-secondary);border:1px solid var(--h-control-border);color:var(--h-text);box-shadow:none}
+:root .billboard .hero-actions .button.secondary:not(.hero-save):hover{background:var(--h-action-hover)}
+:root .billboard .hero-actions .hero-save{height:var(--h-height-touch);width:var(--h-height-touch);border:1px solid var(--h-control-border);box-shadow:none;background:var(--h-action-secondary)}
+:root .billboard .hero-actions .hero-save:hover{background:var(--h-action-hover);box-shadow:none}
+:root[data-appearance] .billboard .hero-actions .button.primary{
+  background:var(--user-select,var(--primary-action));color:var(--user-select-ink,#101010);border-color:transparent
+}
+:root[data-appearance] .billboard .hero-actions .button.primary:hover{
+  background:var(--user-hover,#fff);color:var(--user-hover-ink,#111)
+}
+:root[data-appearance] .billboard .hero-actions .button.secondary{
+  background:#242426c9;border-color:#ffffff30;color:#f5f5f6
+}
+:root[data-appearance] .billboard .hero-actions .button.secondary:hover{background:#414145}
+:root :is(.filter-bar .segmented,.progress-categories,.progress-filters,.ach-segmented,.ach-order-toggle,.live-tv-collections){
+  gap:var(--h-space-1);padding:var(--h-space-1);border-radius:var(--h-radius-control);background:var(--h-surface-container);border:1px solid var(--h-divider)
+}
+:root .live-tv-collections{width:fit-content;max-width:100%;margin-bottom:0}
+:root .live-tv-collections button[aria-pressed=true]::after{display:none}
+:root :is(.filter-bar .segmented button,.progress-categories button,.progress-filters button,.achievements-page .ach-segmented button,.achievements-page .ach-order-toggle button,.ach-dialog .ach-order-toggle button,.live-tv-collections button){
+  min-height:var(--h-height-control);padding:var(--h-space-2) var(--h-space-3);border:1px solid transparent;border-radius:var(--h-radius-control);color:var(--h-text-muted);background:transparent;box-shadow:none
+}
+:root[data-appearance] :is(.filter-bar .segmented button.selected,.progress-categories button[aria-pressed=true],.progress-filters button[aria-pressed=true],.achievements-page .ach-segmented button[aria-pressed=true],.achievements-page .ach-order-toggle button[aria-pressed=true],.ach-dialog .ach-order-toggle button[aria-pressed=true],.live-tv-collections button[aria-pressed=true]){
+ background:var(--browse-selected);color:var(--browse-selected-ink);border-color:transparent;box-shadow:none
+}
+:root :is(.filter-bar .segmented button:not(.selected),.progress-categories button:not([aria-pressed=true]),.progress-filters button:not([aria-pressed=true]),.achievements-page .ach-segmented button:not([aria-pressed=true]),.achievements-page .ach-order-toggle button:not([aria-pressed=true]),.ach-dialog .ach-order-toggle button:not([aria-pressed=true]),.live-tv-collections button:not([aria-pressed=true])):hover{
+ background:transparent;color:var(--h-text);border-color:var(--browse-hover)
+}
+:root :is(.live-tv-collections button[aria-pressed=true],.live-tv-collections button:hover)>span{color:inherit;background:transparent}
+:root .live-tv-collections button>span{border-radius:var(--h-radius-micro)}
+:root :is(.filter-bar .segmented button.selected,.progress-categories [aria-pressed=true],.progress-filters [aria-pressed=true],.achievements-page .ach-segmented button[aria-pressed=true],.achievements-page .ach-order-toggle button[aria-pressed=true],.ach-dialog .ach-order-toggle button[aria-pressed=true],.live-tv-collections button[aria-pressed=true]):hover{box-shadow:inset 0 0 0 1px currentColor}
+
+/* Settings: one page scroll, consistent flat choice rows with check for selection. */
+:root[data-appearance] .app-settings .settings-card{padding:var(--h-space-4);gap:var(--h-space-4);border-radius:var(--h-radius-card)}
+:root .app-settings .theme-choices{gap:var(--h-space-2)}
+:root .app-settings .theme-choice{border-radius:var(--h-radius-control);padding:var(--h-space-3);min-height:68px;min-width:0;background:transparent;border-color:var(--h-divider)}
+:root .app-settings .theme-choice[aria-pressed=true]{background:var(--h-surface-elevated);border-color:var(--browse-selected);color:var(--h-text)}
+:root .app-settings .theme-choice:not([aria-pressed=true]):hover{background:var(--browse-hover);color:var(--browse-hover-ink)}
+:root .app-settings .theme-choice:not([aria-pressed=true]):hover small{color:inherit}
+:root[data-custom-selection] .app-settings .theme-choice[aria-pressed=true]{background:var(--browse-selected);border-color:var(--browse-selected-ink);color:var(--browse-selected-ink)}
+:root[data-custom-selection] .app-settings .theme-choice[aria-pressed=true] small{color:inherit}
+:root .app-settings :is(.theme-sample,.source-palette-sample){border-radius:var(--h-radius-control)}
+:root .app-settings .personal-inputs .personal-well{min-width:var(--h-height-control);min-height:var(--h-height-control)}
+:root .app-settings .personal-inputs>button{width:var(--h-height-control);height:var(--h-height-control)}
+:root .app-settings .personal-inputs input[type=text]{min-height:var(--h-height-control)}
+:root .app-settings .personal-summary{min-height:var(--h-height-control)}
+:root .app-settings .personal-preview{overflow:hidden}
+:root :is(.settings-saved,.personal-actions [role=status]){overflow-wrap:anywhere}
+
+/* Calendar: date grid remains a grid. The agenda has its own scroll only when
+   genuinely adjacent to the calendar; stacked tablet/mobile sections flow. */
+.watch-calendar{--cal-line:var(--h-divider);--cal-muted:var(--h-text-muted);--cal-surface:var(--h-surface-container);--cal-selected:var(--h-surface-elevated)}
+:root .cal-grid{background:var(--h-divider)}
+:root .cal-weekday{background:var(--h-surface-elevated);color:var(--h-text-muted)}
+:root .cal-day.cal-weekend{background:var(--h-surface-container);background:color-mix(in srgb,var(--h-surface-container),white 2.5%)}
+:root .cal-day.cal-blank{background:var(--h-surface-canvas)}
+:root .cal-day:not(.cal-selected):hover{background:var(--h-action-hover)}
+:root .cal-day.cal-selected{background:var(--h-surface-elevated);box-shadow:inset 0 0 0 2px var(--h-focus)}
+:root .cal-day.cal-selected:hover{box-shadow:inset 0 0 0 2px var(--h-focus)}
+:root[data-custom-selection] .cal-day.cal-selected{box-shadow:inset 0 0 0 2px var(--user-select)}
+:root .cal-day:focus-visible{outline:2px solid var(--h-focus);outline-offset:-4px}
+:root :is(.cal-agenda-item,.cal-tracked-title){border-radius:0;box-shadow:none;border-color:var(--h-divider)}
+:root :is(.cal-agenda-item:hover,.cal-tracked-title:has(button:hover)){background:var(--h-action-hover)}
+:root .cal-agenda{border-radius:var(--h-radius-card);overflow:hidden}
+:root .cal-tracked-list{max-height:none;overflow:visible}
+:root .cal-agenda-heading{border-color:var(--h-divider)}
+:root .cal-agenda-heading{background:linear-gradient(110deg,#ffffff06,transparent)}
+.watch-calendar .cal-weekday{font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:640}
+.watch-calendar .cal-agenda-time{font-variant-numeric:tabular-nums}
+/* Progress: data panels are cards; activity entries are rows, not chips. */
+:root .progress-insights{gap:var(--h-space-4)}
+:root .progress-panel{padding:var(--h-space-6)}
+:root :is(.progress-recent-row,.progress-recent-row:hover){border-radius:0;box-shadow:none}
+:root .progress-recent-row:hover{background:var(--h-action-hover)}
+:root .progress-recent-row:not(:last-child){border-bottom:1px solid var(--h-divider)}
+:root .progress-facts>div{background:var(--h-surface-elevated)}
+:root .progress-pagination button{background:var(--h-surface-elevated)}
+:root .progress-pagination button:hover:not(:disabled){background:var(--h-action-hover)}
+:root :is(.progress-upnext-card,.progress-row,.progress-movie):hover{box-shadow:none}
+:root :is(.progress-upnext-card:hover,.progress-row:hover .progress-poster,.progress-movie:hover .progress-poster){transform:none;box-shadow:none}
+:root .tvtime-show-list{max-height:none;overflow:visible}
+:root .tvtime-show{border-color:var(--h-divider)}
+
+/* Achievements use the same selected and hover surfaces as the other pages. */
+:root .ach-card:focus-within{border-color:var(--h-text-muted)}
+:root .ach-dialog{background:var(--h-surface-container);overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable}
+:root .ach-dialog-bar{background:var(--h-surface-container)}
+/* Live TV: channel list scrolls in its side pane;
+   on stacked layouts player is first so natural page scroll can reach all channels. */
+:root .live-tv-channel-list{scrollbar-gutter:stable;scrollbar-color:var(--h-scroll-thumb) transparent;scrollbar-width:thin;padding:0 var(--h-space-2) var(--h-space-2)}
+:root .live-tv-channel-list li:not(.live-tv-more){margin:2px 0;border:0;border-radius:var(--h-radius-control);box-shadow:none}
+:root .live-tv-channel-list li.is-selected{background:var(--h-surface-elevated);box-shadow:inset 3px 0 0 var(--user-select-ink,var(--h-focus)),inset 0 0 0 1px var(--browse-selected)}
+:root .live-tv-channel-select{padding-left:10px}
+:root .live-tv-channel-list li:not(.is-selected):hover{background:var(--browse-hover);color:var(--browse-hover-ink)}
+:root .live-tv-channel-list li:not(.is-selected):hover :is(.live-tv-channel-select,.live-tv-row-copy small,.live-tv-channel-monogram,.live-tv-row-star){color:inherit}
+:root[data-custom-selection] .live-tv-channel-list li.is-selected{background:var(--browse-selected)}
+:root[data-custom-selection] .live-tv-channel-list li.is-selected :is(.live-tv-channel-select,.live-tv-row-copy small,.live-tv-selected-label,.live-tv-row-star){color:var(--browse-selected-ink)}
+:root[data-custom-selection] .live-tv-channel-list li.is-selected .live-tv-channel-monogram{color:var(--h-text)}
+:root :is(.live-tv-channel-select,.live-tv-channel-monogram,.live-tv-row-star,.live-tv-favorite,.live-tv-loading){border-radius:var(--h-radius-control)}
+:root .live-tv-filter-details summary{min-height:var(--h-height-control)}
+:root .live-tv-stage{border-radius:var(--h-radius-card)}
+@media(max-width:850px){
+ :root .live-tv-layout{display:flex;flex-direction:column;align-items:stretch}
+ :root .live-tv-channel{order:-1}
+ :root .live-tv-channel-list{height:auto;max-height:none;overflow:visible;scrollbar-gutter:auto;overscroll-behavior:auto}
+}
+@media(max-width:760px){
+ :root .live-tv-collections{gap:var(--h-space-1);width:100%;flex-wrap:wrap}
+ .live-tv-intro .live-tv-title{width:100%;justify-content:space-between}
+ :root .live-tv-collections button{flex:1 1 auto;padding-inline:var(--h-space-2)}
+ :root :is(.progress-panel,.progress-activity){padding:var(--h-space-4)}
+ :root .app-settings .personal-inputs .personal-well{min-width:36px;width:36px}
+ :root .app-settings .personal-inputs>button{width:36px}
+ :root .app-settings .personal-inputs input[type=text]{width:75px}
+ :root :is(.settings-field select,.settings-field input,.progress-sort select,.live-tv-filters select,.live-tv-server select,.cal-month-controls input,.cal-month-arrows .icon-button,.theme-choice,.app-settings .personal-actions .button,.filter-bar .segmented button,.progress-categories button,.progress-filters button,.achievements-page .ach-segmented button,.ach-dialog .ach-order-toggle button,.live-tv-collections button){min-height:var(--h-height-touch)}
+}
+@media(max-width:390px){
+  :root .live-tv-collections button{font-size:12px;padding-inline:3px;gap:3px}
+  .live-tv-collections button span{padding-inline:3px}
+  .live-tv-collections button>svg{display:none}
+}
+:root:is(.hasimio-tv,.hasimio-android-tv) :is(.settings-field select,.theme-choice,.personal-summary,.personal-swatches button,.progress-categories button,.progress-filters button,.achievements-page .ach-segmented button,.ach-dialog .ach-order-toggle button,.cal-month-controls .button,.cal-month-controls input,.live-tv-collections button,.live-tv-filter-details summary,.live-tv-channel-select){min-height:var(--h-height-tv)}
+
+
+/* Allow Library's filter groups to wrap intact before reaching the viewport edge. */
+@media(min-width:761px){
+ :root .library-filter-bar{flex-wrap:wrap}
+ :root .library-filter-bar>.filters{flex-wrap:wrap;min-width:0;max-width:100%}
+}
+
+/* Shared orientation and feedback across browsing and management pages. */
+.page-content :is(.section-intro,.live-tv-intro,.cal-heading) h1{
+  font-size:clamp(28px,2.4vw,38px);font-weight:740;line-height:1.2;letter-spacing:-.04em;
+}
+.page-content .empty-state{
+  padding:clamp(24px,6vw,84px) 16px;gap:14px;min-height:clamp(280px,48vh,540px);
+  background:radial-gradient(ellipse at 50% 30%,#ffffff08,transparent 70%);
+}
+.page-content .empty-state>svg,.sync-page .sync-welcome-icon{
+  width:72px;height:72px;padding:18px;border:1px solid #ffffff21;border-radius:50%;
+  background:linear-gradient(150deg,#ffffff10,transparent),var(--h-surface-container);
+  box-shadow:0 0 0 8px #ffffff04;color:var(--h-text);margin-bottom:10px;
+}
+.page-content .empty-state h3{font-size:clamp(22px,2vw,29px);line-height:1.25;letter-spacing:-.03em;text-wrap:balance}
+.page-content .empty-state p{font-size:15px;line-height:1.6;max-width:47ch;text-wrap:balance}
+:root[data-appearance] .page-content :is(.empty-state,.sync-welcome,.install-form)>.button.primary:not(:disabled){
+  padding-inline:20px;min-height:44px;background:var(--user-select,var(--primary-action));color:var(--user-select-ink,#141414);border-color:transparent;
+}
+:root[data-appearance] .page-content :is(.empty-state,.sync-welcome,.install-form)>.button.primary:not(:disabled):hover{
+  background:var(--user-hover,#fff);color:var(--user-hover-ink,#111);
+}
+.page-content .extension-group-heading{font:680 20px/1.35 'Manrope Variable',sans-serif;letter-spacing:-.025em;text-transform:none;color:var(--h-text);padding-bottom:14px}
+.extension-group .extension-list .extension-item{gap:18px;padding:20px 0}
+.extension-group .extension-info h3{font-size:17px;font-weight:680;overflow-wrap:anywhere;line-height:1.35}
+.extension-group .extension-info p{max-width:80ch;font-size:14px;line-height:1.6;overflow-wrap:anywhere;color:var(--h-text-secondary)}
+.extension-group .extension-logo{flex:none;color:var(--h-text-secondary);background:linear-gradient(140deg,#ffffff0a,transparent),var(--h-surface-container);border:1px solid var(--hairline)}
+.extension-group .resource-tags span{font-size:12px;background:var(--h-surface-elevated);color:var(--h-text-secondary);padding:4px 9px;border-radius:6px;overflow-wrap:anywhere}
+.extension-controls .switch.on{background:var(--user-select,var(--primary-action))}
+.extension-controls .switch.on span{background:var(--user-select-ink,#141414)}
+.extension-group .extension-logo{position:relative}
+.extension-group .extension-logo img{position:absolute;inset:0;background:var(--h-surface-container)}
+.extension-group .extension-state{font-size:13px;font-weight:550;color:var(--h-text-muted)}
+.extension-group .extension-controls{display:grid;grid-template-columns:1fr auto 44px;align-items:center;text-align:right;gap:12px}
+.extension-group .extension-controls:has([aria-checked=true]) .extension-state{color:var(--h-text)}
+.extension-info h3 span{font-variant-numeric:tabular-nums;white-space:nowrap;display:inline-block}
+.extension-group .extension-controls .icon-button:hover{color:var(--h-status-error)}
+@media(max-width:760px){
+  .extension-group .extension-list .extension-item{display:grid;align-items:start;grid-template-columns:40px minmax(0,1fr);gap:12px}
+  .extension-group .extension-controls{grid-column:2;display:flex;flex-direction:row;justify-content:flex-start;gap:12px}
+  .extension-group .extension-controls .switch{order:-1}
+  .extension-group .extension-controls .icon-button{margin-left:auto}
+  .extension-group .extension-info p{line-height:1.5}
+}
+.page-content :is(.install-panel,.engine-panel){border:1px solid var(--h-divider);background:var(--h-surface-container);border-radius:var(--h-panel-corner,var(--h-radius-card))}
+.page-content .install-panel p{max-width:66ch;font-size:15px;line-height:1.6}
+@media(max-width:560px){
+  .extension-group .extension-list .extension-item{gap:10px}
+  .extension-group .extension-info h3{font-size:16px}
+  .extension-group .extension-info span{font-size:12px}
+  .extension-controls .switch{position:relative;margin:9px 0}
+  .extension-controls .switch::before{content:'';position:absolute;inset:-9px -2px}
+  .page-content .install-panel{padding:16px}
+}
