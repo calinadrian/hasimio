@@ -209,7 +209,7 @@ function CardSlot({meta,card,actions,saved,watched,pinnedStatus}:{meta:Meta;card
       <div ref={menuRef} className="poster-menu" role="menu" aria-label={`Actions for ${meta.name}`} style={menuPos?{top:menuPos.top,left:menuPos.left}:{visibility:'hidden'}}>
         {onToggleSave&&<button type="button" className="poster-menu-item" role="menuitemcheckbox" aria-checked={saved} onClick={()=>{triggerRef.current?.focus({preventScroll:true});setMenuOpen(false);onToggleSave();}}>
           <Bookmark size={16} aria-hidden="true"/>
-          <span>{saved?'Remove from library':'Add to Watch later'}</span>
+          <span>{saved?'Remove from Watch later':'Add to Watch later'}</span>
           {saved&&<Check size={15} strokeWidth={2.5} className="poster-menu-check" aria-hidden="true"/>}
         </button>}
         {onToggleWatched&&<button type="button" className="poster-menu-item" role="menuitemcheckbox" aria-checked={watched} onClick={()=>{triggerRef.current?.focus({preventScroll:true});setMenuOpen(false);onToggleWatched();}}>
@@ -233,18 +233,24 @@ function CardSlot({meta,card,actions,saved,watched,pinnedStatus}:{meta:Meta;card
  * `plays` marks cards whose click starts playback (Continue watching): they keep the Play glyph on
  * hover. Every other card opens details, so hovering it shows the rating and genres instead.
  */
-export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,rank,plays=false,keepCaption=false,...removable}:{meta:Meta;onClick:()=>void;saved:boolean;hideSavedMark?:boolean;progress?:CardProgress;rank?:number;plays?:boolean;keepCaption?:boolean}&Removable){
+export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,rank,plays=false,keepCaption=false,libraryStateLabel,kindOverride,...removable}:{meta:Meta;onClick:()=>void;saved:boolean;hideSavedMark?:boolean;progress?:CardProgress;rank?:number;plays?:boolean;keepCaption?:boolean;libraryStateLabel?:string;kindOverride?:'Anime'}&Removable){
   // The TV moves by focus, not pointer, and keeps its own focus treatment.
   const showTitlesBelow=useContext(PosterTitlesBelow);
+  // A Trakt membership can be identifiable by Trakt id only. Keep the title
+  // visible, but do not guess an IMDb/Kitsu match, offer playback, or mutate it.
+  if(/^trakt:(?:movie|series):\d+$/.test(meta.id))return <div className="poster-card" role="group" aria-label={meta.name+', Trakt only, no catalog match'+(libraryStateLabel?', '+libraryStateLabel:'')}>
+    <div className="poster-image"><TitleCard meta={meta}/></div>
+    <strong title={meta.name}>{meta.name}</strong><span title={libraryStateLabel??"Trakt only · No catalog match"} className="poster-meta">{libraryStateLabel??"Trakt only · No catalog match"}</span>
+  </div>;
   // Keep one status/menu target, with an independent Watched status.
   // TV and passive cards retain their badges and native detail-action path.
   const watched=isFinishedProgress(progress);
   const pinnedStatus=isTelevision?undefined:posterActionStatus(saved,watched,!hideSavedMark,!!removable.onToggleSave,!!removable.onToggleWatched);
   const overlay=!showTitlesBelow&&!keepCaption&&!plays;
   const peek=!plays&&!isTelevision;
-  const label=mediaKind(meta);
+  const label=kindOverride??mediaKind(meta);
   const status=progress?.status??(progress?.completed?'Watched':progress?.episode??'Continue');
-  const accessibleLabel=[rank?`Number ${rank}`:'',meta.name,releaseLabel(meta.releaseInfo)||'Year unavailable',label,saved?'In Watch later':'',progress?status:''].filter(Boolean).join(', ');
+  const accessibleLabel=[rank?`Number ${rank}`:'',meta.name,releaseLabel(meta.releaseInfo)||'Year unavailable',label,saved?'In Watch later':'',progress?status:libraryStateLabel??''].filter(Boolean).join(', ');
   const watching=!!progress&&!progress.completed;
   const episode=watching?shortEpisode(progress.episode):undefined;
   const progressLine=watching?<span className="poster-meta is-progress" title={status}>{episode&&<><b>{episode}</b><i aria-hidden="true"/></>}{timeLeft(progress.duration-progress.position)}</span>:undefined;
@@ -260,7 +266,7 @@ export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,
       {watching&&<ProgressTrack meta={meta} progress={progress}/>}
     </div>
     {!overlay&&<><strong title={meta.name}>{meta.name}</strong>
-      {progressLine??<span className="poster-meta">{releaseLabel(meta.releaseInfo)||'Year unavailable'}<i aria-hidden="true"/>{label}</span>}</>}
+      {progressLine??(libraryStateLabel&&!progress?<span className="poster-meta" title={libraryStateLabel}>{libraryStateLabel}</span>:<span className="poster-meta">{releaseLabel(meta.releaseInfo)||'Year unavailable'}<i aria-hidden="true"/>{label}</span>)}</>}
   </button>;
   return <CardSlot meta={meta} card={card} actions={removable} saved={saved} watched={watched} pinnedStatus={pinnedStatus}/>;
 }

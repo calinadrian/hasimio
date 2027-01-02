@@ -302,3 +302,9 @@
  .cal-day-multiple .cal-day-number{height:26px;min-width:26px}
  .cal-day-releases,.cal-day-release-count{display:none}
 }
+
+.cal-coverage{color:var(--cal-muted);font-size:13px;line-height:1.55;margin:2px 0}
+.cal-count-link{color:var(--h-text);font:inherit;text-decoration:underline;text-underline-offset:3px}
+.cal-list-filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.cal-list-filters button,.cal-tracking .button{color:var(--h-text-secondary);padding:8px 12px;min-height:40px;border-radius:var(--h-radius-control);background:var(--h-surface-elevated)}
+.cal-list-filters button[aria-pressed=true]{background:var(--h-selected);color:var(--h-selected-ink)}

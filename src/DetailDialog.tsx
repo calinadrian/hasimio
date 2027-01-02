@@ -43,7 +43,7 @@ function episodeRuntimeLabel(value:string|number|undefined){
 }
 function mediaLabel(meta:Meta){return meta.category==='anime'||meta.type==='anime'?'Anime':meta.type==='series'?'Series':'Movie';}
 
-export type OpenTitleOptions={videoId?:string;play?:boolean;rowKey?:string};
+export type OpenTitleOptions={videoId?:string;play?:boolean;rowKey?:string;exactResume?:boolean;resumeLabel?:string};
 export type DetailDialogHandle={
   open:(meta:Meta,options?:OpenTitleOptions)=>void;
   close:()=>void;
@@ -86,6 +86,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const [streamError,setStreamError]=useState('');
   const [streamRefresh,setStreamRefresh]=useState(0);
   const [episode,setEpisode]=useState<string>();
+  const [resumeRequest,setResumeRequest]=useState<{id:string;label:string}>();
+  const exactResumeRef=useRef<string|undefined>(undefined);
   const [queuedEpisode,setQueuedEpisode]=useState<string>();
   const [quickPlay,setQuickPlay]=useState<string>();
   const [queueTick,setQueueTick]=useState(0);
@@ -166,7 +168,10 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   },[]);
 
   const open=useCallback(async(meta:Meta,options?:OpenTitleOptions)=>{
-    const {videoId,play=false,rowKey}=options??{};
+    const {videoId,play=false,rowKey,exactResume,resumeLabel}=options??{};
+    const resume=exactResume&&videoId&&meta.type!=='movie'?videoId:undefined;
+    exactResumeRef.current=resume;
+    setResumeRequest(resume?{id:resume,label:resumeLabel||resume}:undefined);
     if(options&&'rowKey' in options)setBrowseRow(rowKey);
     const {addons:currentAddons,library:currentLibrary,history:currentHistory,keepImdbTitle:keepImdb,onUpdateMeta:updateMeta}=latest.current;
     cancelPrefetch();const request=++detailRequest.current;provisionalEpisode.current=undefined;pinnedEpisode.current=undefined;
@@ -174,18 +179,19 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     detailAbort.current?.abort();
     const controller=new AbortController();detailAbort.current=controller;
     const cacheKey=JSON.stringify([meta.type,meta.id,currentAddons.filter(a=>a.enabled).map(a=>[a.url,a.manifest.version])]);
-    const savedMeta=currentLibrary.find(m=>sameTitle(m,meta));
+    const savedMeta=currentLibrary.find(m=>resume?m.id===meta.id&&m.type===meta.type:sameTitle(m,meta));
     const cached=detailCache.current.get(cacheKey);
     const initial=cached??(savedMeta&&(!needsMetadata(savedMeta)||(savedMeta.videos?.length??0)>(meta.videos?.length??0))?savedMeta:meta);
-    const initialEpisode=(videoId&&initial.videos?.some(v=>v.id===videoId)?videoId:undefined)??nextEpisodeToWatch(initial,currentHistory)??defaultEpisode(initial)?.id;
+    const requested=videoId&&initial.videos?.some(v=>v.id===videoId)?videoId:undefined;
+    const initialEpisode=resume?requested:requested??nextEpisodeToWatch(initial,currentHistory)??defaultEpisode(initial)?.id;
     setSelected(initial);setEpisode(initialEpisode);setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(undefined);queuedSince.current=undefined;sourceReturnScroll.current=0;sourceWasOpen.current=false;setSourcesOpen(false);
-    playOnly.current=play;if(play)pinnedEpisode.current=initialEpisode;
+    playOnly.current=play&&(!resume||!!initialEpisode);if(play)pinnedEpisode.current=initialEpisode;
     const known=initial.type==='movie'||!!initialEpisode;
     if(play&&known)setQuickPlay(initialEpisode??initial.id);
     if(dialog.current){dialog.current.scrollTop=0;dialog.current.classList.remove('scrolled');}
     const refreshNeeded=needsMetadata(initial)||initial.type!=='movie'&&!initial.videos?.length;
     setDetailLoading(refreshNeeded);
-    if(imdbAnimeCandidate(initial)&&!keepImdb(initial)&&currentAddons.some(a=>a.enabled&&a.manifest.id===kitsu.manifest.id)){
+    if(!resume&&imdbAnimeCandidate(initial)&&!keepImdb(initial)&&currentAddons.some(a=>a.enabled&&a.manifest.id===kitsu.manifest.id)){
       setDetailLoading(true);
       const anime=await findImdbAnime(initial,controller.signal).catch(()=>undefined);
       if(request!==detailRequest.current)return;
@@ -199,7 +205,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     const partial=(early:Meta)=>{
       if(request!==detailRequest.current)return;
       setSelected(early);
-      const chosen=nextEpisodeToWatch(early,latest.current.history)??defaultEpisode(early)?.id;
+      const exact=exactResumeRef.current;
+      const chosen=exact?(early.videos?.some(v=>v.id===exact)?exact:undefined):nextEpisodeToWatch(early,latest.current.history)??defaultEpisode(early)?.id;
       setEpisode(current=>{if(current)return current;provisionalEpisode.current=chosen;return chosen;});
     };
     const apply=(updated:Meta,first:boolean)=>{
@@ -210,7 +217,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
       setSelected(updated);
       // A person may have chosen an episode from the partial list while the
       // complete metadata was in flight. Never replace or auto-start over it.
-      const suggested=nextEpisodeToWatch(updated,latest.current.history)??defaultEpisode(updated)?.id;
+      const exact=exactResumeRef.current;
+      const suggested=exact?(updated.videos?.some(v=>v.id===exact)?exact:undefined):nextEpisodeToWatch(updated,latest.current.history)??defaultEpisode(updated)?.id;
       const autoResume=first&&play&&!known&&pinnedEpisode.current===undefined?suggested:undefined;
       if(autoResume)pinnedEpisode.current=autoResume;
       const pinned=pinnedEpisode.current,provisional=provisionalEpisode.current;
@@ -397,7 +405,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   }
   function chooseOtherSource(){cancelPrefetch();playOnly.current=false;sourceReturnScroll.current=0;setSourcesOpen(true);setPlayback(undefined);}
   function confirmEpisode(id=episode){provisionalEpisode.current=undefined;pinnedEpisode.current=id;}
-  function chooseEpisode(id:string){confirmEpisode(id);setQueuedEpisode(undefined);setQuickPlay(undefined);setEpisode(id);}
+  function chooseEpisode(id:string){exactResumeRef.current=undefined;setResumeRequest(undefined);confirmEpisode(id);setQueuedEpisode(undefined);setQuickPlay(undefined);setEpisode(id);}
   function watchTarget(id?:string):WatchTarget|undefined{if(!selected)return;const video=id?selected.videos?.find(v=>v.id===id):undefined;return {key:progressKey(selected.type,id||selected.id),titleKey:progressKey(selected.type,selected.id),videoId:id||selected.id,episodeLabel:video?episodeLabel(selected,video):undefined};}
   function toggleWatched(id:string|undefined,watched:boolean){
     if(!selected)return;
@@ -479,7 +487,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
 
   const playEarly=streamLoading&&!quickSource;
   const episodeWait:EpisodeWait|undefined=selected&&selected.type!=='movie'&&!episode?detailLoading?'loading':selected.metadataError?'failed':'none':undefined;
-  const reloadDetails=()=>{if(!selected||detailLoading)return;const keep=sourcesOpen;void open(selected);setSourcesOpen(keep);};
+  const reloadDetails=()=>{if(!selected||detailLoading)return;const keep=sourcesOpen;void open(selected,resumeRequest?{videoId:resumeRequest.id,resumeLabel:resumeRequest.label,exactResume:true}:undefined);setSourcesOpen(keep);};
   const playLabel=`${currentProgress&&!currentProgress.completed&&currentProgress.position>0?'Resume':'Play'}${selected&&currentVideo?` ${episodeLabel(selected,currentVideo)}`:''}`;
   const inLibrary=selected?saved(selected):false;
   const sourceSheetActive=Boolean(selected)&&sourcesOpen&&!playing&&!queuedEpisode&&!starting;
@@ -617,6 +625,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                     <span><i style={{width:Math.min(100,currentProgress.position/currentProgress.duration*100)+'%'}}/></span>
                     {currentEpisodeTitle&&<b>{currentEpisodeTitle}</b>}{sourceRemaining}
                   </div>}
+                  {resumeRequest&&!episode&&!detailLoading&&<p className="settings-saved" role="status">Resume point {resumeRequest.label} is saved, but this provider does not currently list that exact episode. Choose an episode manually or refresh details. Your saved progress has not changed.</p>}
                   <div className="detail-actions">
                     {primaryPlay}
                     {sourceAction(false)}

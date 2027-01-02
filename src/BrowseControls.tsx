@@ -10,13 +10,18 @@ const types=[
   {name:'Series',icon:Tv},
   {name:'Anime',icon:Sparkles},
 ];
-export type LibraryStatus='all'|'watching'|'unstarted'|'finished';
+import {libraryStatuses,type LibraryStatus} from './library-view';
 export type LibrarySort='added'|'watched'|'name'|'year';
 type LibraryOptions={
   resumeCount?:number;
   resuming?:boolean;
   onResume?:()=>void;
   count:number;
+  savedCount:number;
+  source:string;
+  sources:{key:string;label:string}[];
+  onSource:(key:string)=>void;
+  counts:Record<LibraryStatus,number>;
   status:LibraryStatus;
   sort:LibrarySort;
   onStatus:(value:LibraryStatus)=>void;
@@ -48,10 +53,18 @@ export function SearchBox({page,value,onChange}:{page:string;value:string;onChan
   </div>;
 }
 
+function LibrarySourceFilter({library}:{library:LibraryOptions}){
+  if(!library.sources.length)return null;
+  return <label>Library source<select aria-label="Library source" value={library.source} onChange={event=>library.onSource(event.target.value)}>
+    <option value="">All sources</option>
+    {library.sources.map(source=><option key={source.key} value={source.key}>{source.label}</option>)}
+  </select></label>;
+}
+
 function LibraryHeader({library}:{library:LibraryOptions}){
   const file=useRef<HTMLInputElement>(null);
   return <div className="section-intro library-header">
-    <div><h1>Library</h1><span className="count-label">{library.count} saved {library.count===1?'title':'titles'}</span></div>
+    <div><h1>Library</h1><span className="count-label">{library.count.toLocaleString()} {library.count===1?'title':'titles'}<span className="library-count-detail"> · Watch later, history{library.sources.length?' and lists':''}</span></span></div>
     <div className="library-actions">
       {!!library.resumeCount&&<button type="button" className="button secondary resume-library" aria-pressed={library.resuming}
         onClick={library.onResume} aria-label="Continue watching" title="Continue watching">
@@ -60,7 +73,7 @@ function LibraryHeader({library}:{library:LibraryOptions}){
       <button className="button secondary" onClick={()=>file.current?.click()} title="Import library" aria-label="Import library">
         <Upload size={17} aria-hidden="true"/><span>Import</span>
       </button>
-      <button className="button secondary" onClick={library.onExport} title="Export library" aria-label="Export library" disabled={!library.count}>
+      <button className="button secondary" onClick={library.onExport} title="Export Watch later titles and extensions (not viewing history)" aria-label="Export Watch later" disabled={!library.savedCount}>
         <Download size={17} aria-hidden="true"/><span>Export</span>
       </button>
       <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Import library file" onChange={event=>{
@@ -90,7 +103,7 @@ export function DesktopBrowseTools({query,filter,onFilter,genre,genres,onGenre,l
   const [open,setOpen]=useState(false);
   const root=useRef<HTMLDivElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
-  const changed=genre!=='All genres'||library&&(library.status!=='all'||library.sort!=='added');
+  const changed=genre!=='All genres'||library&&(library.status!=='all'||library.sort!=='added'||!!library.source);
   useEffect(()=>{
     if(!open)return;
     const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))setOpen(false);};
@@ -116,13 +129,14 @@ export function DesktopBrowseTools({query,filter,onFilter,genre,genres,onGenre,l
         <div className="view-heading"><strong>Filters and display</strong>
           <button aria-label="Close filters" onClick={()=>{setOpen(false);trigger.current?.focus();}}><X size={17}/></button>
         </div>
+        {library&&<LibrarySourceFilter library={library}/>}
         <label>Genre<select aria-label="Filter by genre" value={genre} onChange={event=>onGenre(event.target.value)}>
           <option>All genres</option>
           {genre!=='All genres'&&!genres.includes(genre)&&<option>{genre}</option>}
           {genres.map(name=><option key={name}>{name}</option>)}
         </select></label>
         {changed&&<button className="view-reset" onClick={()=>{
-          onGenre('All genres');library?.onSort('added');library?.onStatus('all');
+          onGenre('All genres');library?.onSort('added');library?.onStatus('all');library?.onSource('');
           trigger.current?.focus();setOpen(false);
         }}>Reset filters{library?' and sorting':''}</button>}
         {cardSize&&<div className="view-size">Card size<CardSizeControl value={cardSize}/></div>}
@@ -135,7 +149,8 @@ export function DesktopBrowseTools({query,filter,onFilter,genre,genres,onGenre,l
 export function DesktopBrowseHeading({library,query,genre,onGenre}:Props){
   return <>
     {library?<LibraryHeader library={library}/>:query&&<div className="section-intro results-header"><h1>Results for “{query}”</h1></div>}
-    {genre!=='All genres'&&<div className="active-browse-filters">
+    {(genre!=='All genres'||library?.source)&&<div className="active-browse-filters">
+      {library?.source&&<button onClick={()=>library.onSource('')} aria-label="Clear library source">{library.sources.find(s=>s.key===library.source)?.label}<X size={15}/></button>}
       {genre!=='All genres'&&<button onClick={()=>onGenre('All genres')} aria-label={'Remove '+genre+' filter'}>{genre}<X size={15}/></button>}
     </div>}
   </>;
@@ -143,7 +158,7 @@ export function DesktopBrowseHeading({library,query,genre,onGenre}:Props){
 
 export function BrowseControls({library,query,filter,onFilter,genre,genres,onGenre,loading,onRefresh,cardSize}:Props){
   const [expanded,setExpanded]=useState(false);
-  const active=genre!=='All genres'||!!library&&(library.status!=='all'||library.sort!=='added');
+  const active=genre!=='All genres'||!!library&&(library.status!=='all'||library.sort!=='added'||!!library.source);
   useEffect(()=>{if(!active)setExpanded(false);},[active]);
   return <>
     {library?<LibraryHeader library={library}/>:query&&<div className="section-intro results-header"><h1>Results for “{query}”</h1></div>}
@@ -164,8 +179,9 @@ export function BrowseControls({library,query,filter,onFilter,genre,genres,onGen
           {genres.map(name=><option key={name}>{name}</option>)}
         </select>
         {library?<>
+          <LibrarySourceFilter library={library}/>
           <select aria-label="Filter by watch status" value={library.status} onChange={event=>library.onStatus(event.target.value as LibraryStatus)}>
-            <option value="all">Any status</option><option value="watching">Watching</option><option value="unstarted">Not started</option><option value="finished">Finished</option>
+            {libraryStatuses.map(([id,label])=><option key={id} value={id}>{label} ({library.counts[id]})</option>)}
           </select>
           <select aria-label="Sort library" value={library.sort} onChange={event=>library.onSort(event.target.value as LibrarySort)}>
             <option value="added">Recently added</option><option value="watched">Last watched</option><option value="name">Title A–Z</option><option value="year">Release year</option>
@@ -185,7 +201,7 @@ export function BrowseEmpty({emptyLibrary,failed,onDiscover,onReset,onRetry}:{
   return <div className="empty-state browse-empty">
     {emptyLibrary?<Library size={36}/>:<SearchX size={36}/>}
     <h3>{emptyLibrary?'Your library is empty':failed?'Couldn’t load titles':'No matching titles'}</h3>
-    <p>{emptyLibrary?'Choose Watch later on a title to save it here.':failed?'Check your connection or try again.':'Try a different search or clear your filters.'}</p>
+    <p>{emptyLibrary?'Titles appear here when you save them to Watch later, start watching, or sync viewing history.':failed?'Check your connection or try again.':'Try a different search or clear your filters.'}</p>
     <button className="button primary" onClick={emptyLibrary?onDiscover:failed?onRetry:onReset}>
       {emptyLibrary?'Explore titles':failed?'Try again':'Clear search and filters'}
     </button>

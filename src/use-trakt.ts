@@ -3,7 +3,9 @@ import {currentProfile,profileStorage} from './profile-storage';
 import {playbackHistory,progressForSync,restoreProgress} from './playback-progress';
 import {readLibrary} from './use-saved-list';
 import type {Meta} from './media';
-import {reconcile,listPayload,historyPayload,identify,type Mapping,type Snapshot,type Checkpoint} from './trakt-sync';
+import {reconcile,auditTrakt,unmatchedTraktTitles,verifiedTraktCheckpoint,listPayload,historyPayload,identify,type Mapping,type Snapshot,type Checkpoint,type TraktAudit} from './trakt-sync';
+import type {ProgressMap,PlaybackProgress} from './playback-progress';
+import {refreshTraktCategories,resetTraktCategories,type TraktCategorySummary,type TraktCategory} from './trakt-categories';
 
 type SetTitles=Dispatch<SetStateAction<Meta[]>>;
 type Code={url:string;code:string;interval:number};
@@ -14,7 +16,8 @@ function mappings():Mapping[]{return JSON.parse(profileStorage.getItem(mapping)?
 export function useTrakt(setLibrary:SetTitles,setMetadata:SetTitles){
   const profile=currentProfile()?.id??'default';
   const [connected,setConnected]=useState(false),[busy,setBusy]=useState(false);
-  const [code,setCode]=useState<Code>(),[message,setMessage]=useState('');
+  const [code,setCode]=useState<Code>(),[message,setMessage]=useState(''),[audit,setAudit]=useState<TraktAudit>();
+  const [categorySummary,setCategorySummary]=useState<TraktCategorySummary>(),[categoryCheckFailed,setCategoryCheckFailed]=useState(false);
   const [maps,setMaps]=useState<Mapping[]>(()=>{try{return mappings();}catch{return [];}});
   const running=useRef(false),active=useRef<string|undefined>(undefined),alive=useRef(true);
   async function invoke<T>(action:string,input?:unknown){
@@ -22,7 +25,7 @@ export function useTrakt(setLibrary:SetTitles,setMetadata:SetTitles){
     return await bridge(profile,action,input) as T;
   }
   useEffect(()=>{
-    alive.current=true;
+    alive.current=true;setAudit(undefined);setCategorySummary(undefined);setCategoryCheckFailed(false);
     if(bridge)void invoke<boolean>('status').then(setConnected).catch(e=>setMessage(errorText(e)));
     return ()=>{alive.current=false;};
   },[profile]);
@@ -35,7 +38,7 @@ export function useTrakt(setLibrary:SetTitles,setMetadata:SetTitles){
   function connect(id:string,redirect:string){
     return task(async()=>{
       const result=await invoke<Code>('connect',{id:id.trim(),redirect:redirect.trim()});
-      profileStorage.removeItem(cache);setCode(result);
+      profileStorage.removeItem(cache);setAudit(undefined);setCode(result);
     });
   }
   useEffect(()=>{
@@ -45,7 +48,7 @@ export function useTrakt(setLibrary:SetTitles,setMetadata:SetTitles){
       try{
         const ok=await invoke<boolean>('poll');
         if(cancelled)return;
-        if(ok){setCode(undefined);setConnected(true);return;}
+        if(ok){resetTraktCategories();setCategorySummary(undefined);setCategoryCheckFailed(false);setCode(undefined);setConnected(true);return;}
         timer=window.setTimeout(poll,code!.interval);
       }catch(e){if(!cancelled){setMessage(errorText(e));setCode(undefined);}}
     }
@@ -53,16 +56,18 @@ export function useTrakt(setLibrary:SetTitles,setMetadata:SetTitles){
     return ()=>{cancelled=true;window.clearTimeout(timer);};
   },[code]);
   function disconnect(){
-    return task(async()=>{await invoke('disconnect');setCode(undefined);setConnected(false);profileStorage.removeItem(cache);});
+    return task(async()=>{await invoke('disconnect');setCode(undefined);setConnected(false);setAudit(undefined);resetTraktCategories();setCategorySummary(undefined);setCategoryCheckFailed(false);profileStorage.removeItem(cache);});
   }
   function saveMaps(value:Mapping[]){
-    try{profileStorage.setItem(mapping,JSON.stringify(value));setMaps(value);profileStorage.removeItem(cache);setMessage('Mapping saved. Sync to apply changes.');}
+    try{profileStorage.setItem(mapping,JSON.stringify(value));setMaps(value);setAudit(undefined);profileStorage.removeItem(cache);setMessage('Mapping saved. Sync to apply changes.');}
     catch(e){setMessage(errorText(e));}
   }
   function sync(){
     if(!connected)return;
     return task(async()=>{
       setMessage('Checking Trakt…');
+      let coreCategory:TraktCategory|undefined;
+      try{
       const remote=await invoke<Snapshot>('pull');
       if(!alive.current||currentProfile()?.id!==profile)return;
       const previous:Checkpoint=JSON.parse(profileStorage.getItem(cache)??'{}');
@@ -70,6 +75,7 @@ export function useTrakt(setLibrary:SetTitles,setMetadata:SetTitles){
       const raw=progressForSync(),local=playbackHistory();
       const plan=reconcile(remote,list,local,maps,previous,active.current);
       const {completed,paused,add,remove,imported,drop,incoming,titles,checkpoint}=plan;
+      const plannedIncoming=Object.entries(incoming);
       // Apply only changes whose local copy is still current. Never resurrect an explicit removal.
       for(const [key,p] of Object.entries(incoming)){
         const old=raw[key];
@@ -95,12 +101,30 @@ export function useTrakt(setLibrary:SetTitles,setMetadata:SetTitles){
         for(let i=0;i<keys.length;i+=100)await invoke(action,listPayload(keys.slice(i,i+100)));
       }
       if(!alive.current||currentProfile()?.id!==profile)return;
-      if(imported.length||drop.size){
-        const saved=readLibrary().value;
-        if(!saved.every(plan.keep)||!imported.every(m=>saved.some(t=>t.type===m.type&&t.id===m.id)))throw Error('Library changed during sync. Retry after your changes are saved.');
+      const saved=readLibrary().value;
+      if((imported.length||drop.size)&&(!saved.every(plan.keep)||!imported.every(m=>saved.some(t=>t.type===m.type&&t.id===m.id))))throw Error('Library changed during sync. Retry after your changes are saved.');
+      // Strict read-back: count the actual records that survived persistence.
+      // A filtered/evicted bookmark must not be reported as imported merely
+      // because the reconciliation plan tried to write it.
+      const persisted=Object.fromEntries(Object.entries(progressForSync()).filter((row):row is [string,PlaybackProgress]=>typeof row[1]!=='number')) as ProgressMap;
+      const report=auditTrakt(remote,{library:list,history:local},{library:saved,history:persisted},maps,{imported,incoming,remove,watchlistVerified:plan.watchlistVerified});
+      profileStorage.setItem(cache,JSON.stringify(verifiedTraktCheckpoint(checkpoint,previous,plannedIncoming,persisted)));
+      setAudit(report);
+      coreCategory=unmatchedTraktTitles(remote,{library:saved,history:persisted},maps,previous);
+      setMessage('Synced at '+new Date(report.checkedAt).toLocaleTimeString()+' · '+report.destination.confirmedSaved+' saved titles + '+report.destination.confirmedProgress+' progress records imported · '+(completed.length+paused.length+add.length+remove.length)+' sent'+(plan.watchlistVerified?'':' · Watch Later deletions and uploads deferred: unmatched Trakt items')+(plan.skipped?' · '+plan.skipped+' unmatched or missing runtime':''));
+      }finally{
+        // Independent, read-only category refresh: denied/missing/failed list or
+        // collection endpoints cannot invalidate a successful core sync or
+        // turn a failed core pull into an apparently complete export.
+        if(alive.current&&currentProfile()?.id===profile){
+          try{
+            const summary=await refreshTraktCategories(profile,invoke,coreCategory);
+            if(alive.current&&currentProfile()?.id===profile){setCategorySummary(summary);setCategoryCheckFailed(false);}
+          }catch{
+            if(alive.current&&currentProfile()?.id===profile)setCategoryCheckFailed(true);
+          }
+        }
       }
-      profileStorage.setItem(cache,JSON.stringify(checkpoint));
-      setMessage('Synced at '+new Date().toLocaleTimeString()+' · '+(imported.length+Object.keys(incoming).length)+' imported · '+(completed.length+paused.length+add.length+remove.length)+' sent'+(plan.skipped?' · '+plan.skipped+' unmatched or missing runtime':''));
     });
   }
   useEffect(()=>{
@@ -139,6 +163,6 @@ export function useTrakt(setLibrary:SetTitles,setMetadata:SetTitles){
       window.removeEventListener('hasimio:local-data',schedule);
     };
   },[connected,maps]);
-  return bridge?{connected,code,message,busy,connect,disconnect,sync,maps,saveMaps}:undefined;
+  return bridge?{connected,code,message,audit,categorySummary,categoryCheckFailed,busy,connect,disconnect,sync,maps,saveMaps}:undefined;
 }
 export type TraktState=NonNullable<ReturnType<typeof useTrakt>>;

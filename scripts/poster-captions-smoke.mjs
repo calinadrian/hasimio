@@ -149,14 +149,14 @@ const win=new BrowserWindow({show:false,width:1050,height:850,webPreferences:{ba
       assert.equal(await action.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
       if(!captions)await capture('red-poster-keyboard.png');
       await action.press('ArrowDown');await menu.waitFor();assert.equal(await menu.locator('button:focus').count(),1);
-      assert.equal(await menu.getByRole('menuitemcheckbox',{name:'Remove from library'}).getAttribute('aria-checked'),'true');
+      assert.equal(await menu.getByRole('menuitemcheckbox',{name:'Remove from Watch later'}).getAttribute('aria-checked'),'true');
       assert.equal(await menu.getByRole('menuitemcheckbox',{name:'Mark as watched'}).getAttribute('aria-checked'),'false');
       await page.keyboard.press('Escape');await menu.waitFor({state:'detached'});assert(await action.evaluate(el=>el===document.activeElement));
       console.log('PASS saved bookmark and ellipsis: identical bounds '+JSON.stringify(resting)+', fine adaptive border '+style.border+', keyboard ring, menu both actions; captions '+(captions?'ON':'OFF'));
     }
     await action.click();await menu.getByRole('menuitemcheckbox',{name:'Mark as watched'}).click();await action.click();
     assert.equal(await menu.getByRole('menuitemcheckbox',{name:'Mark as unwatched'}).getAttribute('aria-checked'),'true');
-    await menu.getByRole('menuitemcheckbox',{name:'Remove from library'}).click();assert(!(await action.evaluate(el=>el.classList.contains('pinned-saved-action'))));assert(await action.evaluate(el=>el.classList.contains('pinned-watched-action')));await page.mouse.move(0,0);await page.locator('#before').focus();assert(await action.locator('.poster-watched-glyph.lucide-check').isVisible());
+    await menu.getByRole('menuitemcheckbox',{name:'Remove from Watch later'}).click();assert(!(await action.evaluate(el=>el.classList.contains('pinned-saved-action'))));assert(await action.evaluate(el=>el.classList.contains('pinned-watched-action')));await page.mouse.move(0,0);await page.locator('#before').focus();assert(await action.locator('.poster-watched-glyph.lucide-check').isVisible());
     await action.click();await menu.getByRole('menuitemcheckbox',{name:'Add to Watch later'}).click();assert(await action.evaluate(el=>el.classList.contains('pinned-saved-action')));
     assert.equal(await page.evaluate(()=>window.openedSaved),undefined,'quick action must not open details');
   }

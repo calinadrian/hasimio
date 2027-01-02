@@ -1,8 +1,10 @@
-import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent} from 'react';
+import {useEffect,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent} from 'react';
 import {CalendarDays,ChevronLeft,ChevronRight,ChevronDown,RefreshCw,ArrowUpRight,Clock3,Film,ListVideo,X} from 'lucide-react';
-import {type Meta,type Video,calendarEvents,releaseRange,releaseTime,episodeLabel} from './media';
+import {type Meta,type Video,releaseTime,episodeLabel} from './media';
 import {backdropSources,posterSources} from './poster-artwork';
 import PosterImage,{ArtImage} from './PosterImage';
+import {calendarIndex} from './calendar-index';
+import type {ScanState} from './calendar-tracking';
 import './calendar.css';
 
 const mediaType=(meta:Meta)=>meta.category==='anime'||meta.type==='anime'?'Anime':meta.type==='movie'?'Movie':'Series';
@@ -61,19 +63,27 @@ function MonthPicker({month,onChange}:{month:Date;onChange:(date:Date)=>void}){
     </div>}
   </div>;
 }
-export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{library:Meta[];syncing:boolean;onRefresh:()=>void;onOpen:(meta:Meta,videoId?:string)=>void;onDiscover:()=>void}){
+export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover,scanStatus}:{library:Meta[];syncing:boolean;scanStatus?:ScanState;onRefresh:()=>void;onOpen:(meta:Meta,videoId?:string)=>void;onDiscover:()=>void}){
   const today=new Date();
   const grid=useRef<HTMLDivElement>(null),focusDay=useRef<number|undefined>(undefined);
   const tracking=useRef<HTMLDialogElement>(null);
   const [showTitles,setShowTitles]=useState(false);
+  const [scope,setScope]=useState<'all'|'upcoming'>('all'),[visible,setVisible]=useState(40);
+  function openTracking(filter:'all'|'upcoming'){setScope(filter);setVisible(40);setShowTitles(true);tracking.current?.showModal();}
   const agendaList=useRef<HTMLDivElement>(null);
   const [month,setMonth]=useState(()=>new Date(today.getFullYear(),today.getMonth(),1));
   const [day,setDay]=useState<number|undefined>(today.getDate());
-  const events=calendarEvents(library,month),count=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),offset=(month.getDay()+6)%7;
+  const minute=Math.floor(today.getTime()/60000);
+  const {events,tracked}=useMemo(()=>calendarIndex(library,month,Date.now()),[library,month,minute]);
+  const count=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),offset=(month.getDay()+6)%7;
   const weeks=Math.ceil((offset+count)/7);
   const trailing=(7-(offset+count)%7)%7,sameMonth=month.getFullYear()===today.getFullYear()&&month.getMonth()===today.getMonth();
-  const tracked=library.map(meta=>({meta,...releaseRange(meta,today.getTime())})).sort((a,b)=>a.nextTime-b.nextTime);
   const upcoming=tracked.filter(item=>item.next),first=upcoming[0]?.next;
+  const list=scope==='upcoming'?upcoming:tracked;
+  const unavailable=library.filter(m=>!!m.metadataError).length;
+  const pending=library.filter(m=>!m.metadataError&&(!m.metadataFetchedAt||m.metadataPartial)).length;
+  const noDate=tracked.filter(({meta,next})=>!next&&meta.metadataFetchedAt&&!meta.metadataError&&!meta.metadataPartial).length;
+  const status=scanStatus==='offline'?'Offline · showing known dates':scanStatus==='paused'?'Provider errors · date checks resume automatically':scanStatus==='hidden'?'Date checks paused while hidden':syncing?'Checking release dates…':undefined;
   const agenda=events.filter(event=>day===undefined||event.day===day);
   useEffect(()=>{if(agendaList.current)agendaList.current.scrollTop=0;},[month,day]);
   const selected=day===undefined?undefined:new Date(month.getFullYear(),month.getMonth(),day);
@@ -112,12 +122,12 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
   }
   return <div className="watch-calendar" style={{'--weeks':weeks} as CSSProperties}>
     <div className="cal-heading">
-      <h1>Calendar</h1>
+      <div><h1>Calendar</h1>{!!library.length&&<p className="cal-coverage">{library.length} tracked · <button type="button" className="cal-count-link" aria-haspopup="dialog" onClick={()=>openTracking('upcoming')}>{upcoming.length} with upcoming dates</button>{status&&<span> · {status}</span>}</p>}</div>
       {!!library.length&&<div className="cal-actions">
-        <button className="button secondary" aria-haspopup="dialog" aria-label="Tracked titles" onClick={()=>{setShowTitles(true);tracking.current?.showModal();}}>
+        <button className="button secondary" aria-haspopup="dialog" aria-label="Tracked titles" onClick={()=>openTracking('all')}>
           <ListVideo size={18}/><span>Tracked titles</span>
         </button>
-        <button className="button secondary cal-refresh" aria-label={syncing?'Updating release dates':'Refresh dates'} onClick={onRefresh} disabled={syncing}>
+        <button className="button secondary cal-refresh" aria-label={syncing?'Updating release dates':'Refresh dates'} onClick={onRefresh} disabled={syncing||scanStatus==='offline'}>
           <RefreshCw size={16} className={syncing?'spin':''}/><span>{syncing?'Updating dates…':'Refresh dates'}</span>
         </button>
       </div>}
@@ -134,7 +144,7 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
         </button>;
       })}</div>
     </section>}
-    {!library.length?<div className="empty-state"><CalendarDays size={38}/><h3>No releases to show yet</h3><p>Save a movie, series, or anime and its release dates appear here.</p><button className="button primary" onClick={onDiscover}>Discover titles <ArrowUpRight size={15}/></button></div>:<>
+    {!library.length?<div className="empty-state"><CalendarDays size={38}/><h3>No releases to show yet</h3><p>Save or watch a title, or import your Trakt library, to follow its published release dates.</p><button className="button primary" onClick={onDiscover}>Discover titles <ArrowUpRight size={15}/></button></div>:<>
     <section className="cal-month" aria-label="Release calendar">
       <div className="cal-month-toolbar">
         <div>
@@ -218,7 +228,7 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
         {!agenda.length&&<div className="cal-agenda-empty">
           <CalendarDays size={24}/>
           <h4>{events.length&&selected?'No releases this day':'No releases this month'}</h4>
-          <p>{events.length&&selected?'Select another date or view all releases this month.':library.length?'New dates for your saved titles will appear here when announced.':'Save a title to follow its release dates here.'}</p>
+          <p>{events.length&&selected?'Select another date or view all releases this month.':library.length?'Only published dates from your tracked library appear here.':'Save a title to follow its release dates here.'}</p>
           {first?<button className="cal-text-action" onClick={()=>reveal(releaseDate(first.released!))}>Next release · {relative(releaseDate(first.released!))} <ChevronRight size={14}/></button>:null}
         </div>}
         </div></div>
@@ -228,12 +238,14 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
       onCancel={event=>{event.preventDefault();tracking.current?.close();}}
       onClose={()=>setShowTitles(false)} onClick={event=>{if(event.target===event.currentTarget)tracking.current?.close();}}>
       <div>
-        <header><div><h2 id="tracking-title">Tracked titles</h2>
-          <p>{library.length} in your library · {upcoming.length} with upcoming dates</p></div>
+        <header><div><h2 id="tracking-title">{scope==='upcoming'?'All upcoming titles':'Tracked titles'}</h2>
+          <p>{library.length} tracked · {upcoming.length} with upcoming dates</p></div>
           <button autoFocus className="icon-button" aria-label="Close tracked titles" onClick={()=>tracking.current?.close()}><X size={20}/></button>
         </header>
-        <p className="cal-provider-note">Dates come from your metadata providers. Times use your local timezone and schedules can change.</p>
-        <div className="cal-tracked-list">{showTitles&&tracked.map(({meta,next,last})=>
+        <p className="cal-provider-note">Next published release per title, across all months. Times are local. Only confirmed dates appear in the calendar.<br/>{noDate} with no future date reported · {pending} pending or partial · {unavailable} unavailable</p>
+        <div className="cal-list-filters"><button type="button" aria-pressed={scope==='all'} onClick={()=>{setScope('all');setVisible(40);}}>All tracked ({tracked.length})</button><button type="button" aria-pressed={scope==='upcoming'} onClick={()=>{setScope('upcoming');setVisible(40);}}>Upcoming ({upcoming.length})</button></div>
+        {scope==='upcoming'&&!upcoming.length&&<p>No confirmed upcoming dates yet.</p>}
+        <div className="cal-tracked-list">{showTitles&&list.slice(0,visible).map(({meta,next,last})=>
           <div className="cal-tracked-title" key={meta.type+':'+meta.id}>
             <button className="cal-tracked-name" onClick={()=>{tracking.current?.close();onOpen(meta);}}>
               <Artwork meta={meta}/><span><strong>{meta.name}</strong><small>{next?releaseKind(meta,next):mediaType(meta)}</small></span>
@@ -243,11 +255,12 @@ export default function Calendar({library,syncing,onRefresh,onOpen,onDiscover}:{
               {dateLabel(releaseDate(next.released!))}<ArrowUpRight size={13}/>
             </button>
             {next.released?.includes('T')&&<small>{time(next.released)} · local time</small>}</>:<>
-              <span>{meta.type==='movie'&&last?'Released '+dateLabel(releaseDate(last.released!)):meta.metadataError?'Update unavailable':!meta.metadataFetchedAt&&syncing?'Loading release dates…':'Date not announced'}</span>
+              <span>{meta.type==='movie'&&last?'Released '+dateLabel(releaseDate(last.released!)):meta.metadataError?'Update unavailable':!meta.metadataFetchedAt?'Not checked yet':meta.metadataPartial?'Partial schedule':'No upcoming date reported'}</span>
               <small>{meta.metadataError||(meta.type==='movie'&&last?'Original release date':last?'Latest known: '+dateLabel(releaseDate(last.released!)):'Waiting for a published release date')}</small>
             </>}</div>
           </div>)}
         </div>
+        {showTitles&&visible<list.length&&<button type="button" className="button secondary" onClick={()=>setVisible(n=>n+40)}>Show more ({list.length-visible} remaining)</button>}
       </div>
     </dialog>
     </>}

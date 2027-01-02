@@ -153,7 +153,7 @@ try{
   await page.keyboard.press('Escape');
   assert(await action.evaluate(el=>el===document.activeElement));
   await action.click();
-  await page.getByRole('menuitemcheckbox',{name:'Remove from library'}).click();
+  await page.getByRole('menuitemcheckbox',{name:'Remove from Watch later'}).click();
   assert.equal(await items.count(),2);
   await button('Undo').click();
   await items.nth(2).waitFor();

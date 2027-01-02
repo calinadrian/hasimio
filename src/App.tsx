@@ -23,7 +23,7 @@ import { exportLibrary, mergeLibrary, mergeTitleList, parseLibrary } from './lib
 import { achievementTitleMetas, newlyUnlockedAchievements } from './achievement-series';
 import './styles.css';
 // Secondary tabs load on first use so startup parses far less JavaScript.
-const Calendar = React.lazy(() => import('./Calendar'));
+const Calendar = React.lazy(() => import('./TrackedCalendar'));
 const Progress = React.lazy(() => import('./Progress'));
 const Achievements = React.lazy(() => import('./Achievements'));
 const LiveTV = React.lazy(() => import('./LiveTV'));
@@ -38,7 +38,9 @@ import SearchKeyboard from './webos/SearchKeyboard';
 import MediaShelf from './MediaShelf';
 import ProgressiveList from './ProgressiveList';
 import {freshPicks,recentlyWatched,similarSource,similarTitles} from './recommendations';
-import {BrowseControls,BrowseEmpty,DesktopBrowseHeading,DesktopBrowseTools,SearchBox,type LibrarySort,type LibraryStatus} from './BrowseControls';
+import {useTraktCategories} from './trakt-categories';
+import {projectLibrary,inLibraryView,libraryStatuses,type LibraryStatus,type LibraryItem} from './library-view';
+import {BrowseControls,BrowseEmpty,DesktopBrowseHeading,DesktopBrowseTools,SearchBox,type LibrarySort} from './BrowseControls';
 import {useCardSize} from './card-size';
 import PagedCollection from './PagedCollection';
 import {deviceSync,useDeviceSync} from './device-sync';
@@ -111,8 +113,12 @@ export default function App() {
   const [progressQuery,setProgressQuery]=useState('');
   const [achievementsQuery,setAchievementsQuery]=useState('');
   const [resumeOnly,setResumeOnly]=useState(false);
+  const libraryAliases=useRef(new Map<string,LibraryItem>());
   const libraryPosition=useRef({key:'',offset:0});
   const [librarySort,setLibrarySort]=useState<LibrarySort>('added');
+  const categories=useTraktCategories();
+  const [chosenSource,setLibrarySource]=useState('');
+  const librarySource=categories.some(category=>category.key===chosenSource)?chosenSource:'';
   const [libraryStatus,setLibraryStatus]=useState<LibraryStatus>('all');
   const [page,setPage] = useState(()=>location.hash.startsWith('#sync-link=')||/^\/connect(?:\.html)?\/?$/.test(location.pathname)?'Sync devices':'Discover'); const [query,setQuery] = useState(''); const [filter,setFilter] = useState('All'); const [genre,setGenre] = useState('All genres');
   const [savedAddons,setAddons,addonsIssue,retryAddons] = useAddons(defaultAddons);
@@ -121,7 +127,7 @@ export default function App() {
   const library=useMemo(()=>storedLibrary.map(englishMeta),[storedLibrary]);
   useEffect(() => {setAddons(previous => updatePlaybackAddon(migrateAnimeSource(previous)));},[setAddons]);
   const [catalogRows,setCatalogs] = useState<CatalogRow[]>(()=>cachedHomeRows(addons)); const [loading,setLoading] = useState(true); const [settledQuery,setSettledQuery] = useState(''); const [catalogError,setCatalogError] = useState(''); const [refresh,setRefresh] = useState(0); const [catalogsStale,setCatalogsStale] = useState(false);
-  const [calendarLoading,setCalendarLoading] = useState(false); const [calendarRefresh,setCalendarRefresh] = useState(0); const [clockTick,setClockTick] = useState(0);
+  const calendarActive=page==='Calendar'; const [clockTick,setClockTick] = useState(0);
   // An availability result is valid only for this exact profile, extension
   // configuration, local engine and account. A fresh scope rechecks after
   // 30 minutes; no private URLs, account keys or results are saved to disk.
@@ -180,20 +186,20 @@ export default function App() {
   useEffect(() => { try { if (profileStorage.getItem('hasimio:default-catalogs-v1') !== 'done') { setAddons(previous => addDefaultCatalogs(previous)); profileStorage.setItem('hasimio:default-catalogs-v1','done'); } } catch { /* Defaults are still supplied on a new session when storage is blocked. */ } },[setAddons]);
   useEffect(() => { const update = () => { if (document.visibilityState === 'visible') setClockTick(n => n+1); }; const interval = setInterval(update,15*60*1000); document.addEventListener('visibilitychange',update); return () => {clearInterval(interval);document.removeEventListener('visibilitychange',update);}; },[]);
   useEffect(() => {
-    const controller = new AbortController(); let live = true;
-    const queue = library.filter(meta => calendarRefresh > (meta.metadataFetchedAt ?? 0) || needsMetadata(meta) || (meta.metadataError && addons.some(a => supports(a,'meta',meta.type,meta.id))));
-    setCalendarLoading(queue.length > 0);
+    if(calendarActive)return; // Calendar has a single reader for the whole tracked library.
+    const controller = new AbortController();
+    const queue = library.filter(meta => needsMetadata(meta) || (meta.metadataError && addons.some(a => supports(a,'meta',meta.type,meta.id))));
     // Bound concurrency so restoring a large library does not flood metadata providers.
     void refreshInBatches(queue,addons,controller.signal,batch=>{
       setLibrary(previous=>batch.reduce((items,[updated,meta])=>{
         if(!items.some(m=>sameTitle(m,meta)||sameTitle(m,updated)))return items;
         return updateTitle(items.map(m=>m.id===meta.id&&m.type===meta.type?updated:m),updated);
       },previous));
-    }).then(()=>{if(live)setCalendarLoading(false);});
-    return () => {live=false;controller.abort();};
+    });
+    return () => controller.abort();
     // Metadata writes do not restart synchronization; changes to membership do.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[libraryKeys,addons,calendarRefresh,clockTick]);
+  },[libraryKeys,addons,calendarActive,clockTick]);
   useEffect(()=>{
     // Slash is a browsing shortcut, not a reason to interrupt editing a URL,
     // a recovery key, or text in an open dialog.
@@ -275,19 +281,24 @@ export default function App() {
     setFilter('All');
     setGenre('All genres');
     setQuery('');
-    if(page==='Library'){setLibraryStatus('all');setResumeOnly(false);}
+    if(page==='Library'){setLibraryStatus('all');setLibrarySource('');setResumeOnly(false);}
     window.scrollTo({top:0,behavior:'instant'});
   }
   function closeKeyboard() {setTvKeyboard(false);requestAnimationFrame(()=>{const typed=searchText;(typed.trim()?document.querySelector<HTMLElement>('.page-content .poster-card,.live-tv-channel-select,.progress-row,.progress-movie,.ach-next-title')??document.querySelector<HTMLElement>('.page-content button'):document.querySelector<HTMLElement>('nav button.active'))?.focus();});}
   const toggleSave=useCallback((meta:Meta) => {
-    const index=storedLibrary.findIndex(m=>sameTitle(m,meta));
+    // A grouped card may play through one provider and be saved through another.
+    // Only an explicit Watch Later action changes its existing memberships.
+    const group=libraryAliases.current.get(progressKey(meta.type,meta.id));
+    const savedIds=new Set(group?.savedMembers.map(m=>progressKey(m.type,m.id))??[]);
+    const matches=(m:Meta)=>sameTitle(m,meta)||savedIds.has(progressKey(m.type,m.id));
+    const index=storedLibrary.findIndex(matches);
     if(index<0){
       setLibrary(previous=>previous.some(m=>sameTitle(m,meta))?previous:[...previous,meta]);
       notify(`${meta.name} added to Watch later`);
       return;
     }
-    const removed=storedLibrary.filter(m=>sameTitle(m,meta));
-    setLibrary(previous=>previous.filter(m=>!sameTitle(m,meta)));
+    const removed=storedLibrary.filter(matches);
+    setLibrary(previous=>previous.filter(m=>!matches(m)));
     notify(`${meta.name} removed from Watch later`,()=>setLibrary(current=>{
       const restore=removed.filter(item=>!current.some(m=>sameTitle(m,item)));
       return [...current.slice(0,index),...restore,...current.slice(index)];
@@ -307,13 +318,12 @@ export default function App() {
     });
   },[]);
   const cardActions=(rowKey:string|undefined,meta:Meta)=>rowKey==='continue'
-    ?{onRemove:()=>removeFromContinue(meta),removeLabel:'Remove '+meta.name+' from Continue watching',onInfo:()=>{detailRef.current?.open(meta,{rowKey});},onToggleSave:()=>toggleSave(meta),onToggleWatched:()=>void toggleCardWatched(meta)}
-    :{onToggleSave:()=>toggleSave(meta),onToggleWatched:()=>void toggleCardWatched(meta)};
+    ?{onRemove:()=>removeFromContinue(meta),removeLabel:'Remove '+meta.name+' from Continue watching',onInfo:()=>{detailRef.current?.open(meta,{rowKey});},onToggleSave:()=>toggleSave(meta),onToggleWatched:()=>void toggleCardWatched(meta,page==='Library'?libraryCardProgress(meta):undefined)}
+    :{onToggleSave:()=>toggleSave(meta),onToggleWatched:()=>void toggleCardWatched(meta,rowKey==='library'?libraryCardProgress(meta):undefined)};
   function removeAddon(addon:Addon) { const index = addons.findIndex(a => a.manifest.id === addon.manifest.id); setAddons(previous => previous.filter(a => a.manifest.id !== addon.manifest.id)); notify(`${addon.manifest.name} removed`,() => setAddons(previous => previous.some(a => a.manifest.id === addon.manifest.id) ? previous : [...previous.slice(0,index),addon,...previous.slice(index)])); }
   async function install(input = installUrl) { setInstalling(true); setInstallError(''); try { const url = manifestUrl(input); const manifest = validateManifest(await getJson(url)); if (addons.some(a => a.manifest.id === manifest.id)) throw new Error('This extension is already installed.'); setAddons(previous => [...previous,{url,manifest,enabled:true}]); setInstallUrl(''); notify(`${manifest.name} installed`); } catch (e) { setInstallError(e instanceof Error ? e.message : 'Installation failed. Check the URL and CORS support.'); } finally { setInstalling(false); } }
   function exportFile() { const blob = new Blob([JSON.stringify(exportLibrary(library,addons),null,2)],{type:'application/json'}); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `hasimio-library-${new Date().toLocaleDateString('sv-SE')}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href),1000); notify(`Exported ${library.length} saved title${library.length === 1 ? '' : 's'}`); }
   async function importFile(file?: File) { if (!file) return; try { if (file.size > 10*1024*1024) throw new Error('Choose a Hasimio library export smaller than 10 MB.'); const parsed = parseLibrary(await file.text()); const incomingTitles = mergeTitleList(parsed.library,parsed.watchLater).items; const merged = mergeLibrary({library,addons},{library:incomingTitles,addons:parsed.addons}); setLibrary(previous => mergeLibrary({library:previous,addons:[]},{library:merged.library,addons:[]}).library); setAddons(previous => mergeLibrary({library:[],addons:previous},{library:[],addons:merged.addons}).addons); notify(`Imported ${merged.added.titles} title${merged.added.titles === 1 ? '' : 's'} and ${merged.added.addons} extension${merged.added.addons === 1 ? '' : 's'}`); } catch (e) { notify(e instanceof Error ? e.message : 'Could not import this library.'); } }
-  function refreshCalendar() {setCalendarRefresh(Date.now());}
   // A page for rows that have since been replaced is dropped as "nothing new", not as a failed load.
   const more=useCallback(async (row:CatalogRow,browseSignal?:AbortSignal)=>{
     if(staleRows.current||cachedRow(row))return [];
@@ -354,23 +364,39 @@ export default function App() {
   // IMDb numbers anime differently, so a saved or started IMDb entry stays as it is rather than losing that progress.
   const startedTitles=useMemo(()=>new Set(Object.entries(history).map(([key,entry])=>entry.titleKey??key)),[history]);
   const savedKeys=useMemo(()=>titleKeySet(library),[library]);
-  const saved=useCallback((meta:Meta)=>hasTitleKey(savedKeys,meta),[savedKeys]);
   const keepImdbTitle=useCallback((meta:Meta)=>startedTitles.has(progressKey(meta.type,meta.id))||savedKeys.has(`${meta.type}:${meta.id}`),[startedTitles,savedKeys]);
   const knownAnime=useMemo(()=>[...progressMetadata,...library,...catalogs.flatMap(c=>c.items)].filter(m=>m.category==='anime'&&m.seriesKeys),[progressMetadata,library,catalogs]);
   const shelfTitles=useCallback((items:Meta[])=>groupAnimeSeries(mergeImdbAnime(items,knownAnime,keepImdbTitle)),[knownAnime,keepImdbTitle]);
-  const allGenres=useMemo(()=>{
-    const titles=page==='Library'?library:[...library,...(catalogs.length?catalogs.flatMap(c=>c.items):demo),...openFilms];
-    return [...new Set(titles.flatMap(m=>m.genres??[]))].sort();
-  },[page,catalogs,library]);
   const progressMetaMounted=useRef(false);
   useEffect(()=>{if(!progressMetaMounted.current){progressMetaMounted.current=true;return;}storeProgressTitles(progressMetadata);},[progressMetadata]);
   const knownTitles = useMemo(() => {const known=[...progressMetadata,...library,...catalogs.flatMap(c => c.items),...demo,...openFilms,...achievementTitleMetas];return [...known,...progressTitleSeeds(history,known)];},[progressMetadata,catalogs,library,history]);
+  // Keep the editable Watch later store separate from the browsable library.
+  const libraryViewItems=useMemo(()=>projectLibrary(library,history,knownTitles,trakt?.maps,categories),[library,history,knownTitles,trakt?.maps,categories]);
+  const libraryPresentation=useMemo(()=>{
+    const map=new Map<string,LibraryItem>();
+    for(const item of libraryViewItems){for(const id of item.memberKeys)map.set(id,item);map.set(progressKey(item.meta.type,item.meta.id),item);}
+    return map;
+  },[libraryViewItems]);
+  libraryAliases.current=libraryPresentation;
+  const saved=useCallback((meta:Meta)=>hasTitleKey(savedKeys,meta)||!!libraryPresentation.get(progressKey(meta.type,meta.id))?.saved,[savedKeys,libraryPresentation]);
+  const projectionFor=(meta:Meta)=>libraryPresentation.get(progressKey(meta.type,meta.id));
+  const openLibraryTitle=(meta:Meta,options:{rowKey:string;play?:boolean})=>{
+    const row=projectionFor(meta),resume=row?.resume;
+    detailRef.current?.open(meta,{...options,...(resume&&meta.type!=='movie'?{
+      videoId:resume.videoId,exactResume:true,resumeLabel:resume.progress.episode??resume.videoId,
+    }:{})});
+  };
+  const allGenres=useMemo(()=>{
+    const titles=page==='Library'?libraryViewItems.flatMap(item=>[item.meta,...item.metadataCandidates]):[...library,...(catalogs.length?catalogs.flatMap(c=>c.items):demo),...openFilms];
+    return [...new Set(titles.flatMap(m=>m.genres??[]))].sort();
+  },[page,catalogs,library,libraryViewItems]);
   const cardMetadata=useMemo(()=>{const result=new Map<string,Meta>();for(const meta of knownTitles)for(const id of new Set([meta.id,...(meta.seasonIds??[])])){const key=progressKey(meta.type,id),previous=result.get(key);if(!previous||(meta.videos?.length??0)>(previous.videos?.length??0))result.set(key,meta);}return result;},[knownTitles]);
   const cardProgressCache=useMemo(()=>new Map<string,ReturnType<typeof titleProgress>>(),[cardMetadata,history]);
   const cardProgress=useCallback((meta:Meta)=>{const key=progressKey(meta.type,meta.id);if(cardProgressCache.has(key))return cardProgressCache.get(key);const value=titleProgress(cardMetadata.get(key)??meta,history,historyIndex);cardProgressCache.set(key,value);return value;},[cardMetadata,history,historyIndex,cardProgressCache]);
-  const toggleCardWatched=useCallback(async(meta:Meta)=>{
+  const libraryCardProgress=(meta:Meta)=>projectionFor(meta)?.resume?.progress??cardProgress(meta);
+  const toggleCardWatched=useCallback(async(meta:Meta,override?:ReturnType<typeof titleProgress>)=>{
     const key=progressKey(meta.type,meta.id);
-    const finished=isFinishedProgress(cardProgress(meta));
+    const finished=isFinishedProgress(override??cardProgress(meta));
     if(meta.type==='movie'){
       const target:WatchTarget={key,titleKey:key,videoId:meta.id};
       const before={[key]:savedProgress(key)};
@@ -435,24 +461,24 @@ export default function App() {
       notify(`${meta.name} marked as watched`,()=>{if(!restoreProgress(before))watchSaveError();});
     }
   },[cardProgress,cardMetadata,history,addons,knownTitles,updateSavedMetadata,rememberProgressMetadata]);
-  const filterLibraryList = useCallback((source:Meta[]) => {
-    const matchesStatus = (m:Meta) => {
-      if (libraryStatus === 'all') return true;
-      const p = cardProgress(m);
-      const finished = isFinishedProgress(p);
-      if (libraryStatus === 'finished') return finished;
-      if (libraryStatus === 'watching') return !!p && !finished;
-      return !p;
-    };
-    const items = [...source].reverse()
-      .filter(m => matchesTitle(m,query))
-      .filter(matchesStatus);
-    if (librarySort === 'name') items.sort((a,b) => a.name.localeCompare(b.name));
-    else if (librarySort === 'year') items.sort((a,b) => (parseInt(b.releaseInfo ?? '0') || 0) - (parseInt(a.releaseInfo ?? '0') || 0) || a.name.localeCompare(b.name));
-    else if (librarySort === 'watched') items.sort((a,b) => (cardProgress(b)?.updatedAt ?? 0) - (cardProgress(a)?.updatedAt ?? 0));
-    return items;
-  },[query,libraryStatus,librarySort,cardProgress]);
-  const libraryItems = useMemo(() => page==='Library'?filterLibraryList(library):[],[page,library,filterLibraryList]);
+  const sourceOptions=useMemo(()=>{
+    const counts=new Map<string,number>();
+    for(const item of libraryViewItems)for(const key of item.sourceKeys)counts.set(key,(counts.get(key)??0)+1);
+    return categories.map(s=>({key:s.key,label:s.name+' · '+
+      (s.status==='unavailable'?'unavailable':(counts.get(s.key)??0).toLocaleString()+(s.status==='stale'?' (last synced)':''))}));
+  },[categories,libraryViewItems]);
+  const scopedLibrary=useMemo(()=>page==='Library'?libraryViewItems.filter(({meta,sourceKeys,anime,metadataCandidates})=>
+    (!librarySource||sourceKeys.has(librarySource))&&(matchesTitle(meta,query)||metadataCandidates.some(candidate=>matchesTitle(candidate,query)))&&
+    (filter==='All'||(meta.type!=='movie'&&anime?'Anime':mediaLabel(meta))===(filter==='Movies'?'Movie':filter))&&
+    (genre==='All genres'||meta.genres?.includes(genre)||metadataCandidates.some(candidate=>candidate.genres?.includes(genre)))):[],[page,libraryViewItems,query,filter,genre,librarySource]);
+  const libraryCounts=useMemo(()=>Object.fromEntries(libraryStatuses.map(([id])=>[id,scopedLibrary.filter(item=>inLibraryView(item,id)).length])) as Record<LibraryStatus,number>,[scopedLibrary]);
+  const libraryItems=useMemo(()=>{
+    const items=scopedLibrary.filter(item=>inLibraryView(item,libraryStatus));
+    if(librarySort==='name')items.sort((a,b)=>a.meta.name.localeCompare(b.meta.name));
+    else if(librarySort==='year')items.sort((a,b)=>(parseInt(b.meta.releaseInfo??'0')||0)-(parseInt(a.meta.releaseInfo??'0')||0)||a.meta.name.localeCompare(b.meta.name));
+    else if(librarySort==='watched')items.sort((a,b)=>b.lastActivity-a.lastActivity);
+    return items.map(({meta})=>meta);
+  },[scopedLibrary,libraryStatus,librarySort]);
   const localRows = useMemo(() => page === 'Library'
     ? [{title:'Your collection',key:'library',items:libraryItems}]
     : [...(!loading && !catalogs.length && filter !== 'Anime' ? [{title:'Starter picks · Offline selection',items:demo.filter(m => matchesTitle(m,query))}] : []),...(addons.some(a => a.builtin && a.enabled) && !query.trim() ? [{title:'Open Cinema · Ready to play',items:openFilms}] : [])],[page,libraryItems,loading,catalogs.length,filter,query,addons]);
@@ -465,6 +491,7 @@ export default function App() {
   useEffect(()=>{if(page==='Progress')setLookupRuntimes(true);},[page]);
   useEffect(()=>{
     const controller=new AbortController();let live=true;
+    if(calendarActive){setProgressLoading(false);return;}
     const force=progressRefreshApplied.current!==progressRefresh;progressRefreshApplied.current=progressRefresh;
     const tracked=new Set<string>(JSON.parse(progressLookupKey));
     const known=new Map<string,Meta>();
@@ -480,10 +507,16 @@ export default function App() {
     return()=>{live=false;controller.abort();};
     // Metadata writes do not restart this batch; identity changes and explicit retries do.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[lookupRuntimes,addons,progressLookupKey,progressKnownKey,progressRefresh]);
+  },[lookupRuntimes,addons,progressLookupKey,progressKnownKey,progressRefresh,calendarActive]);
   const fittedLibrary=page==='Library'&&!isTelevision&&!isAndroidTV;
-  const continueItems = useMemo(() => continueWatching(history,knownTitles,fittedLibrary?knownTitles.length:20,hiddenContinue),[history,knownTitles,hiddenContinue,fittedLibrary]);
-  const continueRow = useMemo(() => query.trim() || (page==='Library'&&!fittedLibrary&&libraryStatus!=='all') ? [] : [{title:'Continue watching',key:'continue',items:page === 'Library' ? continueItems.filter(saved) : continueItems}].filter(row => row.items.length),[query,page,continueItems,saved,libraryStatus,fittedLibrary]);
+  const continueItems = useMemo(()=>{
+    const raw=continueWatching(history,knownTitles,page==='Library'?knownTitles.length:20,hiddenContinue);
+    if(page!=='Library')return raw;
+    const seen=new Set<string>(),items:Meta[]=[];
+    for(const m of raw){const item=libraryPresentation.get(progressKey(m.type,m.id)),target=item?.meta??m,k=progressKey(target.type,target.id);if(!seen.has(k)){seen.add(k);items.push(target);}}
+    return items;
+  },[history,knownTitles,hiddenContinue,page,libraryPresentation]);
+  const continueRow = useMemo(() => query.trim() || (page==='Library'&&!fittedLibrary&&(libraryStatus!=='all'||!!librarySource)) ? [] : [{title:'Continue watching',key:'continue',items:continueItems}].filter(row => row.items.length),[query,page,continueItems,libraryStatus,librarySource,fittedLibrary]);
   const watchLaterRow = useMemo(() => {
     if (query.trim() || page !== 'Discover' || !library.length) return [];
     const items = [...library].reverse().filter(meta => !continueItems.some(c => sameTitle(c,meta)) && (preferences.showWatchedInDiscover || !isFinishedProgress(cardProgress(meta))));
@@ -587,11 +620,11 @@ export default function App() {
   // The rows as shown. Top 10 keeps its ranking (the billboard's title stays in it); the spotlight title and, in
   // Popular movies, the Top 10 are not repeated in the shelves below. On Discover's browse rows a title shows once,
   // in the first row that has it near the start, while Continue watching, Watch later and Top 10 keep theirs.
-  const rowItems = useCallback((row:DiscoverRow,items = row.items) => row.key === 'top-10' ? items
-    : (row.key==='continue'&&showHero?shelfTitles(items):filtered(items)).filter(m =>
+  const rowItems = useCallback((row:DiscoverRow,items = row.items) => row.key === 'top-10' || row.key==='library' ? items
+    : (row.key==='continue'&&page==='Library'?items.filter(meta=>(filter==='All'||(meta.type!=='movie'&&libraryPresentation.get(progressKey(meta.type,meta.id))?.anime?'Anime':mediaLabel(meta))===(filter==='Movies'?'Movie':filter))&&(genre==='All genres'||meta.genres?.includes(genre))):row.key==='continue'&&showHero?shelfTitles(items):filtered(items)).filter(m =>
         (!(popularMovies && row.key === popularMovies.key && !collectionRow) || !topTenKeys.has(m.type+':'+m.id)) &&
         (!hideWatchedInDiscover || row.key === 'continue' || row.key === 'watch-later' || !isFinishedProgress(cardProgress(m)))
-      ),[filtered,popularMovies,collectionRow,topTenKeys,hideWatchedInDiscover,cardProgress,showHero,shelfTitles]);
+      ),[filtered,popularMovies,collectionRow,topTenKeys,hideWatchedInDiscover,cardProgress,showHero,shelfTitles,page,libraryPresentation,filter,genre]);
   const keepRepeats = useCallback(({row}:{row:DiscoverRow}) => row.key === 'top-10' || row.key === 'continue' || isRomanianRow(row) || page !== 'Discover' || !!query.trim() || !!collectionRow,[page,query,collectionRow]);
   const ignoreRepeats = useCallback(({row}:{row:DiscoverRow}) => row.key === 'watch-later',[]);
   const browsing=page==='Library'||page==='Discover';
@@ -620,7 +653,7 @@ export default function App() {
   const topShown = !collectionRow && shownRows.some(({row}) => row.key === 'top');
   const manageExtensions = useCallback(() => setPage('Extensions'),[]);
   const navigate = (name:string) => {
-    if(!navigating && name===page && (page==='Discover'||page==='Library') && (collectionKey||query||filter!=='All'||genre!=='All genres'||(page==='Library'&&(libraryStatus!=='all'||resumeOnly)))){resetBrowse();return;}
+    if(!navigating && name===page && (page==='Discover'||page==='Library') && (collectionKey||query||filter!=='All'||genre!=='All genres'||(page==='Library'&&(libraryStatus!=='all'||librarySource||resumeOnly)))){resetBrowse();return;}
     if (!navigating && name === page && !collectionKey && !query && !progressQuery && !liveQuery && !achievementsQuery && filter === 'All' && genre === 'All genres') {
       window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
       return;
@@ -631,7 +664,7 @@ export default function App() {
       if(page==='Library')delete visibleCounts.current.libraryGrid;
     }
     startNavigation(()=>{
-      setPage(name);setResumeOnly(false);setCollectionKey(undefined);setQuery('');setLiveQuery('');setProgressQuery('');setAchievementsQuery('');setFilter('All');setGenre('All genres');setLibraryStatus('all');
+      setPage(name);setResumeOnly(false);setCollectionKey(undefined);setQuery('');setLiveQuery('');setProgressQuery('');setAchievementsQuery('');setFilter('All');setGenre('All genres');setLibraryStatus('all');setLibrarySource('');
     });
   };
   const collection=shownRows.find(item=>item.row.key==='library')?.items??[];
@@ -644,16 +677,17 @@ export default function App() {
     onGenre:(name:string)=>{setGenre(name);window.scrollTo({top:0,behavior:'instant'});},
     cardSize:topNavigation?cardSize:undefined,onRefresh:()=>setRefresh(n=>n+1),
     library:page==='Library'?{
-      count:library.length,sort:librarySort,status:libraryStatus,
-      resumeCount:fittedLibrary?toResume.length:0,resuming,onResume:()=>{setLibraryStatus('all');setResumeOnly(!resuming);},
+      count:libraryViewItems.length,savedCount:library.length,source:librarySource,sources:sourceOptions,
+      onSource:(key:string)=>{setResumeOnly(false);setLibrarySource(key);},counts:libraryCounts,sort:librarySort,status:libraryStatus,
+      resumeCount:fittedLibrary?toResume.length:0,resuming,onResume:()=>{setLibraryStatus('all');setLibrarySource('');setResumeOnly(!resuming);},
       onSort:setLibrarySort,onStatus:(status:LibraryStatus)=>{setResumeOnly(false);setLibraryStatus(status);},onExport:exportFile,onImport:importFile,
     }:undefined,
   };
   return <PosterTitlesBelow.Provider value={preferences.showTitlesBelowPosters}><div className={`app-shell${topNavigation ? ' top-nav-layout' : ''}${billboard ? ' has-billboard' : ''}${desktop?' desktop-layout':''}`}><DesktopTitleBar/>
     <MobileNavigation page={page} onNavigate={navigate}/>
-    {desktop&&<DesktopRail count={library.length} page={page}
+    {desktop&&<DesktopRail count={libraryViewItems.length} page={page}
       onNavigate={navigate} syncLabel={syncLabel} syncState={sync.state} version={appVersion}/>}
-    {!topNavigation && <aside className="sidebar"><a className="brand" href="#" onClick={e => {e.preventDefault();setPage('Discover');}}><BrandMark/>hasimio</a><nav aria-label="Main">{[{name:'Discover',icon:Compass},{name:'Live TV',icon:Tv,short:'Live'},{name:'Library',icon:Bookmark},{name:'Progress',icon:BarChart3,short:'Stats'},{name:'Achievements',icon:Trophy,short:'Awards'},{name:'Calendar',icon:CalendarDays},{name:'Extensions',icon:Puzzle,short:'Add-ons'},{name:'Sync devices',icon:MonitorSmartphone,short:'Sync'},{name:'Settings',icon:SettingsIcon}].map(({name,icon:Icon,short}) => <button key={name} aria-label={name} className={`nav-item ${(page === name||page==='Actor'&&name==='Discover') ? 'active' : ''}`} onClick={()=>navigate(name)}><Icon size={20}/><span data-short={short}>{name}</span>{name === 'Library' && library.length > 0 && <small>{library.length}</small>}</button>)}</nav><div className="sidebar-bottom"><button className="profile-switch" aria-label="Switch profile" onClick={()=>{deviceSync.capture();requestProfilePicker();location.reload();}}><span className={"profile-avatar profile-color-"+(currentProfile()?.color??0)} aria-hidden="true">{currentProfile()?.name.slice(0,1).toUpperCase()}</span><span className="profile-switch-label">{currentProfile()?.name??"My profile"}<small>Switch profile</small></span></button><button className={`sync-status ${sync.state}`} onClick={() => setPage('Sync devices')}><i aria-hidden="true"/>{syncLabel}</button><div className="version">HASIMIO <span>v{appVersion}</span></div></div></aside>}
+    {!topNavigation && <aside className="sidebar"><a className="brand" href="#" onClick={e => {e.preventDefault();setPage('Discover');}}><BrandMark/>hasimio</a><nav aria-label="Main">{[{name:'Discover',icon:Compass},{name:'Live TV',icon:Tv,short:'Live'},{name:'Library',icon:Bookmark},{name:'Progress',icon:BarChart3,short:'Stats'},{name:'Achievements',icon:Trophy,short:'Awards'},{name:'Calendar',icon:CalendarDays},{name:'Extensions',icon:Puzzle,short:'Add-ons'},{name:'Sync devices',icon:MonitorSmartphone,short:'Sync'},{name:'Settings',icon:SettingsIcon}].map(({name,icon:Icon,short}) => <button key={name} aria-label={name} className={`nav-item ${(page === name||page==='Actor'&&name==='Discover') ? 'active' : ''}`} onClick={()=>navigate(name)}><Icon size={20}/><span data-short={short}>{name}</span>{name === 'Library' && libraryViewItems.length > 0 && <small>{libraryViewItems.length}</small>}</button>)}</nav><div className="sidebar-bottom"><button className="profile-switch" aria-label="Switch profile" onClick={()=>{deviceSync.capture();requestProfilePicker();location.reload();}}><span className={"profile-avatar profile-color-"+(currentProfile()?.color??0)} aria-hidden="true">{currentProfile()?.name.slice(0,1).toUpperCase()}</span><span className="profile-switch-label">{currentProfile()?.name??"My profile"}<small>Switch profile</small></span></button><button className={`sync-status ${sync.state}`} onClick={() => setPage('Sync devices')}><i aria-hidden="true"/>{syncLabel}</button><div className="version">HASIMIO <span>v{appVersion}</span></div></div></aside>}
     <main data-page={page} aria-busy={navigating}>{navigating&&<div className="navigation-progress" role="status" aria-label="Opening page"/>}<header ref={topbarRef} className={`topbar${billboard ? ' over-art' : ''}`}>
       {!desktop&&<a className="topbar-brand" href="#" aria-label="Hasimio home" onClick={e=>{e.preventDefault();navigate('Discover');pageScroll.current.Discover=0;window.scrollTo({top:0,behavior:'instant'});}}>
         <BrandMark/>
@@ -676,11 +710,11 @@ export default function App() {
       {/* Actors follow the best title matches; once the search settles with no such row (an actor's name, say), they lead.
           Until then they wait, so they never show first and then jump below Top results as it lands. */}
       {page==='Discover'&&query.trim()&&!topShown&&!loading&&settledQuery===query.trim()&&<ActorSearch query={query.trim()} onSelect={openActor}/>}
-      {fittedLibrary?<section className="library-workspace" aria-label="Saved titles">
-        {desktop&&library.length>0&&<div className="collection-tools">
+      {fittedLibrary?<section className="library-workspace" aria-label="Library titles">
+        {desktop&&libraryViewItems.length>0&&<div className="collection-tools">
           <div className="collection-tabs" role="group" aria-label="Watch status">
-            {([['all','All saved'],['watching','Watching'],['unstarted','Not started'],['finished','Finished']] as const).map(([id,label])=>
-              <button type="button" key={id} aria-pressed={!resuming&&libraryStatus===id} onClick={()=>browseTools.library?.onStatus(id)}>{label}</button>)}
+            {libraryStatuses.map(([id,label])=>
+              <button type="button" key={id} aria-pressed={!resuming&&libraryStatus===id} onClick={()=>browseTools.library?.onStatus(id)}>{label}<span>{libraryCounts[id]}</span></button>)}
           </div>
           {resuming?<span className="library-resuming">Last watched first</span>:
             <select aria-label="Library order" value={librarySort} onChange={event=>setLibrarySort(event.target.value as LibrarySort)}>
@@ -689,13 +723,13 @@ export default function App() {
             </select>}
         </div>}
         {libraryView.length>0?<PagedCollection items={libraryView} position={libraryPosition.current} size={cardSize} wide={resuming} captions={preferences.showTitlesBelowPosters}
-          label="titles" className="shelf-grid" viewKey={JSON.stringify([resuming,query,filter,genre,librarySort,libraryStatus])}>
+          label="titles" className="shelf-grid" viewKey={JSON.stringify([resuming,query,filter,genre,librarySort,libraryStatus,librarySource])}>
           {meta=>resuming
-            ?<WideCard key={meta.type+':'+meta.id} meta={meta} saved plays={preferences.directPlay} progress={cardProgress(meta)} still={episodeStill(meta)}
-              onClick={()=>detailRef.current?.open(meta,{rowKey:'continue',play:preferences.directPlay})} {...cardActions('continue',meta)}/>
-            :<Poster key={meta.type+':'+meta.id} meta={meta} saved hideSavedMark progress={cardProgress(meta)}
-              onClick={()=>detailRef.current?.open(meta,{rowKey:'library'})} {...cardActions('library',meta)}/>}
-        </PagedCollection>:<BrowseEmpty emptyLibrary={!library.length} failed={false} onDiscover={()=>navigate('Discover')} onReset={resetBrowse} onRetry={()=>setRefresh(n=>n+1)}/>}
+            ?<WideCard key={meta.type+':'+meta.id} meta={meta} saved={saved(meta)} plays={preferences.directPlay} progress={libraryCardProgress(meta)} still={episodeStill(meta)}
+              onClick={()=>openLibraryTitle(meta,{rowKey:'continue',play:preferences.directPlay})} {...cardActions('continue',meta)}/>
+            :<Poster key={meta.type+':'+meta.id} meta={meta} saved={saved(meta)} libraryStateLabel={projectionFor(meta)?.remoteStateLabel} kindOverride={meta.type!=='movie'&&projectionFor(meta)?.anime?'Anime':undefined} progress={libraryCardProgress(meta)}
+              onClick={()=>openLibraryTitle(meta,{rowKey:'library'})} {...cardActions('library',meta)}/>}
+        </PagedCollection>:<BrowseEmpty emptyLibrary={!libraryViewItems.length} failed={false} onDiscover={()=>navigate('Discover')} onReset={resetBrowse} onRetry={()=>setRefresh(n=>n+1)}/>}
       </section>:<ProgressiveList key={page+':'+(collectionKey??'')+':'+filter+':'+genre+':'+!!query.trim()} items={shownRows} step={3} label="Show more shelves"
         initial={!query&&!collectionKey&&filter==='All'?visibleCounts.current[page]:0}
         onExpand={count=>{if(!query&&!collectionKey&&filter==='All')visibleCounts.current[page]=count;}}>
@@ -705,20 +739,23 @@ export default function App() {
         const wrap = !!(collectionRow || (page === 'Library' && row.key !== 'continue') || query.trim());
         const wide = row.key === 'continue' && !wrap;
         const canBrowse = !collectionRow && !ranked && page === 'Discover';
-        const choose = (meta:Meta) => {detailRef.current?.open(meta,{rowKey:row.key||row.title,play:row.key==='continue'&&preferences.directPlay});};
+        const choose = (meta:Meta) => {
+          const options={rowKey:row.key||row.title,play:row.key==='continue'&&preferences.directPlay};
+          if(page==='Library')openLibraryTitle(meta,options);else detailRef.current?.open(meta,options);
+        };
         const romanian=isRomanianRow(row)?catalogs.find(c=>c.key===row.key)?.romanian:undefined;
         return <React.Fragment key={row.key || row.title}>{section && <div className="discover-section"><h2>{section.title}</h2>{section.tab && <button onClick={() => {browseTools.onFilter(section.tab!);}}>All {section.title.toLowerCase()}<ChevronRight size={16}/></button>}</div>}<MediaShelf key={romanian?romanian.scope:undefined} initialCount={row.key==='library'?visibleCounts.current.libraryGrid:undefined} onExpand={row.key==='library'?count=>{visibleCounts.current.libraryGrid=count;}:undefined} title={row.title} source={row.source===titles.manifest.name?undefined:row.source} expanded={!!collectionRow} variant={wide?'wide':ranked?'ranked':undefined} onBrowse={canBrowse?()=>{collectionScroll.current=window.scrollY;setCollectionKey(row.key||row.title);window.scrollTo({top:0,behavior:'instant'});}:undefined} onBack={collectionRow?()=>{setCollectionKey(undefined);requestAnimationFrame(()=>window.scrollTo({top:collectionScroll.current,behavior:'instant'}));}:undefined} backLabel={page==='Library'?'Back to Library':'Back to Discover'} wrap={wrap} hasMore={row.hasMore&&!catalogsStale} availabilityMode={!!romanian}
           initialScan={!!romanian&&!catalogsStale&&romanian.checked===0}
           emptyMessage={romanian?!romanian.hasProviders?'No series sources enabled. Enable a series extension to check availability.':romanian.checked===0?(row.hasMore?'Checking which titles have sources.':'No titles currently available.'):romanian.unknown?(row.hasMore?'No sources found yet; some checks were unavailable.':'No sources found. Some checks were unavailable; refresh to try again.'):row.hasMore?'No sources found yet.':'No sources found for the titles checked. Try refreshing later.':undefined}
           onMore={async signal=>{const catalog=catalogs.find(c=>c.key===row.key);return catalog?!!await more(catalog,signal):false;}}>
           {items.map((meta,index) => wide
-            ? <WideCard plays={preferences.directPlay} key={meta.type+':'+meta.id} meta={meta} saved={saved(meta)} progress={cardProgress(meta)} still={episodeStill(meta)} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>
-            : <Poster key={meta.type+':'+meta.id} rank={ranked ? index+1 : undefined} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} hideSavedMark={row.key === 'library' || row.key === 'watch-later'} keepCaption={row.key === 'continue'} plays={row.key === 'continue' && preferences.directPlay} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>)}
+            ? <WideCard plays={preferences.directPlay} key={meta.type+':'+meta.id} meta={meta} saved={saved(meta)} progress={page==='Library'?libraryCardProgress(meta):cardProgress(meta)} still={episodeStill(meta)} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>
+            : <Poster key={meta.type+':'+meta.id} rank={ranked ? index+1 : undefined} libraryStateLabel={row.key==='library'?projectionFor(meta)?.remoteStateLabel:undefined} kindOverride={row.key==='library'&&meta.type!=='movie'&&projectionFor(meta)?.anime?'Anime':undefined} progress={page==='Library'?libraryCardProgress(meta):cardProgress(meta)} meta={meta} saved={saved(meta)} hideSavedMark={row.key === 'watch-later'} keepCaption={row.key === 'continue'} plays={row.key === 'continue' && preferences.directPlay} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>)}
         </MediaShelf>{row.key === 'top' && page === 'Discover' && !collectionRow && <ActorSearch query={query.trim()} onSelect={openActor}/>}</React.Fragment>;
       }}
       </ProgressiveList>}
       {!fittedLibrary&&(page==='Library'||!loading)&&!shownRows.length&&!(showHero&&featured)&&<BrowseEmpty
-        emptyLibrary={page==='Library'&&!library.length} failed={page==='Discover'&&!!catalogError}
+        emptyLibrary={page==='Library'&&!libraryViewItems.length} failed={page==='Discover'&&!!catalogError}
         onDiscover={()=>navigate('Discover')} onReset={resetBrowse} onRetry={()=>setRefresh(n=>n+1)}/>}
       </>}
       {page==='Actor'&&actor&&<ActorTitles person={actor} saved={saved} progressOf={cardProgress} onOpen={openTitle} onToggleSave={toggleSave} onToggleWatched={toggleCardWatched} onBack={()=>setPage('Discover')}/>}
@@ -728,7 +765,7 @@ export default function App() {
       {page === 'Sync devices' && <SyncDevices/>}
       {page === 'Progress' && <Progress onImported={(items,message)=>{setProgressMetadata(previous=>[...previous,...items.map(englishMeta).filter(item=>!previous.some(meta=>meta.id===item.id&&meta.type===item.type))]);notify(message);}} searchQuery={progressQuery} onSearchChange={setProgressQuery} loading={progressLoading} onRefresh={()=>setProgressRefresh(value=>value+1)} history={history} titles={knownTitles} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}
       {page === 'Achievements' && <Achievements initialCount={visibleCounts.current.Achievements} onExpand={count=>{visibleCounts.current.Achievements=count;}} history={history} titles={knownTitles} onOpen={openTitle} onToggleWatched={toggleCardWatched} searchQuery={achievementsQuery} onSearchChange={setAchievementsQuery}/>}
-      {page === 'Calendar' && <Calendar library={library} syncing={calendarLoading} onRefresh={refreshCalendar} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}
+      {page === 'Calendar' && <Calendar items={libraryViewItems} addons={addons} tick={clockTick} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}
       </React.Suspense>
       {page === 'Extensions' && <><div className="section-intro"><h1>Extensions</h1><span className="count-label">{addons.filter(a => a.enabled).length} of {addons.length} active</span></div>{isWebOS&&<TVStoragePanel/>}{[['Catalogs & metadata',addons.filter(a=>a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const,['Playback sources',addons.filter(a=>!a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const].filter(([,items])=>items.length).map(([groupTitle,items])=><section className="extension-group" key={groupTitle}><h2 className="extension-group-heading">{groupTitle}</h2><div className="extension-list">{items.map(addon => {const logo=safeHttp(addon.manifest.logo);return <article className="extension-item" key={addon.manifest.id}><div className={`extension-logo ${addon.builtin ? 'orange' : ''}`}>{addon.builtin?<Film size={25}/>:<Puzzle size={25}/>}{logo&&<img key={logo} src={logo} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>}</div><div className="extension-info"><h3>{addon.manifest.name}<span>v{addon.manifest.version}</span></h3><p>{addon.manifest.description}</p><div className="resource-tags">{addon.manifest.resources.map(r => typeof r === 'string' ? r : r.name).map(r => <span key={r}>{r==='catalog'?'Catalogs':r==='meta'?'Details':r==='stream'?'Streams':r==='subtitles'?'Subtitles':r}</span>)}</div></div><div className="extension-controls"><span className="extension-state" aria-hidden="true">{addon.enabled?'Enabled':'Disabled'}</span><button role="switch" aria-checked={addon.enabled} aria-label={`Enable ${addon.manifest.name}`} className={`switch ${addon.enabled ? 'on' : ''}`} onClick={() => setAddons(previous => previous.map(a => a.manifest.id === addon.manifest.id ? {...a,enabled:!a.enabled} : a))}><span/></button>{!addon.builtin && <button className="icon-button" aria-label={`Remove ${addon.manifest.name}`} onClick={() => removeAddon(addon)}><Trash2 size={17}/></button>}</div></article>;})}</div></section>)}<section className="install-panel"><div className="extension-intro-icon"><Puzzle size={28}/></div><div><h3>Add an extension</h3><p>Paste a Stremio-compatible manifest URL. Only install sources you trust. They receive your catalog and playback requests.</p><form className="install-form" onSubmit={e => {e.preventDefault();install();}}><input type="url" required aria-label="Extension manifest URL" placeholder="https://your-extension.com/manifest.json" value={installUrl} onChange={e => setInstallUrl(e.target.value)}/><button className="button primary" disabled={installing}>{installing ? <LoaderCircle className="spin" size={17}/> : <Plus size={17}/>} Install extension</button></form>{installError && <p className="error" role="alert">{installError} The source must allow browser requests (CORS).</p>}</div></section>{!addons.some(a => a.manifest.id === titles.manifest.id) && <section className="recommended-extension"><div><h3>Hasimio Titles</h3><p>Hasimio’s own movie and series catalogs, built locally from IMDb’s public datasets, with Wikipedia movie posters and TVmaze series artwork and air dates.</p><a href="https://developer.imdb.com/non-commercial-datasets/" target="_blank" rel="noreferrer">About the IMDb datasets <ExternalLink size={13}/></a></div><button className="button secondary" onClick={() => setAddons(previous => replaceCinemeta(previous))}><Plus size={17}/> Add Hasimio Titles</button></section>}<p className="extension-footnote">Extensions connect to external services. Availability, content, and stream quality are managed by each provider. The Pirate Bay, YTS, EZTV, TorrentDownloads, TorrentClaw, and Torrentio use Hasimio’s local torrent service. Playback depends on available peers and browser codec support; closing the player stops the torrent and clears temporary data.</p></>}
     </div></main>

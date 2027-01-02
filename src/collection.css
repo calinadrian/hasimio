@@ -125,3 +125,8 @@
   .app-shell>main>.page-content:has(.library-workspace,.progress-page){gap:7px;padding-block:4px 8px}
   .library-workspace,.progress-page,#progress-view,.paged-collection{gap:8px}
 }
+
+/* Keep every library filter reachable alongside sorting at compact desktop widths. */
+.library-workspace .collection-tabs{min-width:0;overflow-x:auto;gap:clamp(10px,1vw,18px);scroll-padding:4px}
+.library-workspace .collection-tabs button,.library-workspace .collection-tools select{flex:none}
+@media(max-width:1100px){.library-count-detail{display:none}}
