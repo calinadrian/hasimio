@@ -1,5 +1,5 @@
 import {englishMeta} from './english-meta';
-import {isWebOS} from './webos/platform';
+import {isWebOS,isTizenStandalone,standaloneAddonAvailable} from './webos/platform';
 import {stremioSources,stremioManifests} from '../shared/stremio-sources.mjs';
 import {kitsuCatalog,kitsuSeries} from '../shared/kitsu.mjs';
 import {groupAnimeSeries,imdbAnimeMatch} from './anime-series';
@@ -14,7 +14,7 @@ import { type Addon, type Meta, type Manifest, cinemetaUrl, kitsuUrl, titlesUrl,
 // Cinemeta stays recognised so existing installations migrate, and it can still be installed manually.
 const searchAndSkip = [{name:'search'},{name:'skip'}];
 export const cinemeta: Addon = {url:cinemetaUrl,enabled:true,manifest:{id:'com.linvo.cinemeta',name:'Cinemeta',version:'3.0.14',description:'Movie and series catalogs, artwork, descriptions, and episode release dates.',types:['movie','series'],idPrefixes:['tt'],resources:['catalog','meta'],catalogs:[{id:'top',type:'movie',name:'Popular movies',extra:searchAndSkip},{id:'top',type:'series',name:'Popular series',extra:searchAndSkip},{id:'imdbRating',type:'movie',name:'Top-rated movies',extra:[{name:'skip'}]},{id:'imdbRating',type:'series',name:'Top-rated series',extra:[{name:'skip'}]}]}};
-export const titles: Addon = {url:titlesUrl,enabled:true,manifest:{id:'org.hasimio.titles',name:'Hasimio Titles',version:titleCatalogsVersion,description:isWebOS?'Online movie and series catalogs. No IMDb database is downloaded to the TV.':'Hasimio’s own movie and series index, built locally from IMDb’s public datasets. Wikipedia adds movie posters; TVmaze adds series artwork and episode air dates.',types:['movie','series'],idPrefixes:['tt'],resources:['catalog','meta'],catalogs:titleCatalogs}};
+export const titles: Addon = {url:titlesUrl,enabled:true,manifest:{id:'org.hasimio.titles',name:'Hasimio Titles',version:titleCatalogsVersion,description:isWebOS?'Online movie and series catalogs. No IMDb database is downloaded to the TV.':'Hasimio’s own movie and series index, built locally from IMDb’s public datasets. Wikipedia adds movie posters; TVmaze adds series artwork and episode air dates.',types:['movie','series'],idPrefixes:['tt'],resources:['catalog','meta'],catalogs:isTizenStandalone?titleCatalogs.filter(row=>['popular','new','romanian','top-rated'].includes(row.id)||!!titleCategory(row.type,row.id)?.genres?.length):titleCatalogs}};
 // Runs once: Cinemeta becomes Hasimio Titles, keeping its enabled state. Installations without either receive Hasimio Titles.
 export function replaceCinemeta(existing:Addon[]) {
   const replaced = existing.map(a => a.url === cinemetaUrl ? {...titles,enabled:a.enabled} : a).filter((a,index,all) => all.findIndex(other => other.manifest.id === a.manifest.id) === index);
@@ -85,7 +85,7 @@ export function removeBundledTitle(existing:Meta[]) {
 }
 export type CatalogRow = {key:string;title:string;source:string;items:Meta[];addon:Addon;catalog:Manifest['catalogs'][number];skip:number;hasMore:boolean;romanian?:import('./romanian-availability').RomanianState};
 export function catalogSelection(addons: Addon[], query: string, filter: string) {
-  return addons.filter(a => a.enabled && !a.builtin && Array.isArray(a.manifest.catalogs)).flatMap(addon => addon.manifest.catalogs.filter(c => {
+  return addons.filter(a => standaloneAddonAvailable(a.url) && a.enabled && !a.builtin && Array.isArray(a.manifest.catalogs)).flatMap(addon => addon.manifest.catalogs.filter(c => {
     if (!validCatalog(c)) return false;
     const anime = c.type === 'anime' || addon.manifest.id === kitsu.manifest.id;
     if (filter === 'Anime' && !anime) return false;
@@ -265,3 +265,4 @@ export async function loadMetadataQueue(metas:Meta[],addons:Addon[],signal:Abort
   }
   await Promise.all(Array.from({length:Math.min(workers,queue.length)},worker));
 }
+

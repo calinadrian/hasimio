@@ -1,6 +1,9 @@
 import {storedJson,unpackText} from './compact-json';
+import {isTizenStandalone} from './webos/platform';
 export type Profile={id:string;name:string;color:number;createdAt:number};
 const registryKey='hasimio:profiles:v1';
+// Older Samsung builds used this device-wide account key before scoped profiles existed.
+export const deviceDebridStorageKey='hasimio:debrid';
 export const profileLimit=8;
 let active:Profile|undefined;
 let storageListenerAttached=false;
@@ -39,7 +42,7 @@ export function removeProfile(id:string){
   const list=readProfiles(true);if(list.length<=1)throw Error('Keep at least one profile.');if(active)throw Error('Open the profile picker before removing a profile.');
   if(!list.some(profile=>profile.id===id))throw Error('This profile is no longer available.');
   const prefix='hasimio:profile:'+id+':',keys:string[]=[];
-  for(let index=0;index<localStorage.length;index++){const key=localStorage.key(index);if(key&&(id==='default'?key.startsWith('hasimio:')&&key!==registryKey&&!key.startsWith('hasimio:profile:'):key.startsWith(prefix)))keys.push(key);}
+  for(let index=0;index<localStorage.length;index++){const key=localStorage.key(index);if(key&&(id==='default'?key.startsWith('hasimio:')&&key!==registryKey&&(!isTizenStandalone||key!==deviceDebridStorageKey)&&!key.startsWith('hasimio:profile:'):key.startsWith(prefix)))keys.push(key);}
   // Commit the profile list before clearing data. Another open tab must stop
   // syncing before the missing library can look like an intentional deletion.
   save(list.filter(profile=>profile.id!==id));

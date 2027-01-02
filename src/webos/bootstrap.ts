@@ -2,13 +2,24 @@ import 'core-js/actual/object/has-own';
 import 'core-js/actual/array/at';
 import 'core-js/actual/string/replace-all';
 import 'core-js/actual/promise/any';
+import 'core-js/actual/promise/all-settled';
+import 'core-js/actual/array/flat';
+import 'core-js/actual/array/flat-map';
+import 'core-js/actual/object/from-entries';
+import 'core-js/actual/string/match-all';
+import 'core-js/actual/global-this';
 import dialogPolyfill from 'dialog-polyfill';
 import 'dialog-polyfill/dist/dialog-polyfill.css';
-import {bridge} from './platform';
+import {bridge,isTizen,isTizenStandalone} from './platform';
+import {standaloneFetch} from './standalone-network';
 import {startTelemetry} from './telemetry';
 import {disposableProfileKeys,logicalStorageKey} from '../profile-storage';
-import {pickTarget,type Direction} from './spatial';
+import {pickTarget,pickSettingsRow,type Direction} from './spatial';
+import {focusSamsungRemote} from './remote-focus';
 import './tv.css';
+import './ui-size.css';
+import './full-audit-visual.css';
+import {initializeTvUiSize} from './ui-size';
 import {installAbortSignalCompatibility} from '../abort-signal-compat';
 
 // Vite handles syntax for Chromium 79. These newer web APIs need runtime
@@ -25,8 +36,9 @@ if(!crypto.randomUUID)crypto.randomUUID=()=>{
 const keepAlive=bridge();
 if(keepAlive){keepAlive.onservicecallback=()=>{};keepAlive.call('luna://app.hasimio.tv.service/start',JSON.stringify({subscribe:true}));}
 const nativeFetch=window.fetch.bind(window);
-startTelemetry(nativeFetch);
-window.fetch=(input,options)=>{
+if(!isTizenStandalone)startTelemetry(nativeFetch);
+if(isTizenStandalone){window.fetch=standaloneFetch(nativeFetch);const tv=(window as any).tizen;for(const key of ['MediaPlay','MediaPause','MediaPlayPause','MediaStop','MediaFastForward','MediaRewind'])try{tv?.tvinputdevice?.registerKey(key);}catch{}}
+else window.fetch=(input,options)=>{
   const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);
   // Extension HTTP APIs go through the TV service, avoiding browser CORS and
   // old browser certificate stores. Video/image resources remain native URLs.
@@ -44,6 +56,7 @@ registerDialogs(document);
 new MutationObserver(entries=>entries.forEach(entry=>entry.addedNodes.forEach(node=>{if(node instanceof HTMLElement){if(node.tagName==='DIALOG')dialogPolyfill.registerDialog(node as HTMLDialogElement);registerDialogs(node);}}))).observe(document.documentElement,{childList:true,subtree:true});
 
 document.documentElement.classList.add('hasimio-tv');
+initializeTvUiSize();
 // Chromium 79 (webOS 6) ignores `gap` on flex containers. The TV build emits
 // margin fallbacks scoped to this class; newer TVs keep native flex gap.
 (function detectFlexGap(){
@@ -90,7 +103,7 @@ if(document.documentElement.classList.contains('no-flex-gap')){
 // Explicit pagination prevents a long session accumulating an unlimited DOM.
 const focusable='button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]';
 function scope(){return document.querySelector<HTMLElement>('.tv-select')??document.querySelector<HTMLElement>('.cinema-menu')??document.querySelector<HTMLElement>('.cinema-player')??document.querySelector<HTMLDialogElement>('dialog[open]')??document;}
-function candidates(){return Array.from(scope().querySelectorAll<HTMLElement>(focusable)).filter(element=>element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden'&&!element.closest('[hidden],[aria-hidden="true"]'));}
+function candidates(root:ParentNode=scope()){return Array.from(root.querySelectorAll<HTMLElement>(focusable)).filter(element=>element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden'&&!element.closest('[hidden],[aria-hidden="true"]'));}
 const editing='input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),textarea,select';
 let previousControl:HTMLElement|undefined;
 let keyboardVisible=false;
@@ -100,9 +113,17 @@ document.addEventListener('keyboardStateChange',event=>{
   keyboardVisible=Boolean((event as CustomEvent<{visibility:boolean}>).detail?.visibility);
 });
 let lastFocus:{x:number;y:number}|undefined;
+let lastSettingsControl:HTMLElement|undefined,lastDirectControl:HTMLElement|undefined;
+let lastModalAction:HTMLElement|undefined,lastModalToolbar:HTMLElement|undefined;
 document.addEventListener('focusin',event=>{
   const element=event.target;
   if(element instanceof HTMLElement){const r=element.getBoundingClientRect();lastFocus={x:r.left+r.width/2,y:r.top+r.height/2};}
+  if(element instanceof HTMLElement&&element.closest('.app-settings'))lastSettingsControl=element;
+  if(element instanceof HTMLElement&&element.closest('.samsung-standalone'))lastDirectControl=element;
+  if(element instanceof HTMLElement&&element.closest('.detail-dialog[open]:not(.playback-dialog):not(.source-sheet-dialog)')){
+    if(element.closest('.detail-actions'))lastModalAction=element;
+    if(element.closest('.dialog-bar'))lastModalToolbar=element;
+  }
   if(element instanceof HTMLElement&&!element.matches(editing))previousControl=element;
   // webOS opens its keyboard whenever a text field gains focus. Arriving on a
   // field with the remote only highlights it: it stays read-only (no
@@ -184,6 +205,56 @@ document.addEventListener('mousedown',event=>{
   if(select&&!select.multiple&&!select.disabled){event.preventDefault();select.focus({preventScroll:true});openSelect(select);}
 },true);
 
+
+/** A Samsung rail is a single vertical list. A horizontal shelf is a single
+ * row of mounted buttons. These moves do not need to query all the posters,
+ * settings, filters and dialogs beneath the current focus. */
+function samsungLocalArrow(active:HTMLElement,direction:Direction):boolean{
+  if(!isTizenStandalone||!active||scope()!==document)return false;
+  const vertical=direction==='ArrowUp'||direction==='ArrowDown';
+  const move=(target:HTMLElement)=>{focusSamsungRemote(target);reveal(target);};
+  const rail=active.closest<HTMLElement>('.sidebar');
+  if(rail&&vertical){
+    const controls=candidates(rail),index=controls.indexOf(active);
+    if(index<0)return false;
+    const target=controls[index+(direction==='ArrowDown'?1:-1)];
+    if(target)move(target);
+    // At either end keep the focused rail control and don't scroll the
+    // underlying page; OK still activates that exact focused navigation item.
+    return true;
+  }
+  if(!active.matches('.poster-card'))return false;
+  const row=active.closest<HTMLElement>('.poster-row:not(.wrap)');
+  if(!row)return false;
+  const cards=Array.from(row.querySelectorAll<HTMLButtonElement>('.poster-card'));
+  const index=cards.indexOf(active as HTMLButtonElement);
+  if(index<0)return false;
+  if(!vertical){
+    const next=cards[index+(direction==='ArrowRight'?1:-1)];
+    if(next&&!next.disabled){move(next);return true;}
+    if(direction==='ArrowRight'){active.dispatchEvent(new CustomEvent('hasimio:edge',{bubbles:true,detail:direction}));return true;}
+    // First card's Left can still cross into the rail via spatial navigation.
+    return false;
+  }
+  // Discover's horizontal shelves are ordered row-by-row. Restrict geometry
+  // to the adjacent real shelf; absent/empty/wrapped rows fall through to the
+  // original spatial graph, and Up from the top row can still reach controls.
+  const discover=row.closest('main[data-page="Discover"]');
+  if(!discover)return false;
+  const rows=Array.from(discover.querySelectorAll<HTMLElement>('.media-shelf .poster-row:not(.wrap)'));
+  const current=rows.indexOf(row),delta=direction==='ArrowDown'?1:-1;
+  if(current<0)return false;
+  const origin=active.getBoundingClientRect();
+  for(let i=current+delta;i>=0&&i<rows.length;i+=delta){
+    const neighbors=candidates(rows[i]).filter(el=>el.matches('.poster-card'));
+    if(!neighbors.length)continue;
+    const next=pickTarget(origin,direction,neighbors.map(item=>({item,box:item.getBoundingClientRect()})));
+    if(next){move(next);return true;}
+    break;
+  }
+  return false;
+}
+
 document.addEventListener('keydown',event=>{
   // Leave native keyboard navigation to webOS while it is actually visible.
   if(keyboardVisible)return;
@@ -196,7 +267,7 @@ document.addEventListener('keydown',event=>{
     if(editorInput.closest('.search')){openSearchKeyboard();return;}
     startTyping(editorInput);return;
   }
-  const back=event.key==='Escape'||event.key==='GoBack'||event.keyCode===461;
+  const back=event.key==='Escape'||event.key==='GoBack'||event.keyCode===461||(isTizen&&event.keyCode===10009);
   if(back){
     if(document.querySelector('.tv-select')){event.preventDefault();event.stopImmediatePropagation();closeSelect();return;}
     const active=document.activeElement;
@@ -225,6 +296,10 @@ document.addEventListener('keydown',event=>{
     if(shelfBack){event.preventDefault();event.stopImmediatePropagation();shelfBack.click();return;}
     const profileBack=document.querySelector<HTMLButtonElement>('.profile-back');
     if(profileBack){event.preventDefault();event.stopImmediatePropagation();profileBack.click();return;}
+    // The Manage profiles view is one step within the profile picker.
+    // Back there means Done, not exiting the whole Samsung application.
+    const profileDone=isTizenStandalone?document.querySelector<HTMLButtonElement>('.profiles-screen .profile-manage[data-profile-managing]'):null;
+    if(profileDone){event.preventDefault();event.stopImmediatePropagation();profileDone.click();return;}
     // Down in Discover's rows, Back first returns to the top, as on Netflix; at the top it exits.
     if(document.querySelector('nav button.active')?.textContent?.includes('Discover')&&window.scrollY>40){
       event.preventDefault();event.stopImmediatePropagation();
@@ -232,9 +307,10 @@ document.addEventListener('keydown',event=>{
       const top=document.querySelector<HTMLElement>('.hero.tv-spotlight .button.primary')??candidates().find(element=>element.matches('.poster-card'));
       top?.focus({preventScroll:true});return;
     }
-    const home=Array.from(document.querySelectorAll<HTMLButtonElement>('nav button')).find(button=>button.textContent?.includes('Discover'));
+    const home=isTizenStandalone?document.querySelector<HTMLButtonElement>('.sidebar nav button[aria-label="Discover"]'):Array.from(document.querySelectorAll<HTMLButtonElement>('nav button')).find(button=>button.textContent?.includes('Discover'));
     if(home&&!home.classList.contains('active')){event.preventDefault();event.stopImmediatePropagation();home.click();home.focus();return;}
-    // At the root, let webOS handle Back and exit normally.
+    // Samsung uses its packaged shell to exit. LG handles Back normally.
+    if(isTizen){event.preventDefault();event.stopImmediatePropagation();if(isTizenStandalone){try{(window as any).tizen?.application?.getCurrentApplication().exit();}catch{}}else window.parent.postMessage({kind:'hasimio:exit'},'*');}
     return;
   }
   // OK on the remote sends Enter, which does not toggle checkboxes in Chromium.
@@ -248,6 +324,7 @@ document.addEventListener('keydown',event=>{
   // otherwise swallow every arrow (or silently change value) as well.
   if(active?.matches('input[type="range"]')&&(event.key==='ArrowLeft'||event.key==='ArrowRight'))return;
   if(active?.matches('textarea')&&!editorInput)return;
+  if(samsungLocalArrow(active,event.key as Direction)){event.preventDefault();event.stopImmediatePropagation();return;}
   const list=candidates();
   if(!list.length)return;
   event.preventDefault();event.stopImmediatePropagation();
@@ -261,6 +338,74 @@ document.addEventListener('keydown',event=>{
     const last=lastFocus;
     const resume=last?list.reduce<{element?:HTMLElement;distance:number}>((best,element)=>{const r=element.getBoundingClientRect(),d=Math.hypot(r.left+r.width/2-last.x,r.top+r.height/2-last.y);return d<best.distance?{element,distance:d}:best;},{distance:Infinity}).element:undefined;
     (resume??list[0]).focus();return;
+  }
+  // Settings and Direct playback are continuous TV forms. Prioritize the
+  // adjacent visual row regardless of horizontal offset, and never let Up
+  // skip a row or unexpectedly leave the form for the browsing header.
+  const settings=isTizenStandalone&&scope()===document?document.querySelector<HTMLElement>('main[data-page="Settings"] .app-settings,main[data-page="Live TV"] .samsung-standalone'):null;
+  if(settings){
+    const controls=list.filter(el=>settings.contains(el));
+    if(controls.length&&((active.closest('.sidebar')&&event.key==='ArrowRight')||(active.closest('.topbar')&&event.key==='ArrowDown'))){
+      const previous=settings.matches('.samsung-standalone')?lastDirectControl:lastSettingsControl;
+      const first=previous&&controls.includes(previous)?previous:controls[0];
+      first.focus({preventScroll:true});reveal(first);return;
+    }
+    if(settings.contains(active)&&(event.key==='ArrowUp'||event.key==='ArrowDown')){
+      const next=pickSettingsRow(active.getBoundingClientRect(),event.key,controls.filter(el=>el!==active).map(el=>({item:el,box:el.getBoundingClientRect()})));
+      if(next){next.focus({preventScroll:true});reveal(next);}
+      else if(event.key==='ArrowUp'){window.scrollTo(0,0);}
+      else{window.scrollTo(0,document.documentElement.scrollHeight);}
+      return;
+    }
+  }
+  // The compact title toolbar is a separate visual row. Bridge that row and
+  // the primary action strip explicitly, so the chevrons/Close never trap
+  // the remote just because their boxes are higher than Watch later/Sources.
+  const titleModal=isTizenStandalone?active.closest<HTMLDialogElement>('.detail-dialog[open]:not(.playback-dialog):not(.source-sheet-dialog)'):null;
+  if(titleModal){
+    const toolbar=list.filter(el=>titleModal.contains(el)&&!!el.closest('.dialog-bar'));
+    const actions=list.filter(el=>titleModal.contains(el)&&!!el.closest('.detail-actions'));
+    if(toolbar.length&&actions.length){
+      const ti=toolbar.indexOf(active),ai=actions.indexOf(active);let target:HTMLElement|undefined;
+      // The Samsung synopsis now sits between the header and action strip.
+      // Keep its More/Less control in the same remote graph, when present.
+      const synopsis=list.find(el=>titleModal.contains(el)&&el.matches('.description-toggle'));
+      const priorAction=lastModalAction&&actions.includes(lastModalAction)?lastModalAction:actions[actions.length-1];
+      const priorToolbar=lastModalToolbar&&toolbar.includes(lastModalToolbar)?lastModalToolbar:toolbar[0];
+      if(ti>=0){
+        if(event.key==='ArrowLeft')target=toolbar[ti-1]??actions[actions.length-1];
+        else if(event.key==='ArrowRight')target=toolbar[ti+1];
+        else if(event.key==='ArrowDown')target=synopsis??priorAction;
+        if(event.key==='ArrowLeft'||event.key==='ArrowRight'||event.key==='ArrowDown'||event.key==='ArrowUp'){
+          if(target){target.focus({preventScroll:true});reveal(target);}return;
+        }
+      }else if(ai>=0){
+        if(event.key==='ArrowLeft')target=actions[ai-1];
+        else if(event.key==='ArrowRight')target=actions[ai+1]??toolbar[0];
+        else if(event.key==='ArrowUp')target=synopsis??priorToolbar;
+        if(event.key==='ArrowLeft'||event.key==='ArrowRight'||event.key==='ArrowUp'){
+          if(target){target.focus({preventScroll:true});reveal(target);}return;
+        }
+      }else if(active===synopsis&&(event.key==='ArrowUp'||event.key==='ArrowDown')){
+        target=event.key==='ArrowUp'?priorToolbar:priorAction;
+        target.focus({preventScroll:true});reveal(target);return;
+      }
+    }
+  }
+  // Samsung episodes are a vertical list with a local action under the
+  // selected episode. OK selects the episode, not playback or watched state;
+  // Down reaches that episode's own action and Up returns to the row.
+  const epRow=isTizenStandalone?active.closest<HTMLElement>('.tv-episode-row'):null;
+  if(epRow&&(event.key==='ArrowUp'||event.key==='ArrowDown')){
+    const down=event.key==='ArrowDown',select=epRow.querySelector<HTMLElement>('.episode-select:not(:disabled)'),watch=epRow.querySelector<HTMLElement>('.tv-episode-watch:not(:disabled)');
+    let next:HTMLElement|undefined;
+    if(active===select&&down&&watch)next=watch;
+    else if(active===watch&&!down&&select)next=select;
+    else if(active===select||active===watch){
+      const rows=Array.from(epRow.parentElement?.querySelectorAll<HTMLElement>('.tv-episode-row')??[]);
+      for(let i=rows.indexOf(epRow)+(down?1:-1);i>=0&&i<rows.length;i+=down?1:-1){const candidate=rows[i].querySelector<HTMLElement>('.episode-select:not(:disabled)');if(candidate){next=candidate;break;}}
+    }
+    if(next&&list.includes(next)){next.focus({preventScroll:true});reveal(next);return;}
   }
   // Within a row, Left/Right step to the neighbouring poster even when it has
   // slid out of view (rows keep focus at their left edge); only the first
@@ -313,13 +458,68 @@ document.addEventListener('keydown',event=>{
     const current=document.querySelector<HTMLElement>('.sidebar .nav-item.active');
     if(current&&list.includes(current))target=current;
   }
-  target?.focus();if(target)reveal(target);
+  if(target){if(isTizenStandalone)focusSamsungRemote(target);else target.focus();reveal(target);}
 },true);
 // Brings a remote-focused control into view. On the Discover home the
 // spotlight (Hero.tsx) stays pinned at the top: a focused poster's shelf sits
 // right beneath it, as on Netflix, and its buttons return the page to the top.
 function reveal(target:HTMLElement){
+  if(isTizenStandalone){
+    const rail=target.closest<HTMLElement>('.sidebar');
+    if(rail){
+      // A focused fixed rail must never scroll or reflow the Discover canvas.
+      // No implicit browser scroll plus a second scrollIntoView: only adjust
+      // the rail when the control itself is outside its padded viewport.
+      const item=target.getBoundingClientRect(),box=rail.getBoundingClientRect();
+      const padding=Math.ceil((parseFloat(document.documentElement.style.fontSize)||16)*.5);
+      if(item.top<box.top+padding)rail.scrollTop+=item.top-box.top-padding;
+      else if(item.bottom>box.bottom-padding)rail.scrollTop+=item.bottom-box.bottom+padding;
+      return;
+    }
+    const row=target.matches('.poster-card')?target.closest<HTMLElement>('.poster-row:not(.wrap)'):null;
+    const first=row?.querySelector<HTMLElement>('.poster-card');
+    const spotlight=document.querySelector<HTMLElement>('.hero.tv-spotlight');
+    if(row&&first&&spotlight&&!target.closest('dialog')){
+      const left=Math.max(0,Math.min(row.scrollWidth-row.clientWidth,target.offsetLeft-first.offsetLeft));
+      const shelf=target.closest<HTMLElement>('.media-shelf')??target;
+      const scroll=shelf.getBoundingClientRect().top-spotlight.offsetHeight-8;
+      // Read both axes before writing either one. Horizontal movement does
+      // not affect the vertical shelf/spotlight geometry.
+      if(Math.abs(row.scrollLeft-left)>1)row.scrollLeft=left;
+      if(Math.abs(scroll)>1)window.scrollBy(0,scroll);
+      return;
+    }
+  }
   target.scrollIntoView({block:'nearest',inline:'nearest'});
+
+  if(isTizenStandalone&&target.closest('main[data-page="Settings"] .app-settings,main[data-page="Live TV"] .samsung-standalone')&&!target.closest('dialog')){
+    const card=target.closest<HTMLElement>('.settings-card');
+    const viewport=window.innerHeight,gap=12;
+    // Show the heading and each complete card when it fits. On longer cards,
+    // keep the focused control fully visible and reveal the heading as the
+    // remote reaches the first row. The browsing header is absent here.
+    const rect=target.getBoundingClientRect(),cardRect=card?.getBoundingClientRect();
+    if(cardRect&&cardRect.height<=viewport-gap*2){
+      if(cardRect.top<gap)window.scrollBy(0,cardRect.top-gap);
+      else if(cardRect.bottom>viewport-gap)window.scrollBy(0,cardRect.bottom-(viewport-gap));
+    }else{
+      const first=card&&Array.from(card.querySelectorAll<HTMLElement>(focusable)).filter(el=>el.getClientRects().length).reduce<number>((top,el)=>Math.min(top,el.getBoundingClientRect().top),Infinity);
+      const headingTop=cardRect&&first!==null&&first!==undefined&&rect.top<=first+4?cardRect.top:rect.top;
+      if(headingTop<gap)window.scrollBy(0,headingTop-gap);
+      else if(rect.bottom>viewport-gap)window.scrollBy(0,rect.bottom-(viewport-gap));
+    }
+    return;
+  }
+  if(isTizenStandalone){
+    const modal=target.closest<HTMLDialogElement>('.detail-dialog[open]:not(.playback-dialog)');
+    if(modal&&!target.closest('.dialog-bar')){
+      const r=target.getBoundingClientRect(),box=modal.getBoundingClientRect(),bar=modal.querySelector('.dialog-bar')?.getBoundingClientRect();
+      const padding=Math.ceil(parseFloat(getComputedStyle(document.documentElement).fontSize)*.5);
+      const top=Math.max(box.top,bar?.bottom??box.top)+padding,bottom=box.bottom-padding;
+      if(r.top<top)modal.scrollTop+=r.top-top;else if(r.bottom>bottom)modal.scrollTop+=r.bottom-bottom;
+      return;
+    }
+  }
   // Rows keep the focused poster at their left edge and slide beneath it, as
   // on Netflix; each row stays where it was left, so Up/Down return to it.
   const row=target.matches('.poster-card')?target.closest<HTMLElement>('.poster-row:not(.wrap)'):null;
@@ -334,8 +534,13 @@ function reveal(target:HTMLElement){
 }
 // keepalive fetches fail on this browser. Send a beacon, which can still leave
 // while the app closes, and an ordinary request too; stopping twice is harmless.
-const stop=()=>{try{navigator.sendBeacon?.('/api/webos/stop');}catch{/* Beacons unavailable. */}void nativeFetch('/api/webos/stop',{method:'POST'}).catch(()=>{});};
+const stop=()=>{if(isTizenStandalone)return;try{navigator.sendBeacon?.('/api/webos/stop');}catch{/* Beacons unavailable. */}void nativeFetch('/api/webos/stop',{method:'POST'}).catch(()=>{});};
 window.addEventListener('pagehide',()=>{stop();keepAlive?.cancel?.();});
+if(isTizen&&!isTizenStandalone){
+  const root=document.getElementById('root');
+  if(root){const announce=()=>{if(root.children.length){window.parent.postMessage({kind:'hasimio:ready'},'*');return true;}return false;};if(!announce()){const observer=new MutationObserver(()=>{if(announce())observer.disconnect();});observer.observe(root,{childList:true,subtree:true});}}
+  window.addEventListener('message',event=>{if(event.source===window.parent&&event.data?.kind==='hasimio:hidden'){document.querySelector<HTMLButtonElement>('.cinema-back')?.click();stop();}});
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){document.querySelector<HTMLButtonElement>('.cinema-back')?.click();stop();}});
 
 // Two MiB for disposable persisted metadata. Library, progress and pairing

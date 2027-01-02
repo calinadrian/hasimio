@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import {isWebOS} from './webos/platform';
+import {isWebOS,isTizenStandalone} from './webos/platform';
 import { Check, Download, LoaderCircle, RefreshCw, Server } from 'lucide-react';
 import { checkEngine, engineDownloadUrl, engineIsSeparate, type EngineState } from './engine';
 
 // One shared health check for every component; it keeps retrying while the engine is missing so a fresh install is picked up.
-let current: EngineState = { state: 'checking' };
+let current: EngineState = { state: isTizenStandalone?'direct':'checking' };
 let pending: Promise<void> | undefined; let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 function publish(next: EngineState) { current = next; listeners.forEach(listener => listener()); }
-function schedule() { clearTimeout(timer); if (listeners.size && current.state !== 'ready') timer = setTimeout(() => void recheckEngine(), 10000); }
+function schedule() { clearTimeout(timer); if (listeners.size && current.state !== 'ready' && current.state !== 'direct') timer = setTimeout(() => void recheckEngine(), 10000); }
 export function recheckEngine(show = false) {
   if (pending) return pending;
   if (show) publish({ state: 'checking' });
@@ -25,6 +25,7 @@ export function useEngine() { return useSyncExternalStore(subscribe, () => curre
 
 export function EnginePanel({ engine }: { engine: EngineState }) {
   const download = engineDownloadUrl();
+  if(engine.state==='direct')return <div className="engine-panel" role="status"><div><strong>Direct playback on this Samsung TV</strong><p>Browse and play compatible HTTPS streams without a PC. Experimental peer playback uses Hasimio Player. Channel proxies, transcoding and online subtitle lookup remain unavailable.</p></div></div>;
   if (engine.state === 'ready') return <div className="engine-panel ready" role="status"><span className="engine-icon"><Check size={18}/></span><p><strong>Hasimio Engine connected</strong> · v{engine.version}. {isWebOS?'Torrents download and play on this TV.':'Torrents download and play on this PC.'}</p></div>;
   if (engine.state === 'checking') return <div className="engine-panel" role="status"><span className="engine-icon" data-status-tone="info"><LoaderCircle size={18} className="spin"/></span><p><strong data-status-tone="info">Looking for Hasimio Engine…</strong></p></div>;
   const outdated = engine.state === 'outdated';
@@ -41,3 +42,4 @@ export function EnginePanel({ engine }: { engine: EngineState }) {
     </div>
   </section>;
 }
+

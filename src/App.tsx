@@ -2,6 +2,7 @@ import {englishMeta,matchesTitle} from './english-meta';
 import {currentProfile,requestProfilePicker,profileStorage} from './profile-storage';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {version as appVersion} from '../package.json';
+import {editionLabel} from './webos/samsung-edition';
 
 import { Compass, Bookmark, CalendarDays, Puzzle, Plus, ChevronRight, ArrowUp, ArrowUpRight, Film, ExternalLink, Trash2, LoaderCircle, MonitorSmartphone, BarChart3, Trophy, Tv, Settings as SettingsIcon } from 'lucide-react';
 import { type Meta, type Addon, demo, openFilms, getJson, manifestUrl, validateManifest, supports, safeHttp, datedVideos, releaseTime, episodeLabel } from './media';
@@ -41,7 +42,10 @@ import {BrowseControls,BrowseEmpty,DesktopBrowseHeading,DesktopBrowseTools,Searc
 import {useCardSize} from './card-size';
 import PagedCollection from './PagedCollection';
 import {deviceSync,useDeviceSync} from './device-sync';
-import {isWebOS} from './webos/platform';
+import {receiveProgress} from './webos/companion-progress';
+import {forgetStreams} from './stream-cache';
+import {peerMode,peerAddon,isWebOS,isTizenStandalone,standaloneAddonAvailable} from './webos/platform';
+import StandaloneDirect from './webos/StandaloneDirect';
 import {isAndroid,isAndroidArm32,isAndroidTV} from './android/platform';
 import TVStoragePanel from './webos/StoragePanel';
 import MobileNavigation from './android/MobileNavigation';
@@ -78,6 +82,19 @@ const topNavigation = !isWebOS && !isAndroid;
 /** Past this scroll position the top bar turns solid over the billboard. */
 const SOLID_TOPBAR_AT = 40;
 export default function App() {
+  const [peers,setPeers]=useState(peerMode);
+  useEffect(()=>{
+    if(!isTizenStandalone||!window.hasimioPlayer)return;
+    receiveProgress();
+    window.addEventListener('hasimio-player-return',receiveProgress);
+    return ()=>window.removeEventListener('hasimio-player-return',receiveProgress);
+  },[]);
+  function togglePeerMode(){
+    try{
+      localStorage.setItem('hasimio-device:single-play-peer-v2',peers?'0':'1');
+      forgetStreams();setPeers(peerMode());
+    }catch{notify('Unable to save the TV source preference.',undefined,'warning');}
+  }
   const preferences=usePlayerSettings();
   const [desktop,setDesktop]=useState(()=>topNavigation&&matchMedia('(min-width:761px)').matches);
   useEffect(()=>{
@@ -102,6 +119,7 @@ export default function App() {
   const openActor=useCallback((person:Person)=>{detailRef.current?.close();setActor(person);setCollectionKey(undefined);setPage('Actor');setQuery('');window.scrollTo({top:0,behavior:'instant'});},[]);
   const [collectionKey,setCollectionKey]=useState<string>();
   const collectionScroll=useRef(0);
+  const collectionFocus=useRef<{mode:'open'|'return';key:string;focus:Element|null;scroll:number}|undefined>(undefined);
   const [hiddenContinue,setHiddenContinue]=useState(continueHidden);
   useEffect(()=>{const update=()=>setHiddenContinue(continueHidden());window.addEventListener('hasimio:remote-data',update);return()=>window.removeEventListener('hasimio:remote-data',update);},[]);
   const [becauseResults,setBecauseResults]=useState<{source:Meta;items:Meta[]}[]>([]);
@@ -115,7 +133,7 @@ export default function App() {
   const [libraryStatus,setLibraryStatus]=useState<LibraryStatus>('all');
   const [page,setPage] = useState(()=>location.hash.startsWith('#sync-link=')||/^\/connect(?:\.html)?\/?$/.test(location.pathname)?'Sync devices':'Discover'); const [query,setQuery] = useState(''); const [filter,setFilter] = useState('All'); const [genre,setGenre] = useState('All genres');
   const [savedAddons,setAddons,addonsIssue,retryAddons] = useAddons(defaultAddons);
-  const addons = useMemo(()=>migrateAnimeSource(savedAddons),[savedAddons]);
+  const addons = useMemo(()=>migrateAnimeSource(isTizenStandalone?savedAddons.map(a=>a.url===titles.url&&a.manifest.id===titles.manifest.id?{...a,manifest:titles.manifest}:a):savedAddons),[savedAddons,peers]);
   const [storedLibrary,setLibrary,libraryIssue,retryLibrary] = useLibrary();
   const library=useMemo(()=>storedLibrary.map(englishMeta),[storedLibrary]);
   useEffect(() => {setAddons(previous => updatePlaybackAddon(migrateAnimeSource(previous)));},[setAddons]);
@@ -129,7 +147,7 @@ export default function App() {
   const scopeEpoch=Math.floor(Date.now()/(30*60_000));
   const scopeConfig=JSON.stringify(addons);
   const romanianScope=useMemo(()=>createRomanianScope(),[scopeProfile,scopeEngine,scopeConfig,sourceAccount,scopeEpoch]);
-  const catalogs=useMemo(()=>catalogRows.filter(row=>!isRomanianRow(row)||row.romanian?.scope===romanianScope.id),[catalogRows,romanianScope]);
+  const catalogs=useMemo(()=>catalogRows.filter(row=>isTizenStandalone||!isRomanianRow(row)||row.romanian?.scope===romanianScope.id),[catalogRows,romanianScope]);
   const romanianLifecycle=useRef<AbortController|undefined>(undefined);
   useEffect(()=>{
     const controller=new AbortController();romanianLifecycle.current=controller;
@@ -167,7 +185,7 @@ export default function App() {
     const frame = requestAnimationFrame(() => window.scrollTo({top:savedY,behavior:'instant'}));
     return () => cancelAnimationFrame(frame);
   },[page]);
-  const searchPage = page === 'Live TV' || page === 'Discover' || page === 'Library' || page === 'Progress' || page === 'Achievements';
+  const searchPage = (!isTizenStandalone&&page === 'Live TV') || page === 'Discover' || page === 'Library' || page === 'Progress' || page === 'Achievements';
   useEffect(() => {if (!searchPage) setTvKeyboard(false);},[searchPage]);
   useEffect(() => {
     if (!isWebOS) return;
@@ -214,6 +232,7 @@ export default function App() {
     const fresh: CatalogRow[] = []; staleRows.current = true; setCatalogsStale(true);
     const current = () => { if (staleRows.current) { staleRows.current = false; setCatalogsStale(false); } };
     const selection = catalogSelection(addons,query.trim(),filter);
+    if(isTizenStandalone)selection.sort((a,b)=>Number(b.catalog.id==='popular')-Number(a.catalog.id==='popular'));
     const order = (row:CatalogRow) => selection.findIndex(s => s.addon.url === row.addon.url && s.catalog.id === row.catalog.id && s.catalog.type === row.catalog.type);
     // Browsing keeps each shelf on screen until its catalog answers (home-cache.ts), so rows neither vanish nor jump.
     const keys = selection.map(({addon,catalog}) => `${addon.manifest.id}:${catalog.type}:${catalog.id}`); const answered = new Map<string,CatalogRow>(); const placed = new Set<string>(); let store: ReturnType<typeof setTimeout> | undefined; let flush: ReturnType<typeof setTimeout> | undefined;
@@ -229,9 +248,13 @@ export default function App() {
       }
     };
     const scheduleFlush = () => { if (!flush) flush = setTimeout(commitRows, searching ? 40 : 80); };
-    const timer = setTimeout(async () => { const results = await Promise.allSettled(selection.map(async ({addon,catalog}) => {
+    const timer = setTimeout(async () => { const results = await Promise.allSettled(selection.map(async ({addon,catalog},index) => {
+      if(isTizenStandalone&&!searching&&catalog.id!=='popular'){
+        await new Promise(resolve=>setTimeout(resolve,filter!=='All'?Math.floor(index/3)*400: addon.manifest.id===titles.manifest.id?300:900));
+        if(!live)return;
+      }
       const raw = await loadCatalog(addon,catalog,query.trim(),0,controller.signal);
-      const row = !searching&&isRomanianRow(raw)?prepareRomanianRow(raw,romanianScope,addons):raw;
+      const row = !isTizenStandalone&&!searching&&isRomanianRow(raw)?prepareRomanianRow(raw,romanianScope,addons):raw;
       if (live) { fresh.push(row); if (!searching) answered.set(row.key,row); scheduleFlush(); }
     })); if (!live) return; if (flush) { clearTimeout(flush); flush = undefined; } current();
       // Nothing answered (offline, or the TV service still starting): keep last visit's rows rather than an empty home.
@@ -297,14 +320,14 @@ export default function App() {
       : previous);
   },[setLibrary]);
   const rememberProgressMetadata=useCallback((meta:Meta) => {
-    if (!meta.videos?.length || meta.metadataPartial) return;
+    if (!(isTizenStandalone&&meta.type==='movie')&&(!meta.videos?.length || meta.metadataPartial)) return;
     setProgressMetadata(previous => {
       const existing = previous.find(item => sameTitle(item,meta));
-      if (existing && existing.id === meta.id && existing.metadataFetchedAt === meta.metadataFetchedAt && (existing.videos?.length ?? 0) === meta.videos!.length) return previous;
+      if (existing && existing.id === meta.id && existing.metadataFetchedAt === meta.metadataFetchedAt && (existing.videos?.length ?? 0) === (meta.videos?.length??0)) return previous;
       return [...previous.filter(item => !sameTitle(item,meta)),meta];
     });
   },[]);
-  const cardActions=(rowKey:string|undefined,meta:Meta)=>rowKey==='continue'
+  const cardActions=(rowKey:string|undefined,meta:Meta)=>rowKey==='continue'&&!isTizenStandalone
     ?{onRemove:()=>removeFromContinue(meta),removeLabel:'Remove '+meta.name+' from Continue watching',onInfo:()=>{detailRef.current?.open(meta,{rowKey});},onToggleSave:()=>toggleSave(meta),onToggleWatched:()=>void toggleCardWatched(meta)}
     :{onToggleSave:()=>toggleSave(meta),onToggleWatched:()=>void toggleCardWatched(meta)};
   function removeAddon(addon:Addon) { const index = addons.findIndex(a => a.manifest.id === addon.manifest.id); setAddons(previous => previous.filter(a => a.manifest.id !== addon.manifest.id)); notify(`${addon.manifest.name} removed`,() => setAddons(previous => previous.some(a => a.manifest.id === addon.manifest.id) ? previous : [...previous.slice(0,index),addon,...previous.slice(index)])); }
@@ -338,7 +361,7 @@ export default function App() {
       const added=next.items.filter(item=>!known.has(progressKey(item.type,item.id)));
       setCatalogs(previous=>previous.map(current=>{
         if(current.key!==row.key||current.skip!==row.skip)return current;
-        const items=isWebOS?next.items.slice(0,30):isAndroidArm32?next.items:
+        const items=isWebOS&&!isTizenStandalone?next.items.slice(0,30):isAndroidArm32?next.items:
           [...new Map([...current.items,...next.items].map(item=>[progressKey(item.type,item.id),item])).values()];
         return {...next,items,hasMore:next.hasMore&&added.length>0};
       }));
@@ -374,6 +397,7 @@ export default function App() {
       const before={[key]:savedProgress(key)};
       const unlockedNow=!finished?newlyUnlockedAchievements(history,[meta.id],knownTitles):[];
       if(!setWatched([target],!finished))return watchSaveError();
+      if(isTizenStandalone&&!finished)rememberProgressMetadata(meta);
       if(unlockedNow.length){
         const earned=unlockedNow[0];
         const extra=unlockedNow.length>1?` (+${unlockedNow.length-1} more)`:'';
@@ -594,6 +618,33 @@ export default function App() {
   const ignoreRepeats = useCallback(({row}:{row:DiscoverRow}) => row.key === 'watch-later',[]);
   const browsing=page==='Library'||page==='Discover';
   const shownRows = useMemo(() => !browsing?[]:withoutRepeats(rows.map(row => ({row,ranked:row.key === 'top-10',items:rowItems(row)})),{keep:keepRepeats,ignore:ignoreRepeats}).filter(({row,items}) => items.length || (page==='Discover'&&!query.trim()&&isRomanianRow(row))),[browsing,rows,rowItems,keepRepeats,ignoreRepeats,page,query]);
+  // React remounts the shelves when the collection key changes. The TV
+  // remote needs a real focused control immediately, not a BODY between
+  // screens. Retain the exact source row key (titles can repeat).
+  React.useLayoutEffect(()=>{
+    const request=collectionFocus.current;
+    if(!isTizenStandalone||!request)return;
+    collectionFocus.current=undefined;
+    if(page!=='Discover'||(request.mode==='open'?collectionKey!==request.key:!!collectionKey))return;
+    const active=document.activeElement;
+    if(active&&active!==document.body&&active!==document.documentElement&&active!==request.focus&&active.isConnected)return;
+    const shelf=Array.from(document.querySelectorAll<HTMLElement>('.media-shelf[data-shelf-key]'))
+      .find(element=>element.dataset.shelfKey===request.key);
+    const target=shelf?.querySelector<HTMLElement>(request.mode==='open'?'.shelf-back':'.shelf-heading-button')
+      ??document.querySelector<HTMLElement>('.sidebar button.nav-item.active');
+    // Keep the original browsing scroll when the same shelf is still there.
+    // If remote metadata rearranged it, reveal the control rather than leave
+    // the focus offscreen. Do not steal focus on later catalog refreshes.
+    window.scrollTo({top:request.mode==='open'?0:request.scroll,behavior:'instant'});
+    target?.focus({preventScroll:true});
+    if(target&&shelf){
+      const rect=target.getBoundingClientRect();
+      const pinned=document.querySelector<HTMLElement>('.hero.tv-spotlight');
+      const top=request.mode==='return'&&pinned?Math.max(0,pinned.getBoundingClientRect().bottom+8):8;
+      if(rect.top<top)window.scrollBy(0,rect.top-top);
+      else if(rect.bottom>innerHeight-8)window.scrollBy(0,rect.bottom-innerHeight+8);
+    }
+  },[page,collectionKey]);
   const browseContext=useRef({shownRows,catalogs,more,keepRepeats,rowItems});
   browseContext.current={shownRows,catalogs,more,keepRepeats,rowItems};
   const getBrowseRow=useCallback((rowKey:string|undefined):BrowseRowState|undefined => {
@@ -651,13 +702,13 @@ export default function App() {
     <MobileNavigation page={page} onNavigate={navigate}/>
     {desktop&&<DesktopRail count={library.length} page={page}
       onNavigate={navigate} syncLabel={syncLabel} syncState={sync.state} version={appVersion}/>}
-    {!topNavigation && <aside className="sidebar"><a className="brand" href="#" onClick={e => {e.preventDefault();setPage('Discover');}}><BrandMark/>hasimio</a><nav aria-label="Main">{[{name:'Discover',icon:Compass},{name:'Live TV',icon:Tv,short:'Live'},{name:'Library',icon:Bookmark},{name:'Progress',icon:BarChart3,short:'Stats'},{name:'Achievements',icon:Trophy,short:'Awards'},{name:'Calendar',icon:CalendarDays},{name:'Extensions',icon:Puzzle,short:'Add-ons'},{name:'Sync devices',icon:MonitorSmartphone,short:'Sync'},{name:'Settings',icon:SettingsIcon}].map(({name,icon:Icon,short}) => <button key={name} aria-label={name} className={`nav-item ${(page === name||page==='Actor'&&name==='Discover') ? 'active' : ''}`} onClick={()=>navigate(name)}><Icon size={20}/><span data-short={short}>{name}</span>{name === 'Library' && library.length > 0 && <small>{library.length}</small>}</button>)}</nav><div className="sidebar-bottom"><button className="profile-switch" aria-label="Switch profile" onClick={()=>{deviceSync.capture();requestProfilePicker();location.reload();}}><span className={"profile-avatar profile-color-"+(currentProfile()?.color??0)} aria-hidden="true">{currentProfile()?.name.slice(0,1).toUpperCase()}</span><span className="profile-switch-label">{currentProfile()?.name??"My profile"}<small>Switch profile</small></span></button><button className={`sync-status ${sync.state}`} onClick={() => setPage('Sync devices')}><i aria-hidden="true"/>{syncLabel}</button><div className="version">HASIMIO <span>v{appVersion}</span></div></div></aside>}
+    {!topNavigation && <aside className="sidebar"><a className="brand" href="#" onClick={e => {e.preventDefault();setPage('Discover');}}><BrandMark/>hasimio</a><nav aria-label="Main">{[{name:'Discover',icon:Compass},{name:'Live TV',icon:Tv,short:'Live'},{name:'Library',icon:Bookmark},{name:'Progress',icon:BarChart3,short:'Stats'},{name:'Achievements',icon:Trophy,short:'Awards'},{name:'Calendar',icon:CalendarDays},{name:'Extensions',icon:Puzzle,short:'Add-ons'},{name:'Sync devices',icon:MonitorSmartphone,short:'Sync'},{name:'Settings',icon:SettingsIcon}].map(({name,icon:Icon,short}) => <button key={name} aria-label={name} aria-current={page===name||page==='Actor'&&name==='Discover'?'page':undefined} className={`nav-item ${(page === name||page==='Actor'&&name==='Discover') ? 'active' : ''}`} onClick={()=>navigate(name)}><Icon size={20}/><span data-short={short}>{isTizenStandalone&&name==='Live TV'?'Direct playback':name}</span>{name === 'Library' && library.length > 0 && <small>{library.length}</small>}</button>)}</nav><div className="sidebar-bottom"><button className="profile-switch" aria-label="Switch profile" onClick={()=>{deviceSync.capture();requestProfilePicker();location.reload();}}><span className={"profile-avatar profile-color-"+(currentProfile()?.color??0)} aria-hidden="true">{currentProfile()?.name.slice(0,1).toUpperCase()}</span><span className="profile-switch-label">{currentProfile()?.name??"My profile"}<small>Switch profile</small></span></button><button className={`sync-status ${sync.state}`} onClick={() => setPage('Sync devices')}><i aria-hidden="true"/>{syncLabel}</button><div className="version">HASIMIO <span>{editionLabel(isTizenStandalone,appVersion)}</span></div></div></aside>}
     <main data-page={page} aria-busy={navigating}>{navigating&&<div className="navigation-progress" role="status" aria-label="Opening page"/>}<header ref={topbarRef} className={`topbar${billboard ? ' over-art' : ''}`}>
       {!desktop&&<a className="topbar-brand" href="#" aria-label="Hasimio home" onClick={e=>{e.preventDefault();navigate('Discover');pageScroll.current.Discover=0;window.scrollTo({top:0,behavior:'instant'});}}>
         <BrandMark/>
       </a>}
       {desktop&&browsing&&<DesktopBrowseTools key={page} {...browseTools}/>}
-      <SearchBox page={page} value={searchText} onChange={changeSearch}/>
+      {!(isTizenStandalone&&(page==='Live TV'||page==='Settings'))&&<SearchBox page={page} value={searchText} onChange={changeSearch}/>}
       {desktop&&!browsing&&page!=='Sync devices'&&<button className="desktop-sync" title={syncLabel} onClick={()=>navigate('Sync devices')}><MonitorSmartphone size={17}/>Sync devices</button>}
     </header>
     {billboard && heroElement}
@@ -689,8 +740,8 @@ export default function App() {
         {libraryView.length>0?<PagedCollection items={libraryView} position={libraryPosition.current} size={cardSize} wide={resuming} captions={preferences.showTitlesBelowPosters}
           label="titles" className="shelf-grid" viewKey={JSON.stringify([resuming,query,filter,genre,librarySort,libraryStatus])}>
           {meta=>resuming
-            ?<WideCard key={meta.type+':'+meta.id} meta={meta} saved plays={preferences.directPlay} progress={cardProgress(meta)} still={episodeStill(meta)}
-              onClick={()=>detailRef.current?.open(meta,{rowKey:'continue',play:preferences.directPlay})} {...cardActions('continue',meta)}/>
+            ?<WideCard key={meta.type+':'+meta.id} meta={meta} saved plays={!isTizenStandalone&&preferences.directPlay} progress={cardProgress(meta)} still={episodeStill(meta)}
+              onClick={()=>detailRef.current?.open(meta,{rowKey:'continue',play:!isTizenStandalone&&preferences.directPlay})} {...cardActions('continue',meta)}/>
             :<Poster key={meta.type+':'+meta.id} meta={meta} saved hideSavedMark progress={cardProgress(meta)}
               onClick={()=>detailRef.current?.open(meta,{rowKey:'library'})} {...cardActions('library',meta)}/>}
         </PagedCollection>:<BrowseEmpty emptyLibrary={!library.length} failed={false} onDiscover={()=>navigate('Discover')} onReset={resetBrowse} onRetry={()=>setRefresh(n=>n+1)}/>}
@@ -703,15 +754,15 @@ export default function App() {
         const wrap = !!(collectionRow || (page === 'Library' && row.key !== 'continue') || query.trim());
         const wide = row.key === 'continue' && !wrap;
         const canBrowse = !collectionRow && !ranked && page === 'Discover';
-        const choose = (meta:Meta) => {detailRef.current?.open(meta,{rowKey:row.key||row.title,play:row.key==='continue'&&preferences.directPlay});};
+        const choose = (meta:Meta) => {detailRef.current?.open(meta,{rowKey:row.key||row.title,play:row.key==='continue'&&!isTizenStandalone&&preferences.directPlay});};
         const romanian=isRomanianRow(row)?catalogs.find(c=>c.key===row.key)?.romanian:undefined;
-        return <React.Fragment key={row.key || row.title}>{section && <div className="discover-section"><h2>{section.title}</h2>{section.tab && <button onClick={() => {browseTools.onFilter(section.tab!);}}>All {section.title.toLowerCase()}<ChevronRight size={16}/></button>}</div>}<MediaShelf key={romanian?romanian.scope:undefined} initialCount={row.key==='library'?visibleCounts.current.libraryGrid:undefined} onExpand={row.key==='library'?count=>{visibleCounts.current.libraryGrid=count;}:undefined} title={row.title} source={row.source===titles.manifest.name?undefined:row.source} expanded={!!collectionRow} variant={wide?'wide':ranked?'ranked':undefined} onBrowse={canBrowse?()=>{collectionScroll.current=window.scrollY;setCollectionKey(row.key||row.title);window.scrollTo({top:0,behavior:'instant'});}:undefined} onBack={collectionRow?()=>{setCollectionKey(undefined);requestAnimationFrame(()=>window.scrollTo({top:collectionScroll.current,behavior:'instant'}));}:undefined} backLabel={page==='Library'?'Back to Library':'Back to Discover'} wrap={wrap} hasMore={row.hasMore&&!catalogsStale} availabilityMode={!!romanian}
+        return <React.Fragment key={row.key || row.title}>{section && <div className="discover-section"><h2>{section.title}</h2>{section.tab && <button onClick={() => {browseTools.onFilter(section.tab!);}}>All {section.title.toLowerCase()}<ChevronRight size={16}/></button>}</div>}<MediaShelf key={romanian?romanian.scope:undefined} shelfKey={isTizenStandalone?(row.key||row.title):undefined} initialCount={row.key==='library'?visibleCounts.current.libraryGrid:undefined} onExpand={row.key==='library'?count=>{visibleCounts.current.libraryGrid=count;}:undefined} title={row.title} source={row.source===titles.manifest.name?undefined:row.source} expanded={!!collectionRow} variant={wide?'wide':ranked?'ranked':undefined} onBrowse={canBrowse?()=>{collectionScroll.current=window.scrollY;const key=row.key||row.title;if(isTizenStandalone)collectionFocus.current={mode:'open',key,focus:document.activeElement,scroll:collectionScroll.current};setCollectionKey(key);window.scrollTo({top:0,behavior:'instant'});}:undefined} onBack={collectionRow?()=>{if(isTizenStandalone)collectionFocus.current={mode:'return',key:row.key||row.title,focus:document.activeElement,scroll:collectionScroll.current};setCollectionKey(undefined);if(!isTizenStandalone)requestAnimationFrame(()=>window.scrollTo({top:collectionScroll.current,behavior:'instant'}));}:undefined} backLabel={page==='Library'?'Back to Library':'Back to Discover'} wrap={wrap} hasMore={row.hasMore&&!catalogsStale} availabilityMode={!!romanian}
           initialScan={!!romanian&&!catalogsStale&&romanian.checked===0}
           emptyMessage={romanian?!romanian.hasProviders?'No series sources enabled. Enable a series extension to check availability.':romanian.checked===0?(row.hasMore?'Checking which titles have sources.':'No titles currently available.'):romanian.unknown?(row.hasMore?'No sources found yet; some checks were unavailable.':'No sources found. Some checks were unavailable; refresh to try again.'):row.hasMore?'No sources found yet.':'No sources found for the titles checked. Try refreshing later.':undefined}
           onMore={async signal=>{const catalog=catalogs.find(c=>c.key===row.key);return catalog?!!await more(catalog,signal):false;}}>
           {items.map((meta,index) => wide
-            ? <WideCard plays={preferences.directPlay} key={meta.type+':'+meta.id} meta={meta} saved={saved(meta)} progress={cardProgress(meta)} still={episodeStill(meta)} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>
-            : <Poster key={meta.type+':'+meta.id} rank={ranked ? index+1 : undefined} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} hideSavedMark={row.key === 'library' || row.key === 'watch-later'} keepCaption={row.key === 'continue'} plays={row.key === 'continue' && preferences.directPlay} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>)}
+            ? <WideCard plays={!isTizenStandalone&&preferences.directPlay} key={meta.type+':'+meta.id} meta={meta} saved={saved(meta)} progress={cardProgress(meta)} still={episodeStill(meta)} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>
+            : <Poster key={meta.type+':'+meta.id} rank={ranked ? index+1 : undefined} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} hideSavedMark={row.key === 'library' || row.key === 'watch-later'} keepCaption={row.key === 'continue'} plays={row.key === 'continue' && !isTizenStandalone && preferences.directPlay} onClick={() => choose(meta)} {...cardActions(row.key,meta)}/>)}
         </MediaShelf>{row.key === 'top' && page === 'Discover' && !collectionRow && <ActorSearch query={query.trim()} onSelect={openActor}/>}</React.Fragment>;
       }}
       </ProgressiveList>}
@@ -721,14 +772,19 @@ export default function App() {
       </>}
       {page==='Actor'&&actor&&<ActorTitles person={actor} saved={saved} progressOf={cardProgress} onOpen={openTitle} onToggleSave={toggleSave} onToggleWatched={toggleCardWatched} onBack={()=>setPage('Discover')}/>}
       <React.Suspense fallback={<div className="loading" role="status"><LoaderCircle className="spin" size={17}/> Loading…</div>}>
-      {page === 'Live TV' && <LiveTV query={liveQuery} setQuery={setLiveQuery}/>}
+      {page === 'Live TV' && (isTizenStandalone?<StandaloneDirect/>:<LiveTV query={liveQuery} setQuery={setLiveQuery}/>)}
       {page === 'Settings' && <Settings updateState={update}/>}
-      {page === 'Sync devices' && <SyncDevices/>}
+      {page === 'Sync devices' && (isTizenStandalone&&!globalThis.crypto?.subtle?<section className="settings-card"><h2>Sync unavailable on this TV</h2><p>The TV does not expose the secure cryptography required to pair your profile safely. Your library stays on this TV.</p></section>:<SyncDevices/>)}
       {page === 'Progress' && <Progress onImported={(items,message)=>{setProgressMetadata(previous=>[...previous,...items.map(englishMeta).filter(item=>!previous.some(meta=>meta.id===item.id&&meta.type===item.type))]);notify(message);}} searchQuery={progressQuery} onSearchChange={setProgressQuery} loading={progressLoading} onRefresh={()=>setProgressRefresh(value=>value+1)} history={history} titles={knownTitles} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}
       {page === 'Achievements' && <Achievements initialCount={visibleCounts.current.Achievements} onExpand={count=>{visibleCounts.current.Achievements=count;}} history={history} titles={knownTitles} onOpen={openTitle} onToggleWatched={toggleCardWatched} searchQuery={achievementsQuery} onSearchChange={setAchievementsQuery}/>}
       {page === 'Calendar' && <Calendar library={library} syncing={calendarLoading} onRefresh={refreshCalendar} onOpen={openTitle} onDiscover={() => setPage('Discover')}/>}
       </React.Suspense>
-      {page === 'Extensions' && <><div className="section-intro"><h1>Extensions</h1><span className="count-label">{addons.filter(a => a.enabled).length} of {addons.length} active</span></div>{isWebOS&&<TVStoragePanel/>}{[['Catalogs & metadata',addons.filter(a=>a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const,['Playback sources',addons.filter(a=>!a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const].filter(([,items])=>items.length).map(([groupTitle,items])=><section className="extension-group" key={groupTitle}><h2 className="extension-group-heading">{groupTitle}</h2><div className="extension-list">{items.map(addon => {const logo=safeHttp(addon.manifest.logo);return <article className="extension-item" key={addon.manifest.id}><div className={`extension-logo ${addon.builtin ? 'orange' : ''}`}>{addon.builtin?<Film size={25}/>:<Puzzle size={25}/>}{logo&&<img key={logo} src={logo} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>}</div><div className="extension-info"><h3>{addon.manifest.name}<span>v{addon.manifest.version}</span></h3><p>{addon.manifest.description}</p><div className="resource-tags">{addon.manifest.resources.map(r => typeof r === 'string' ? r : r.name).map(r => <span key={r}>{r==='catalog'?'Catalogs':r==='meta'?'Details':r==='stream'?'Streams':r==='subtitles'?'Subtitles':r}</span>)}</div></div><div className="extension-controls"><span className="extension-state" aria-hidden="true">{addon.enabled?'Enabled':'Disabled'}</span><button role="switch" aria-checked={addon.enabled} aria-label={`Enable ${addon.manifest.name}`} className={`switch ${addon.enabled ? 'on' : ''}`} onClick={() => setAddons(previous => previous.map(a => a.manifest.id === addon.manifest.id ? {...a,enabled:!a.enabled} : a))}><span/></button>{!addon.builtin && <button className="icon-button" aria-label={`Remove ${addon.manifest.name}`} onClick={() => removeAddon(addon)}><Trash2 size={17}/></button>}</div></article>;})}</div></section>)}<section className="install-panel"><div className="extension-intro-icon"><Puzzle size={28}/></div><div><h3>Add an extension</h3><p>Paste a Stremio-compatible manifest URL. Only install sources you trust. They receive your catalog and playback requests.</p><form className="install-form" onSubmit={e => {e.preventDefault();install();}}><input type="url" required aria-label="Extension manifest URL" placeholder="https://your-extension.com/manifest.json" value={installUrl} onChange={e => setInstallUrl(e.target.value)}/><button className="button primary" disabled={installing}>{installing ? <LoaderCircle className="spin" size={17}/> : <Plus size={17}/>} Install extension</button></form>{installError && <p className="error" role="alert">{installError} The source must allow browser requests (CORS).</p>}</div></section>{!addons.some(a => a.manifest.id === titles.manifest.id) && <section className="recommended-extension"><div><h3>Hasimio Titles</h3><p>Hasimio’s own movie and series catalogs, built locally from IMDb’s public datasets, with Wikipedia movie posters and TVmaze series artwork and air dates.</p><a href="https://developer.imdb.com/non-commercial-datasets/" target="_blank" rel="noreferrer">About the IMDb datasets <ExternalLink size={13}/></a></div><button className="button secondary" onClick={() => setAddons(previous => replaceCinemeta(previous))}><Plus size={17}/> Add Hasimio Titles</button></section>}<p className="extension-footnote">Extensions connect to external services. Availability, content, and stream quality are managed by each provider. The Pirate Bay, YTS, EZTV, TorrentDownloads, TorrentClaw, and Torrentio use Hasimio’s local torrent service. Playback depends on available peers and browser codec support; closing the player stops the torrent and clears temporary data.</p></>}
+      {page === 'Extensions' && <><div className="section-intro"><h1>Extensions</h1><span className="count-label">{addons.filter(a => a.enabled&&standaloneAddonAvailable(a.url)).length} of {addons.length} active</span></div>{isTizenStandalone&&window.hasimioPlayer&&<section className="settings-card">
+        <h2>TV peer search · Experimental</h2>
+        <p>Search enabled extensions for public torrents. Providers receive title requests. When you press Play or Resume, Hasimio can connect immediately. Trackers and peers can see your IP address and the requested content hash. Only use media you have permission to access.</p>
+        <button className="button secondary" type="button" aria-pressed={peers} onClick={togglePeerMode}>{peers?'Turn off peer search':'Turn on peer search'}</button>
+        <p>Live providers are unverified. Browser access, available peers, file selection and TV codecs can limit playback.</p>
+      </section>}{isWebOS&&<TVStoragePanel/>}{[['Catalogs & metadata',addons.filter(a=>a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const,['Playback sources',addons.filter(a=>!a.manifest.resources.some(r=>(typeof r==='string'?r:r.name)==='catalog'||(typeof r==='string'?r:r.name)==='meta'))] as const].filter(([,items])=>items.length).map(([groupTitle,items])=><section className="extension-group" key={groupTitle}><h2 className="extension-group-heading">{groupTitle}</h2><div className="extension-list">{items.map(addon => {const logo=safeHttp(addon.manifest.logo);return <article className="extension-item" key={addon.manifest.id}><div className={`extension-logo ${addon.builtin ? 'orange' : ''}`}>{addon.builtin?<Film size={25}/>:<Puzzle size={25}/>}{logo&&<img key={logo} src={logo} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>}</div><div className="extension-info"><h3>{addon.manifest.name}<span>v{addon.manifest.version}</span></h3><p>{isTizenStandalone&&peerAddon(addon.url)?'Experimental peer search with Hasimio Player. Live availability unverified.':isTizenStandalone&&addon.url==='/api/extensions/torrentio/manifest.json'?'Direct links with an eligible account, or experimental peer search.':addon.manifest.description}</p><div className="resource-tags">{addon.manifest.resources.map(r => typeof r === 'string' ? r : r.name).map(r => <span key={r}>{r==='catalog'?'Catalogs':r==='meta'?'Details':r==='stream'?'Streams':r==='subtitles'?'Subtitles':r}</span>)}</div></div><div className="extension-controls"><span className="extension-state" aria-hidden="true">{isTizenStandalone&&peerAddon(addon.url)?(!peers?'Peer search off':addon.enabled?'Experimental':'Disabled'):!standaloneAddonAvailable(addon.url)?'Unavailable on Samsung':addon.enabled?'Enabled':'Disabled'}</span><button role="switch" disabled={!standaloneAddonAvailable(addon.url)} aria-checked={standaloneAddonAvailable(addon.url)&&addon.enabled} aria-label={`Enable ${addon.manifest.name}`} className={`switch ${standaloneAddonAvailable(addon.url)&&addon.enabled ? 'on' : ''}`} onClick={() => setAddons(previous => previous.map(a => a.manifest.id === addon.manifest.id ? {...a,enabled:!a.enabled} : a))}><span/></button>{!addon.builtin && <button className="icon-button" aria-label={`Remove ${addon.manifest.name}`} onClick={() => removeAddon(addon)}><Trash2 size={17}/></button>}</div></article>;})}</div></section>)}<section className="install-panel"><div className="extension-intro-icon"><Puzzle size={28}/></div><div><h3>Add an extension</h3><p>Paste a Stremio-compatible manifest URL. Only install sources you trust. They receive your catalog and playback requests.</p><form className="install-form" onSubmit={e => {e.preventDefault();install();}}><input type="url" required aria-label="Extension manifest URL" placeholder="https://your-extension.com/manifest.json" value={installUrl} onChange={e => setInstallUrl(e.target.value)}/><button className="button primary" disabled={installing}>{installing ? <LoaderCircle className="spin" size={17}/> : <Plus size={17}/>} Install extension</button></form>{installError && <p className="error" role="alert">{installError} The source must allow browser requests (CORS).</p>}</div></section>{!addons.some(a => a.manifest.id === titles.manifest.id) && <section className="recommended-extension"><div><h3>Hasimio Titles</h3><p>Hasimio’s own movie and series catalogs, built locally from IMDb’s public datasets, with Wikipedia movie posters and TVmaze series artwork and air dates.</p><a href="https://developer.imdb.com/non-commercial-datasets/" target="_blank" rel="noreferrer">About the IMDb datasets <ExternalLink size={13}/></a></div><button className="button secondary" onClick={() => setAddons(previous => replaceCinemeta(previous))}><Plus size={17}/> Add Hasimio Titles</button></section>}<p className="extension-footnote">{isTizenStandalone?'HTTPS playback uses the TV directly. Peer playback requires the separate Hasimio Player. Sources requiring browser challenges, private API keys or a channel proxy remain unavailable.':'Extensions connect to external services. Availability, content, and stream quality are managed by each provider. Torrent playback depends on available peers and codec support.'}</p></>}
     </div></main>
     {!isWebOS&&<button ref={backToTopRef} type="button" className="back-to-top" aria-label="Back to top" title="Back to top" onClick={()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}><ArrowUp size={20}/></button>}
     <DetailDialog
@@ -743,6 +799,8 @@ export default function App() {
       cardProgress={cardProgress}
       onToggleSave={toggleSave}
       onToggleWatched={toggleCardWatched}
+      continueItems={isTizenStandalone?continueItems:undefined}
+      onRemoveFromContinue={removeFromContinue}
       onUpdateMeta={updateSavedMetadata}
       onRememberProgressMetadata={rememberProgressMetadata}
       onOpenActor={openActor}
@@ -752,3 +810,8 @@ export default function App() {
     <ToastHost/>
   </div></PosterTitlesBelow.Provider>;
 }
+
+
+
+
+

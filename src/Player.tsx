@@ -1,3 +1,5 @@
+import {createPortal} from 'react-dom';
+import {TvIdleClock} from './webos/TvIdleClock';
 import {watchDirectStartup} from './first-frame-watchdog';
 import type {PlaybackStartup} from './quick-play';
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type ReactNode,type SyntheticEvent} from 'react';
@@ -24,7 +26,8 @@ import {useIdleScrollbar} from './use-idle-scrollbar';
 import {usePlayerSettings} from './use-player-settings';
 import MediaChoiceMenu from './MediaChoiceMenu';
 import PlaybackLoading from './PlaybackLoading';
-import {isWebOS,tvVideoBufferBytes} from './webos/platform';
+import {isWebOS,isTizenStandalone,tvVideoBufferBytes} from './webos/platform';
+import {tvHlsBufferLimits} from './webos/tv-buffer';
 import {AndroidPlaybackHelp} from './android/PlaybackHelp';
 import {androidHlsLimits,isAndroid,isAndroidArm32,isAndroidTV} from './android/platform';
 import {useNativeTracks,type HlsTracks,type HeaderTracks} from './webos/NativeTracks';
@@ -298,13 +301,15 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const restable=!playing&&started&&!!url&&!panel&&!loading&&!error&&!buffering&&!cast.active&&!pip.active&&scrubPosition===undefined;
   const [rest,setRest]=useState<PauseStage>('none'),[drift,setDrift]=useState(0);
   const restingNow=useRef(false);restingNow.current=rest!=='none';
+  const restFocus=useRef<HTMLElement|undefined>(undefined),wasResting=useRef(false);
+  useEffect(()=>{if(!isTizenStandalone)return;const now=rest!=='none';if(now&&!wasResting.current){const focused=document.activeElement;restFocus.current=focused instanceof HTMLElement&&root.current?.contains(focused)?focused:undefined;}else if(!now&&wasResting.current){const old=restFocus.current;restFocus.current=undefined;if(old?.isConnected)old.focus({preventScroll:true});}wasResting.current=now;},[rest]);
   useEffect(()=>{
     setRest('none');if(!restable)return;
     const since=performance.now();let timer:ReturnType<typeof setTimeout>|undefined;
     const step=()=>{const idle=performance.now()-since;setRest(pauseStage(idle));const wait=nextPauseStageIn(idle);if(wait!==undefined)timer=setTimeout(step,wait+50);};
     step();return()=>clearTimeout(timer);
   },[restable,activity]);
-  useEffect(()=>{if(rest!=='dim'&&rest!=='off')return;const timer=setInterval(()=>setDrift(value=>value+1),DRIFT_EVERY[rest]);return()=>clearInterval(timer);},[rest]);
+  useEffect(()=>{if(rest==='none'||rest==='screen'&&!isTizenStandalone)return;const timer=setInterval(()=>setDrift(value=>value+1),rest==='off'?DRIFT_EVERY.off:DRIFT_EVERY.dim);return()=>clearInterval(timer);},[rest]);
   const [driftX,driftY]=driftSpot(drift);
   // Subtitles follow the visible picture (object-fit: contain), not the letterboxed player.
   function measure(){const box=root.current,video=videoRef.current;if(!box||!video)return;const width=box.clientWidth,height=box.clientHeight,ratio=video.videoWidth&&video.videoHeight?video.videoWidth/video.videoHeight:16/9,w=Math.min(width,height*ratio),h=w/ratio,rect=box.getBoundingClientRect();
@@ -360,7 +365,7 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
       void import('hls.js').then(({default:Hls})=>{
         if(!active)return;
         if(!Hls.isSupported()){video.src=url;return;}
-        hls=new Hls(isWebOS?{maxBufferLength:15,maxMaxBufferLength:20,maxBufferSize:tvVideoBufferBytes,backBufferLength:0,enableWorker:false}:isAndroidArm32?{...preparedConfig,...androidHlsLimits}:preparedConfig);
+        hls=new Hls(isTizenStandalone?tvHlsBufferLimits():isWebOS?{maxBufferLength:15,maxMaxBufferLength:20,maxBufferSize:tvVideoBufferBytes,backBufferLength:0,enableWorker:false}:isAndroidArm32?{...preparedConfig,...androidHlsLimits}:preparedConfig);
         // HLS can reach the final segment without the video element emitting ended.
         hls.on(Hls.Events.MEDIA_ENDED,()=>{if(active)finishPlaybackRef.current();});
         hls.on(Hls.Events.ERROR,(_,data)=>{
@@ -479,15 +484,19 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
   const revealNow=useRef(reveal);revealNow.current=reveal;
   useEffect(()=>{
     if(!isWebOS&&!isAndroidTV)return;
+    let heldWakeKey:string|undefined,heldUntil=0;
+    const consume=(e:globalThis.KeyboardEvent)=>{e.preventDefault();e.stopImmediatePropagation();};
+    const release=(e:globalThis.KeyboardEvent)=>{if(isTizenStandalone&&heldWakeKey===(e.code||e.key)){heldWakeKey=undefined;consume(e);}};
     const wake=(event:globalThis.KeyboardEvent)=>{
+      if(isTizenStandalone&&heldWakeKey){if((event.code||event.key)===heldWakeKey&&(event.repeat||Date.now()<heldUntil)){consume(event);return;}heldWakeKey=undefined;}
       if(!root.current?.isConnected||document.querySelector('.tv-select'))return;
       const floating=document.activeElement?.closest('.cinema-skip-intro,.cinema-up-next');
       // A resting (paused, dimmed) screen: any key, Back included, only wakes the controls.
-      if(restingNow.current){event.preventDefault();event.stopImmediatePropagation();revealNow.current();return;}
+      if(restingNow.current){if(isTizenStandalone){heldWakeKey=event.code||event.key;heldUntil=Date.now()+700;}consume(event);revealNow.current();return;}
       if(!visibleNow.current&&!floating&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(event.key)){event.preventDefault();event.stopImmediatePropagation();}
       revealNow.current();
     };
-    window.addEventListener('keydown',wake,true);return()=>window.removeEventListener('keydown',wake,true);
+    window.addEventListener('keydown',wake,true);if(isTizenStandalone)window.addEventListener('keyup',release,true);return()=>{window.removeEventListener('keydown',wake,true);if(isTizenStandalone)window.removeEventListener('keyup',release,true);};
   },[]);
   const nearEndSent=useRef(false);
   useEffect(()=>{
@@ -560,10 +569,10 @@ export default function Player({headerTracks,startup,episodeLabel,episodeTitle,e
       </div>
       :!playing&&url&&!panel?<button className="cinema-big-play" onClick={togglePlay} aria-label={ended?'Replay video':'Play video'}>{ended?<RotateCcw size={32}/>:<Play size={34} fill="currentColor"/>}</button>:null}
     {!started&&!error&&!loading&&!cast.active&&<PlaybackLoading overlay progressKey={videoId??stream.url??name} title={name} detail={episodeInfo} backdrop={backdrop} cap={95} message="Starting…" onChoose={onSources} onCancel={onClose}/>}
-    {rest!=='none'&&<div className="cinema-rest" aria-hidden="true" onPointerDown={reveal}>
-      {rest!=='off'?<div className="cinema-rest-info" style={rest==='dim'?{transform:`translate(${Math.round(driftX*48)}px,${Math.round(driftY*36)}px)`}:undefined}><small>{ended?'Finished':'You’re watching'}</small><h2>{name}</h2>{episodeInfo&&<p className="cinema-rest-episode">{episodeInfo}</p>}{description&&<p className="cinema-rest-description">{description}</p>}<span className="cinema-rest-paused">{ended?'Replay available':'Paused'}</span></div>
+    {rest!=='none'&&(isTizenStandalone?createPortal(<div className="cinema-rest samsung-idle-rest" aria-hidden="true" onPointerDown={event=>{event.preventDefault();event.stopPropagation();reveal();}} onClick={event=>{event.preventDefault();event.stopPropagation();}}><TvIdleClock stage={rest} spot={[driftX,driftY]}/></div>,root.current?.closest('dialog')??document.body):<div className="cinema-rest" aria-hidden="true" onPointerDown={reveal}>
+      {rest!=='off'?<div className="cinema-rest-info" style={rest==='dim'?{transform:`translate(${Math.round(driftX*48)}px,${Math.round(driftY*36)}px)`}:undefined}><small>{ended?'Finished':'You\'re watching'}</small><h2>{name}</h2>{episodeInfo&&<p className="cinema-rest-episode">{episodeInfo}</p>}{description&&<p className="cinema-rest-description">{description}</p>}<span className="cinema-rest-paused">{ended?'Replay available':'Paused'}</span></div>
         :<div className="cinema-rest-mark" style={{left:`${6+driftX*64}%`,top:`${8+driftY*78}%`}}><Pause size={15}/>{name} · {ended?'Finished':'Paused'}</div>}
-    </div>}
+    </div>)}
     {(notice||subtitleError)&&<div className="cinema-notice" role="status"><span data-status-tone={subtitleError?'error':undefined}>{subtitleError||notice}</span><button className="cinema-icon" aria-label="Dismiss player message" onClick={()=>{setNotice('');setSubtitleError('');}}><X size={18}/></button></div>}
     {jump&&!error&&!panel&&<div className={'cinema-jump '+(jump.seconds<0?'back':'ahead')} aria-hidden="true">
       {jump.seconds<0?<RotateCcw size={23}/>:<RotateCw size={23}/>}{Math.abs(jump.seconds)}s

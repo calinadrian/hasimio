@@ -6,10 +6,13 @@ import {backdropSources,firstImage,logoBrightness,logoSource,posterSources,probe
 import {posterTitles} from './poster-registry';
 import {fallbackTint,FeatureHorizon,mediaKind,shortEpisode,timeLeft} from './Poster';
 import {useHomeIdle} from './home-idle';
-import {isWebOS} from './webos/platform';
+import {isWebOS,isTizenStandalone} from './webos/platform';
+import {createPortal} from 'react-dom';
+import {TvIdleClock} from './webos/TvIdleClock';
 import {isAndroidTV} from './android/platform';
 import {synopsis} from './synopsis';
 import {ArtImage} from './PosterImage';
+import {SamsungPreviewBackdrop} from './webos/SamsungPreviewBackdrop';
 
 type Props={desktop?:boolean;slides:{index:number;count:number;move:(step:number)=>void;items:Meta[]};featured:Meta;progressOf:(meta:Meta)=>CardProgress|undefined;label:(meta:Meta)=>string;saved:(meta:Meta)=>boolean;onPlay:(meta:Meta)=>void;onInfo:(meta:Meta)=>void;onToggleSave:(meta:Meta)=>void};
 
@@ -47,6 +50,9 @@ function SpotlightList({slides,offline}:{slides:Props['slides'];offline:boolean}
 // How long focus must rest on a poster before the spotlight follows it, so
 // moving quickly along a row does not decode an image for every poster.
 const SETTLE_MS=280;
+// Samsung shows the title quickly but does not compete with poster artwork
+// for bandwidth when the remote is still moving across the row.
+const SAMSUNG_TITLE_SETTLE_MS=145,SAMSUNG_ART_SETTLE_MS=480;
 // Show the new title even if its artwork is slow, rather than stall.
 const ARTWORK_WAIT_MS=1200;
 // The title's name stays hidden this long while its logo loads, so the name
@@ -67,30 +73,36 @@ const DARK_LOGO=0.45;
 export default function Hero({desktop,slides,featured,progressOf,label,saved,onPlay,onInfo,onToggleSave}:Props){
   const section=useRef<HTMLElement>(null);
   const [preview,setPreview]=useState<Meta>();
+  const [samsungArt,setSamsungArt]=useState<Meta>();
   const idle=useHomeIdle(isWebOS||isAndroidTV);
   useEffect(()=>{
     if(!isWebOS)return;
     const root=document.documentElement;root.classList.add('tv-spotlight');
-    let timer:ReturnType<typeof setTimeout>|undefined,request=0;
+    let timer:ReturnType<typeof setTimeout>|undefined,fallback:ReturnType<typeof setTimeout>|undefined,request=0;
     const follow=(event:FocusEvent)=>{
       const target=event.target instanceof Element?event.target:undefined;
       if(!target)return;
       // Back on the spotlight's own buttons or the search bar: show the featured title again.
-      if(section.current?.contains(target)||target.closest('.topbar')){clearTimeout(timer);request++;setPreview(undefined);return;}
+      if(section.current?.contains(target)||target.closest('.topbar')){clearTimeout(timer);clearTimeout(fallback);request++;setPreview(undefined);if(isTizenStandalone)setSamsungArt(undefined);return;}
       const card=target.closest('.poster-card');
       const meta=card&&!card.closest('dialog')?posterTitles.get(card):undefined;
-      if(!meta)return;
-      clearTimeout(timer);const current=++request;
+      if(!meta){if(isTizenStandalone){clearTimeout(timer);clearTimeout(fallback);request++;}return;}
+      clearTimeout(timer);clearTimeout(fallback);const current=++request;
+      if(isTizenStandalone){
+        timer=setTimeout(()=>{if(current===request)setPreview(meta);},SAMSUNG_TITLE_SETTLE_MS);
+        fallback=setTimeout(()=>{if(current===request)setSamsungArt(meta);},SAMSUNG_ART_SETTLE_MS);
+        return;
+      }
       timer=setTimeout(()=>{
-        const show=()=>{if(current===request)setPreview(meta);};
+        const show=()=>{if(current===request){clearTimeout(fallback);setPreview(meta);}};
         // Decode the artwork and logo first, so text and image change together.
         const logo=logoSource(meta);
         void Promise.all([firstImage(backdropSources(meta)),logo?probeImage(logo):undefined]).then(show);
-        setTimeout(show,ARTWORK_WAIT_MS);
+        fallback=setTimeout(show,ARTWORK_WAIT_MS);
       },SETTLE_MS);
     };
     document.addEventListener('focusin',follow);
-    return()=>{document.removeEventListener('focusin',follow);clearTimeout(timer);request++;root.classList.remove('tv-spotlight');};
+    return()=>{document.removeEventListener('focusin',follow);clearTimeout(timer);clearTimeout(fallback);request++;root.classList.remove('tv-spotlight');};
   },[]);
   const previewing=!!preview&&!(preview.id===featured.id&&preview.type===featured.type);
   const shown=previewing?preview!:featured;
@@ -99,13 +111,16 @@ export default function Hero({desktop,slides,featured,progressOf,label,saved,onP
   const watching=!!progress&&!progress.completed;
   const featuredProgress=progressOf(featured);
   const resume=!!featuredProgress&&!featuredProgress.completed;
-  const backdrop=useImage(backdropSources(shown));
+  const samsungPreview=isTizenStandalone&&previewing;
+  const backdrop=useImage(samsungPreview?[]:backdropSources(shown));
   // On the TV, titles without wide artwork show their poster as key art on the right.
-  const keyArt=(!isWebOS||previewing)&&backdrop.settled&&!backdrop.src?posterSources(shown)[0]:undefined;
-  const logoUrl=logoSource(shown);
+  const keyArt=!samsungPreview&&(!isWebOS||previewing)&&backdrop.settled&&!backdrop.src?posterSources(shown)[0]:undefined;
+  // Use immediately readable title text on the Samsung preview. Its regular
+  // featured billboard still keeps its normal logo and backdrop treatment.
+  const logoUrl=samsungPreview?undefined:logoSource(shown);
   const logo=useImage(logoUrl?[logoUrl]:[]);
   const [logoWaited,setLogoWaited]=useState(false);
-  useEffect(()=>{setLogoWaited(false);const timer=setTimeout(()=>setLogoWaited(true),LOGO_WAIT_MS);return()=>clearTimeout(timer);},[logoUrl]);
+  useEffect(()=>{if(isTizenStandalone&&!logoUrl)return;setLogoWaited(false);const timer=setTimeout(()=>setLogoWaited(true),LOGO_WAIT_MS);return()=>clearTimeout(timer);},[logoUrl]);
   // A dark logo (navy on black, say) is unreadable over the artwork, so the title's name stands in for it.
   const [logoLight,setLogoLight]=useState<Record<string,boolean>>({});
   useEffect(()=>{const src=logo.src;if(!src||src in logoLight)return;let live=true;void logoBrightness(src).then(value=>{if(live)setLogoLight(previous=>({...previous,[src]:value===undefined||value>=DARK_LOGO}));});return()=>{live=false;};},[logo.src,logoLight]);
@@ -120,7 +135,7 @@ export default function Hero({desktop,slides,featured,progressOf,label,saved,onP
   const lineup=desktop&&slides.count>1;
   const stage=<section ref={section} aria-label={shown.name} className={`hero${isWebOS?' tv-spotlight':' billboard'}${!desktop&&!isAndroidTV&&!isWebOS?' touch-spotlight':''}${previewing?' previewing':''}${backdrop.settled&&!backdrop.src?' no-backdrop':''}`}>
     {!backdrop.src&&<FeatureHorizon meta={shown}/>}
-    {backdrop.src?<img key={backdrop.src} className="hero-backdrop" src={backdrop.src} alt="" onLoad={event=>event.currentTarget.classList.add('loaded')}/>
+    {samsungPreview?(samsungArt===shown?<SamsungPreviewBackdrop key={shown.type+':'+shown.id} meta={shown}/>:null):backdrop.src?<img key={backdrop.src} className="hero-backdrop" src={backdrop.src} alt="" onLoad={event=>event.currentTarget.classList.add('loaded')}/>
       :keyArt&&<img key={keyArt} className="hero-keyart" src={keyArt} alt="" onError={event=>{event.currentTarget.style.visibility='hidden';}}/>}
     <div className="hero-shade"/>
     <div className="hero-content">
@@ -151,7 +166,7 @@ export default function Hero({desktop,slides,featured,progressOf,label,saved,onP
       <button aria-label="Next featured title" onClick={()=>slides.move(1)}><ChevronRight size={20}/></button>
     </div>}
     {watching&&isWebOS&&<div className="hero-progress" aria-hidden="true"><span style={{width:`${progress!.percent}%`}}/></div>}
-    {idle.stage!=='none'&&<div className="home-idle-layer" aria-hidden="true"><span className="home-idle-mark" style={{left:`${6+idle.spot[0]*64}%`,top:`${8+idle.spot[1]*78}%`}}><Play size={14} fill="currentColor"/>hasimio</span></div>}
+    {idle.stage!=='none'&&(isTizenStandalone?createPortal(<div className="samsung-idle-screen" data-idle-stage={idle.stage} aria-hidden="true"><TvIdleClock stage={idle.stage} spot={idle.spot}/></div>,document.body):<div className="home-idle-layer" aria-hidden="true"><span className="home-idle-mark" style={{left:`${6+idle.spot[0]*64}%`,top:`${8+idle.spot[1]*78}%`}}><Play size={14} fill="currentColor"/>hasimio</span></div>)}
   </section>;
   return desktop?<div className={'desktop-spotlight'+(lineup?' with-lineup':'')}>
     {stage}

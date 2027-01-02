@@ -1,5 +1,6 @@
 import {validPalette,type InterfacePalette} from './interface-palette';
 import {validColors,type CustomColors} from './custom-colors';
+import {isTizenStandalone} from './webos/platform';
 import {profileStorage} from './profile-storage';
 export const preferredQualities=['Auto','SD','720p','1080p','2K','4K'] as const;
 export type PreferredQuality=typeof preferredQualities[number];
@@ -39,7 +40,8 @@ export function validSetting(key:string,value:unknown){
   if(key==='audioLanguage'||key==='subtitleLanguage')return typeof value==='string'&&/^[a-z]{2,3}(?:-[a-z]{2})?$/.test(value);
   return typeof value==='number'&&Number.isFinite(value)&&(key==='volume'?value>=0&&value<=1:key==='rate'?value>=0.25&&value<=3:key==='captionSize'?value>=50&&value<=200:key==='captionDelay'?value>=-120&&value<=120:key==='captionPosition'?value>=0&&value<=40:key==='captionBackground'?value>=0&&value<=100:false);
 }
-export function playerSettings():PlayerSettings{try{const data=JSON.parse(profileStorage.getItem(settingsKey)??'{}');return {...defaultSettings,...Object.fromEntries(Object.entries(data).filter(([key,value])=>validSetting(key,value)))};}catch{return {...defaultSettings};}}
+export const tvWatchedKey='hasimio:tv-discover-watched-v1';
+export function playerSettings():PlayerSettings{try{const data=JSON.parse(profileStorage.getItem(settingsKey)??'{}');return {...defaultSettings,...Object.fromEntries(Object.entries(data).filter(([key,value])=>validSetting(key,value))),...(isTizenStandalone?{showWatchedInDiscover:profileStorage.getItem(tvWatchedKey)!=='hide'}:{})};}catch{return {...defaultSettings};}}
 export function savePlayerSettings(settings:PlayerSettings){
   try{
     const text=JSON.stringify(settings);
@@ -57,3 +59,4 @@ export const qualityKeys={movie:'movieQuality',series:'seriesQuality',anime:'ani
 /** Same grouping as the cards' Movie / Series / Anime label. */
 export function qualityKind(meta:{type?:string;category?:string}|undefined):QualityKind{return meta?.category==='anime'||meta?.type==='anime'?'anime':meta?.type==='series'?'series':'movie';}
 export function preferredQualityFor(settings:Pick<PlayerSettings,'preferredQuality'|'movieQuality'|'seriesQuality'|'animeQuality'>,kind:QualityKind):PreferredQuality{return settings[qualityKeys[kind]]??settings.preferredQuality;}
+

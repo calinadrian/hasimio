@@ -1,0 +1,6 @@
+# Preserve the exact tested standalone widget/player input and runtime assets.
+/tizen55/** -text
+/tv-player/** -text
+/tizen-direct.html -text
+# This inherited SVG is hashed as raw bytes by Vite; keep the validated widget bytes.
+/src/seek-marker-assets/sauron.svg -text

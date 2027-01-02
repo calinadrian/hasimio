@@ -2,18 +2,23 @@ import PaletteEditor from './PaletteEditor';
 import {themeColors,themeKeys,selectedTheme} from './interface-palette';
 import {playerSettings,savePlayerSettings,preferredQualities,preferredQualityFor,qualityKeys,type PreferredQuality,type PlayerSettings} from './preferences';
 import {languageName,subtitleLanguages} from './playback-tracks';
+import {tvWatchedKey} from './preferences';
+import {profileStorage as tvProfile} from './profile-storage';
 import {usePlayerSettings} from './use-player-settings';
 import {currentProfile,requestProfilePicker} from './profile-storage';
 import {deviceSync} from './device-sync';
 import {EnginePanel,useEngine} from './EngineStatus';
 import {version as appVersion} from '../package.json';
+import {editionLabel} from './webos/samsung-edition';
 import {useState} from 'react';
 import {desktop,UpdatePanel,type UpdateState} from './DesktopUpdates';
 import {Captions,Check,Download,Keyboard,Palette,PlayCircle,Server,Users} from 'lucide-react';
 import {debridProviders,saveDebrid,savedDebrid,validDebridKey} from './debrid';
-import {isWebOS} from './webos/platform';
+import {isWebOS,isTizenStandalone} from './webos/platform';
 import {isAndroidTV} from './android/platform';
 import './settings.css';
+import {readTvUiSize,saveTvUiSize,tvUiSizes,type TvUiSize} from './webos/ui-size';
+import {readTvBufferMb,saveTvBufferMb,tvBufferOptions,readTvSystemMemory,formatTvMemory,type TvBufferMb} from './webos/tv-buffer';
 
 const groups=[
   {id:'appearance',name:'Appearance',icon:Palette},
@@ -45,11 +50,11 @@ function DebridSettings(){
   }
   function remove(){
     if(!saveDebrid(undefined)){setMessage({text:'Could not remove your key. Check storage on this device.',tone:'warning'});return;}
-    setSaved(undefined);setKey('');setMessage({text:'Removed. Torrentio sources play as torrents again.',tone:'success'});
+    setSaved(undefined);setKey('');setMessage({text:isTizenStandalone?'Account removed. Your separate peer-search preference is unchanged.':'Removed. Torrentio sources play as torrents again.',tone:'success'});
   }
   return <div className="settings-card">
-    <h2>Debrid</h2>
-    <p>{current?<>Key saved for <strong>{current.name}</strong> (ending {saved!.key.slice(-4)}). Sources marked with a plus, such as [RD+], can play without peers.</>:'Optional. Use a debrid account to play cached Torrentio sources without waiting for peers. Your key is saved on this device only.'}</p>
+    <h2>Debrid</h2>{isTizenStandalone&&<p>Optional. This TV stores one account for all its Hasimio profiles. When you request direct links, it sends the key to Torrentio over HTTPS so Torrentio can use the selected service. Peer search is a separate option under Extensions.</p>}
+    <p>{current?<>Key saved for <strong>{current.name}</strong>{!isTizenStandalone&&<> (ending {saved!.key.slice(-4)})</>}. Sources marked with a plus, such as [RD+], can play without peers.</>:'Optional. Use a debrid account to play cached Torrentio sources without waiting for peers. Your key is saved on this device only.'}</p>
     <label className="settings-field">Service<select value={provider} onChange={event=>{setProvider(event.target.value);setKey('');setMessage(undefined);}}>{debridProviders.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <label className="settings-field">API key<input type="password" autoComplete="off" spellCheck={false} placeholder={'From '+chosen.keyPage} value={key} onChange={event=>{setKey(event.target.value);setMessage(undefined);}}/></label>
     <div className="settings-actions"><button className="button primary" onClick={save}>Save</button>{saved&&<button className="button secondary" onClick={remove}>Remove</button>}</div>
@@ -62,6 +67,11 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
   const sectionName=(item:typeof groups[number])=>item.id==='updates'&&updateState?.status==='ready'?'Updates · Ready':item.name;
   const [group,setGroup]=useState<Group>('appearance');
   const [saveFailed,setSaveFailed]=useState(false);
+  const [tvUiSize,setTvUiSize]=useState(readTvUiSize);
+  const [tvBuffer,setTvBuffer]=useState(readTvBufferMb);
+  const [tvMemory,setTvMemory]=useState(readTvSystemMemory);
+  const chooseTvBuffer=(size:TvBufferMb)=>{const saved=saveTvBufferMb(size);setSaveFailed(!saved);if(saved)setTvBuffer(size);};
+  const chooseTvUiSize=(size:TvUiSize)=>{const saved=saveTvUiSize(size);setSaveFailed(!saved);if(saved){setTvUiSize(size);requestAnimationFrame(()=>{const active=document.activeElement;if(active instanceof HTMLElement)active.scrollIntoView({block:'nearest',inline:'nearest'});});}};
   const settings=usePlayerSettings();
   const engine=useEngine();
   const theme=selectedTheme(settings);
@@ -69,6 +79,10 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
   const profile=currentProfile();
   const languages=[...new Set([settings.subtitleLanguage,...(settings.audioLanguage?[settings.audioLanguage]:[]),...subtitleLanguages])].sort((a,b)=>languageName(a).localeCompare(languageName(b)));
   const update=(next:Partial<PlayerSettings>)=>{
+    if(isTizenStandalone && next.showWatchedInDiscover!==undefined){
+      try{tvProfile.setItem(tvWatchedKey,next.showWatchedInDiscover?'show':'hide');window.dispatchEvent(new Event('hasimio:settings'));setSaveFailed(false);return true;}
+      catch{setSaveFailed(true);return false;}
+    }
     const saved=savePlayerSettings({...playerSettings(),...next});
     setSaveFailed(!saved);
     return saved;
@@ -90,6 +104,8 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
     {saveFailed&&<p role="alert" className="error">Could not save your changes. Check storage on this device and try again.</p>}
     {/* Keep drafts mounted when switching between groups. TV remotes retain one continuous page. */}
     <div id="settings-appearance" hidden={hide('appearance')}>
+    {isTizenStandalone&&<section className="settings-card" aria-label="TV interface size"><h2>TV interface size</h2><p>Choose the size of text, posters and remote controls. Changes take effect immediately on this TV and do not change video resolution.</p><div className="samsung-size-options" role="group" aria-label="Interface zoom">{tvUiSizes.map(size=><button key={size} type="button" className="button secondary samsung-size-option" aria-pressed={tvUiSize===size} aria-label={`${size}% interface size`} onClick={()=>chooseTvUiSize(size)}><span>{size}%<small>{size===150?'Large (default)':size===100?'Original':size===115?'Medium':'Comfortable'}</small></span></button>)}</div><small role="status">Current size: {tvUiSize}%. Saved on this TV.</small></section>}
+    {isTizenStandalone&&<section className="settings-card samsung-buffer-settings" aria-label="TV buffer and memory"><h2>TV buffer &amp; memory</h2><p>Choose the buffer target for the next HLS or peer playback. Smaller values use less memory.</p><label className="settings-field">Playback buffer target<select aria-label="Playback buffer target" value={tvBuffer} onChange={event=>chooseTvBuffer(Number(event.target.value) as TvBufferMb)}>{tvBufferOptions.map(size=><option key={size} value={size}>{size} MB{size===16?' (lower memory)':size===30?' (recommended)':' (more buffering)'}</option>)}</select></label><div className="samsung-memory-values" aria-live="polite"><div><small>TV system RAM</small><strong>{formatTvMemory(tvMemory.total)}</strong></div><div><small>Available now</small><strong>{formatTvMemory(tvMemory.available)}</strong></div></div><div className="settings-actions"><button className="button secondary" onClick={()=>setTvMemory(readTvSystemMemory())}>Refresh memory</button></div><small>{tvBuffer} MB applies to the HLS media buffer target and Hasimio Player’s peer-data cache. The TV controls its decoder buffers separately; this is not a total memory limit.</small></section>}
     <section className="settings-card appearance-settings" aria-label="Appearance">
       <h2>Appearance</h2>
       <div className="theme-choices" role="group" aria-label="Choose a theme">
@@ -142,7 +158,8 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
       <h2>Playback</h2>
       <label className="settings-field">Preferred audio language<select value={settings.audioLanguage} onChange={event=>update({audioLanguage:event.target.value})}><option value="">Source default</option>{languages.map(code=><option key={code} value={code}>{languageName(code)}</option>)}</select></label>
       {(['movie','series','anime'] as const).map(kind=><label key={kind} className="settings-field">{kind==='movie'?'Movie quality':kind==='series'?'Series quality':'Anime quality'}<select value={preferredQualityFor(settings,kind)} onChange={event=>update({[qualityKeys[kind]]:event.target.value as PreferredQuality})}>{preferredQualities.map(quality=><option key={quality} value={quality}>{quality==='Auto'?'Auto (1080p preferred)':quality==='2K'?'2K · 1440p':quality==='4K'?'4K · 2160p':quality}</option>)}</select></label>)}
-      <label className="settings-field">Play and Continue watching<select value={settings.directPlay?'direct':'details'} onChange={event=>update({directPlay:event.target.value==='direct'})}><option value="direct">Play directly</option><option value="details">Open details first</option></select></label>
+      <label className="settings-field">{isTizenStandalone?'Featured Play button':'Play and Continue watching'}<select value={settings.directPlay?'direct':'details'} onChange={event=>update({directPlay:event.target.value==='direct'})}><option value="direct">Play directly</option><option value="details">Open details first</option></select></label>
+      {isTizenStandalone&&<p>Continue Watching cards always open More Info. Choose Resume there, or remove a title from the row without clearing its progress.</p>}
       <label className="settings-toggle"><input type="checkbox" checked={settings.autoPlayNext} onChange={event=>update({autoPlayNext:event.target.checked})}/>Play the next episode automatically</label>
       <details className="settings-help"><summary>How Hasimio chooses a source</summary>
         <p>Automatic playback tries your preferred audio language first, then other playable sources if the matching ones fail. It also favors cached debrid files, matching subtitles and your preferred quality. If that quality is unavailable, it tries the closest lower one. You can always pick a source in title details.</p>
@@ -153,8 +170,8 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
     <div className="settings-card">
       <h2>Subtitles</h2>
       <label className="settings-field">Preferred subtitle language<select value={settings.subtitleLanguage} onChange={event=>update({subtitleLanguage:event.target.value,autoSubtitles:true})}>{languages.map(code=><option key={code} value={code}>{languageName(code)}</option>)}</select></label>
-      <label className="settings-toggle"><input type="checkbox" checked={settings.autoSubtitles} onChange={event=>update({autoSubtitles:event.target.checked})}/>Automatically load my preferred subtitles</label>
-      <p>If a matching track is missing, Hasimio looks online. You can change the language, size and timing in the player.</p>
+      <label className="settings-toggle"><input type="checkbox" checked={settings.autoSubtitles} onChange={event=>update({autoSubtitles:event.target.checked})}/>{isTizenStandalone?"Automatically select matching embedded tracks (direct playback)":"Automatically load my preferred subtitles"}</label>
+      <p>{isTizenStandalone?'In Hasimio Player, press Down twice for Subtitles. Search OpenSubtitles to look for an IMDb movie or episode in your preferred language. The title or episode ID is only sent when you choose Search. Direct playback uses compatible embedded tracks.':'If a matching track is missing, Hasimio looks online. You can change the language, size and timing in the player.'}</p>
     </div>
     </div>
     <div id="settings-services" hidden={hide('services')}>
@@ -165,7 +182,7 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
     <DebridSettings/>
     </div>
     <div id="settings-shortcuts" hidden={hide('shortcuts')}>
-    {isWebOS?<p className="settings-saved">Hasimio v{appVersion}</p>:<div className="settings-card">
+    {isWebOS?<p className="settings-saved">Hasimio {editionLabel(isTizenStandalone,appVersion)}</p>:<div className="settings-card">
       <h2>Keyboard shortcuts</h2>
       <dl className="settings-shortcuts">
         <div><dt><kbd>/</kbd></dt><dd>Focus search</dd></div>
@@ -186,3 +203,5 @@ export default function Settings({updateState}:{updateState?:UpdateState}){
     </div>
   </section>;
 }
+
+

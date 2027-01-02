@@ -20,10 +20,12 @@ import {useQuickTrackInspection} from './source-inspection';
 import {QUICK_PLAY_GRACE_MS,type PlaybackAttempt,type PlaybackStartup,playbackSourceKey,quickPlayDecision,recoverPlayback,nextRecoveryCandidate,beginPlayback,playbackStartupEvent,seederWaitBudget,type SeederWait} from './quick-play';
 import {adjacentEpisodes} from './next-episode';
 import {similarSource,similarTitles} from './recommendations';
-import {isWebOS} from './webos/platform';
+import {playPeer} from './webos/companion-progress';
+import {peerMode,isWebOS,isTizenStandalone} from './webos/platform';
 import {isAndroidArm32,isAndroidTV} from './android/platform';
 import {prefetchLiveSeeders,useLiveSeeders,withLiveSeeders} from './webos/live-seeders';
 import Poster,{FeatureHorizon} from './Poster';
+import {posterTitles} from './poster-registry';
 import PosterImage from './PosterImage';
 import MediaShelf from './MediaShelf';
 import Description from './Description';
@@ -63,6 +65,8 @@ type Props={
   saved:(meta:Meta)=>boolean;
   keepImdbTitle:(meta:Meta)=>boolean;
   cardProgress:(meta:Meta)=>CardProgress|undefined;
+  continueItems?:Meta[];
+  onRemoveFromContinue?:(meta:Meta)=>void;
   onToggleSave:(meta:Meta)=>void;
   onToggleWatched:(meta:Meta)=>void;
   onUpdateMeta:(original:Meta,updated:Meta)=>void;
@@ -74,7 +78,7 @@ type Props={
 
 const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function DetailDialog({
   addons,library,history,preferences,engine,
-  saved,keepImdbTitle,cardProgress,
+  saved,keepImdbTitle,cardProgress,continueItems,onRemoveFromContinue,
   onToggleSave,onToggleWatched,onUpdateMeta,onRememberProgressMetadata,
   onOpenActor,onManageExtensions,getBrowseRow,
 },ref){
@@ -101,6 +105,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   const dialog=useRef<HTMLDialogElement>(null);
   const playOnly=useRef(false);
   const opener=useRef<HTMLElement|null>(null);
+  const fallbackOpener=useRef<HTMLElement|null>(null);
+  const continueFocus=useRef<{original:Meta;adjacent?:Meta}|undefined>(undefined);
   const detailAbort=useRef<AbortController>(undefined);
   const detailCache=useRef(new Map<string,Meta>());
   const moreLikeCache=useRef(new Map<string,Meta[]>());
@@ -132,7 +138,51 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
       setToastContainer(element);
     }else{
       setToastContainer(null);
-      if(element.open)element.close();
+      if(element.open){
+        element.close();
+        // Samsung may recycle the originating poster after a shelf mutation.
+        // Restore only after the actual modal closes, when the rest of the DOM
+        // is no longer inert. Never accept BODY or an invisible old opener.
+        if(isTizenStandalone){
+          const original=opener.current,neighbour=fallbackOpener.current,identity=continueFocus.current;
+          continueFocus.current=undefined;
+          opener.current=null;fallbackOpener.current=null;
+          const restore=()=>{
+            if(dialog.current?.open||document.querySelector('dialog[open]'))return;
+            const onScreen=(node:HTMLElement|null)=>!!node?.isConnected&&node.matches('button:not(:disabled),a[href],input:not(:disabled),[tabindex]')&&!!node.getClientRects().length;
+            const first=(selector:string)=>Array.from(document.querySelectorAll<HTMLElement>(selector)).find(node=>onScreen(node))??null;
+            // Continuing rows are virtualized: a node can be retained or recycled
+            // for a different title. Resolve original / next by actual title as well.
+            const resumeCards=identity?Array.from(document.querySelectorAll<HTMLElement>('main .poster-card.wide-card')).filter(onScreen):[];
+            const match=(meta:Meta|undefined)=>meta?resumeCards.find(button=>{const title=posterTitles.get(button);return !!title&&sameTitle(meta,title);})??null:null;
+            // No surviving card in its own row? Return to the stable current
+            // sidebar item before considering a recommendation that can recycle.
+            const navigation=first('.sidebar .nav-item[aria-current="page"]')??first('nav button[aria-current="page"]');
+            for(const candidate of [identity?match(identity.original):original,identity?match(identity.adjacent):neighbour,navigation,first('main .poster-card'),first('main .hero button'),first('main button')]){
+              if(!candidate||!onScreen(candidate))continue;
+              candidate.focus({preventScroll:true});
+              if(document.activeElement===candidate)return;
+            }
+          };
+          restore();
+          // A disappearing final Resume card can cause one late shelf commit
+          // after modal close. Retry briefly only when focus was actually lost
+          // in this same view, and stop on ANY subsequent user interaction.
+          const page=document.querySelector('main')?.getAttribute('data-page');
+          let interacted=false;
+          const cancelRestore=()=>{interacted=true;};
+          document.addEventListener('keydown',cancelRestore,true);
+          document.addEventListener('pointerdown',cancelRestore,true);
+          const retry=()=>{
+            if(interacted||document.querySelector('main')?.getAttribute('data-page')!==page||dialog.current?.open||document.querySelector('dialog[open]'))return;
+            if(document.activeElement===document.body||!document.activeElement?.isConnected)restore();
+          };
+          requestAnimationFrame(retry);
+          setTimeout(retry,120);
+          setTimeout(retry,270);
+          setTimeout(()=>{document.removeEventListener('keydown',cancelRestore,true);document.removeEventListener('pointerdown',cancelRestore,true);},320);
+        }
+      }
     }
   },[Boolean(selected)]);
   useEffect(()=>()=>setToastContainer(null),[]);
@@ -158,8 +208,8 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     playOnly.current=false;
     setStreamsFor('');
     setToastContainer(null);
-    // TV: return to the poster (or button) the title was opened from.
-    if(isWebOS||isAndroidTV){
+    // Other TV platforms retain their existing opener restoration behavior.
+    if(!isTizenStandalone&&(isWebOS||isAndroidTV)){
       const back=opener.current;opener.current=null;
       requestAnimationFrame(()=>{if(back?.isConnected&&!dialog.current?.open)back.focus({preventScroll:true});});
     }
@@ -170,7 +220,16 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     if(options&&'rowKey' in options)setBrowseRow(rowKey);
     const {addons:currentAddons,library:currentLibrary,history:currentHistory,keepImdbTitle:keepImdb,onUpdateMeta:updateMeta}=latest.current;
     cancelPrefetch();const request=++detailRequest.current;provisionalEpisode.current=undefined;pinnedEpisode.current=undefined;
-    if(!dialog.current?.open)opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    if(!dialog.current?.open){
+      const origin=document.activeElement instanceof HTMLElement?document.activeElement:null;
+      opener.current=origin;fallbackOpener.current=null;continueFocus.current=undefined;
+      if(isTizenStandalone&&rowKey==='continue'&&origin?.matches('.poster-card.wide-card')){
+        const shelf=origin.closest('.media-shelf,.paged-collection')??origin.parentElement;
+        const cards=Array.from(shelf?.querySelectorAll<HTMLElement>('.poster-card.wide-card')??[]),i=cards.indexOf(origin);
+        const adjacent=i>=0?(cards[i+1]??cards[i-1]):undefined;
+        continueFocus.current={original:meta,adjacent:adjacent?posterTitles.get(adjacent):undefined};
+      }
+    }
     detailAbort.current?.abort();
     const controller=new AbortController();detailAbort.current=controller;
     const cacheKey=JSON.stringify([meta.type,meta.id,currentAddons.filter(a=>a.enabled).map(a=>[a.url,a.manifest.version])]);
@@ -277,7 +336,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     if(!actions||!header){element.classList.remove('scrolled');return;}
     // Measure after wrapping or expanding the synopsis, never during scrolling.
     const measure=()=>{
-      actionThreshold.current=actions.offsetTop+actions.offsetHeight-60;
+      actionThreshold.current=actions.offsetTop+actions.offsetHeight-(element.querySelector<HTMLElement>('.dialog-bar')?.offsetHeight??60);
       element.classList.toggle('scrolled',element.scrollTop>=actionThreshold.current);
     };
     measure();
@@ -287,13 +346,15 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   },[selectedKey,Boolean(playing),Boolean(queuedEpisode),starting,sourcesOpen]);
   const trackCacheRevision=useSyncExternalStore(subscribeTrackChanges,trackRevision);
   // TV: rank by live tracker counts, not the indexes' stale ones (webos/live-seeders.ts).
-  const liveCounts=isWebOS||import.meta.env.VITE_ANDROID==='true'||engine.state==='ready';
+  const liveCounts=!isTizenStandalone&&(isWebOS||import.meta.env.VITE_ANDROID==='true'||engine.state==='ready');
   const liveSwarm=useLiveSeeders(streams,liveCounts&&!!selected);
   // Movies, series and anime can each have their own preferred quality (Settings > Playback).
   const qualityFor=qualityKind(selected);
   const sourcePreferences=useMemo(()=>({...preferences,preferredQuality:preferredQualityFor(preferences,qualityFor)}),[preferences,qualityFor]);
   const rankedSources=useMemo(()=>rankSources(liveCounts?withLiveSeeders(streams,liveSwarm.counts):streams,sourcePreferences,videoId),[streams,sourcePreferences,videoId,trackCacheRevision,liveSwarm.counts,liveCounts]);
-  const quickSource=rankedSources.find(stream=>stream.debrid!=='uncached');
+  const quickSource=rankedSources.find(stream=>stream.debrid!=='uncached'&&(!isTizenStandalone||usableSource(stream)||(peerMode()&&!!stream.infoHash)));
+  const nativeLookup=!!selected&&peerMode()&&addons.some(a=>a.enabled&&a.url==='/api/extensions/torrentio/manifest.json')&&
+    (selected.type==='movie'?/^tt\d{5,12}$/:/^tt\d{5,12}:\d{1,4}:\d{1,5}$/).test(videoId);
   // A generation identifies the actual player, rather than a mutable ranked
   // list. A provider finishing, a track inspection and a late error from a
   // destroyed player cannot replay the same failed callback or change episodes.
@@ -337,9 +398,18 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     if(retryInMs!==undefined){const timer=setTimeout(()=>setQueueTick(value=>value+1),retryInMs);return()=>clearTimeout(timer);}
     if(decision.action==='wait')return;
     setQueuedEpisode(undefined);setQuickPlay(undefined);queuedSince.current=undefined;
-    if(decision.action==='play'&&quickSource){confirmEpisode();setPlayback(beginPlayback(quickSource,'automatic',videoId));}
+    if(decision.action==='play'&&quickSource){
+      confirmEpisode();
+      if(isTizenStandalone&&quickSource.infoHash&&selected){
+        if(peerMode())playPeer(quickSource.infoHash.toLowerCase()+'/'+(quickSource.fileIdx??-1),selected.type,selected.id,videoId);
+        else setSourcesOpen(true);
+      }else setPlayback(beginPlayback(quickSource,'automatic',videoId));
+    }else if(nativeLookup&&selected){
+      confirmEpisode();playPeer(videoId,selected.type,selected.id,videoId,true);
+    }
+    else if(isTizenStandalone&&rankedSources.some(s=>s.infoHash))setSourcesOpen(true);
     else notify('No playable source was found. Choose another source.',undefined,'warning');
-  },[automatic,videoId,streamsFor,quickPlay,quickSource,streamLoading,inspecting,queueTick,liveSwarm.pending]);
+  },[automatic,videoId,streamsFor,quickPlay,quickSource,streamLoading,inspecting,queueTick,liveSwarm.pending,nativeLookup]);
 
   // More like this in the details, from the title's genres. Cached per title so reopening is instant.
   useEffect(()=>{
@@ -363,7 +433,11 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
   useEffect(()=>{
     if(!isWebOS||!selected||playing)return;
     const frame=requestAnimationFrame(()=>{
-      dialog.current?.querySelector<HTMLButtonElement>('.detail-actions .primary,.queued-episode .button')?.focus({preventScroll:true});
+      const element=dialog.current;if(!element)return;
+      const primary=element.querySelector<HTMLButtonElement>('.detail-actions .primary,.queued-episode .button');
+      const target=isTizenStandalone&&primary?.getAttribute('aria-disabled')==='true'?element.querySelector<HTMLButtonElement>('.detail-actions .detail-source-action'):primary;
+      target?.focus({preventScroll:true});
+      if(isTizenStandalone&&target){const box=target.getBoundingClientRect(),bounds=element.getBoundingClientRect(),bar=element.querySelector('.dialog-bar')?.getBoundingClientRect();const top=Math.max(bounds.top,bar?.bottom??bounds.top)+8;if(box.top<top)element.scrollTop+=box.top-top;else if(box.bottom>bounds.bottom-8)element.scrollTop+=box.bottom-bounds.bottom+8;}
     });
     return()=>cancelAnimationFrame(frame);
   },[selected?.id,selected?.type,Boolean(playing),Boolean(queuedEpisode),automatic]);
@@ -406,6 +480,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     const target=watchTarget(id);if(!target)return;
     const before={[target.key]:savedProgress(target.key)},label=id?target.episodeLabel:selected.name;
     if(!setWatched([target],watched))return watchSaveError();
+    if(isTizenStandalone&&watched&&selected.type==='movie')onRememberProgressMetadata(selected);
     notify(`${label} marked as ${watched?'watched':'unwatched'}`,()=>{if(!restoreProgress(before))watchSaveError();});
   }
   function changeEpisodesWatched(videos:NonNullable<Meta['videos']>,watched:boolean,scope?:string){
@@ -428,7 +503,12 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     changeEpisodesWatched(episodes,watched,label);
   }
 
-  function startPlayback(stream:Stream){if(streamsFor!==videoId)return;confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(beginPlayback(stream,'manual',videoId));}
+  function startPlayback(stream:Stream){if(streamsFor!==videoId)return;
+    if(isTizenStandalone&&stream.infoHash){
+      if(peerMode()&&selected)playPeer(stream.infoHash.toLowerCase()+'/'+(stream.fileIdx??-1),selected.type,selected.id,videoId);
+      return;
+    }
+    confirmEpisode();setQueuedEpisode(undefined);setQuickPlay(undefined);setPlayback(beginPlayback(stream,'manual',videoId));}
   function playEpisode(id:string){if(!selected||id===episode)return;cancelPrefetch();confirmEpisode(id);queuedSince.current=undefined;setQuickPlay(undefined);streamRequest.current++;setQueuedEpisode(id);setPlayback(undefined);setStreams([]);setStreamError('');setStreamLoading(true);setEpisode(id);}
 
   const currentProgress=selected&&history[progressKey(selected.type,episode||selected.id)];
@@ -522,7 +602,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
 
 
   const searching=(automatic||streamLoading&&!quickSource)&&!playEarly;
-  const unavailable=(!quickSource&&!playEarly)||automatic;
+  const unavailable=(!quickSource&&!playEarly&&!nativeLookup)||automatic;
   const actionLabel=episodeWait==='loading'?'Loading episodes…'
     :episodeWait==='failed'?'Episodes unavailable'
     :episodeWait==='none'?'No episodes yet'
@@ -543,6 +623,28 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
     {!compact&&streams.length>0&&<small>{streams.length.toLocaleString()}</small>}
     {!compact&&streamLoading&&<LoaderCircle className="spin" size={14} aria-hidden="true"/>}
   </button>;
+  const resumeEntry=isTizenStandalone&&selected?continueItems?.find(meta=>sameTitle(meta,selected)):undefined;
+  const removeResumeEntry=()=>{
+    if(!resumeEntry||!onRemoveFromContinue)return;
+    const origin=opener.current;
+    if(origin?.classList.contains('wide-card')){
+      const shelf=origin.closest('.media-shelf,.paged-collection')??origin.parentElement;
+      const cards=Array.from(shelf?.querySelectorAll<HTMLElement>('.poster-card')??[]),i=cards.indexOf(origin);
+      if(i>=0)fallbackOpener.current=cards[i+1]??cards[i-1]??null;
+    }
+    onRemoveFromContinue(resumeEntry);
+    requestAnimationFrame(()=>{if(dialog.current?.open){
+      const target=dialog.current.querySelector<HTMLElement>('.detail-actions button.primary:not([aria-disabled="true"]),.detail-actions .sources-toggle');
+      target?.focus({preventScroll:true});
+    }});
+  };
+  const titleActions=selected&&(<div className="detail-actions">
+                    {primaryPlay}
+                    {sourceAction(false)}
+                    <button className={`button secondary${inLibrary?' is-saved':''}`} aria-pressed={inLibrary} aria-label={inLibrary?'Remove from Watch later':'Add to Watch later'} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Bookmark size={18}/>} {inLibrary?'Saved':'Watch later'}</button>
+                    {selected.type==='movie'&&<button className={`button secondary ${currentProgress?.completed?'is-saved':''}`} aria-pressed={!!currentProgress?.completed} onClick={()=>toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed?<Check size={18}/>:<CircleCheck size={18}/>} {currentProgress?.completed?'Watched':'Mark as watched'}</button>}
+                    {resumeEntry&&onRemoveFromContinue&&<button type="button" className="button secondary continue-hide-action" onClick={removeResumeEntry}><X size={18} aria-hidden="true"/> Remove from Continue Watching</button>}
+                  </div>);
   return <dialog
     aria-label={sourceSheetActive?`Sources for ${selected?.name}`:selected?.name||'Media details'}
     data-sources-empty={sourceSheetActive&&!streams.length||undefined}
@@ -560,10 +662,11 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
       if(playing||queuedEpisode||starting||sourceSheetActive)return;
         e.currentTarget.classList.toggle('scrolled',e.currentTarget.scrollTop>=actionThreshold.current);
     }}
-    data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${selected?.type==='movie'?' movie-detail':''}${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
+    data-source-palette={titleSurface?preferences.sourcePalette:undefined} className={`detail-dialog${isTizenStandalone&&titleSurface&&!sourceSheetActive?' samsung-title-detail':''}${selected?.type==='movie'?' movie-detail':''}${playing||queuedEpisode||starting?' playback-dialog':''}${sourceSheetActive?' source-sheet-dialog':''}`}>
     {selected&&<>
       {!playing&&!queuedEpisode&&!starting&&<div className="dialog-bar">
         {sourceSheetActive&&<button type="button" className="source-title-back" onClick={()=>setSourcesOpen(false)}><ArrowLeft size={18}/> Title details</button>}
+        {isTizenStandalone&&!sourceSheetActive&&<span className="tv-detail-bar-tag" aria-hidden="true">More info</span>}
         <strong aria-hidden="true">{sourceSheetActive?'Sources':selected.name}</strong>
         {!sourceSheetActive&&!isWebOS&&!isAndroidTV&&<div className="detail-follow">{primaryPlay}{sourceAction(true)}</div>}
         {!sourceSheetActive&&browseIndex>=0&&(browseItems.length>1||activeRow?.hasMore)&&<div className="detail-browse" aria-label="Browse titles">
@@ -590,16 +693,19 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                     <h2>{currentEpisodeTitle||selected.name}</h2>
                     <p>{sourceContext.filter(Boolean).join(' · ')}</p>
                   </div>
-                  {streams.length>0&&primaryPlay}
+                  {isTizenStandalone?<div className="tv-source-title-actions">
+                    {(streams.length>0||nativeLookup)&&primaryPlay}
+                    {!!streams.length&&nativeLookup&&<button type="button" className="button secondary tv-source-native-lookup" aria-label="Play via Torrentio · Public peers" onClick={()=>playPeer(videoId,selected.type,selected.id,videoId,true)}>Torrentio</button>}
+                  </div>:streams.length>0&&primaryPlay}
                 </div>:<>
-                <header className="detail-heading">
-                  <div className="detail-art" aria-hidden="true">
+                {(()=>{
+                  const art=<div className="detail-art" aria-hidden="true">
                     {detailBackdrop.src
                       ?<img key={detailBackdrop.src} className="detail-art-img" src={detailBackdrop.src} alt="" decoding="async" ref={img=>{if(img?.complete&&img.naturalWidth>0)img.classList.add('loaded');}} onLoad={e=>e.currentTarget.classList.add('loaded')}/>
                       :<><FeatureHorizon meta={selected}/>{detailBackdrop.settled&&posterSources(selected).length>0&&<div className="detail-poster"><PosterImage meta={selected} loading="eager"/></div>}</>}
                     <div className="detail-art-shade"/>
-                  </div>
-                  <div className="detail-title">
+                  </div>;
+                  const title=<div className="detail-title">
                     <div className="detail-kind"><KindIcon size={16} aria-hidden="true"/>{mediaLabel(selected)}</div>
                     <h2>{selected.name}</h2>
                     <p className="detail-meta-line">
@@ -609,26 +715,25 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
                       {!!selected.genres?.length&&<span className="detail-genres">{selected.genres.join(' · ')}</span>}
                       {detailLoading&&<span className="loading detail-loading-inline" role="status"><LoaderCircle className="spin" size={14}/> Loading details…</span>}
                     </p>
-                  </div>
-                  {detailLoading&&!selected.description
+                  </div>;
+                  const description=detailLoading&&!selected.description
                     ?<div className="description-block description-skeleton" aria-hidden="true"><span/><span/><span/></div>
-                    :selected.description&&<Description text={selected.description}/>}
-                  {sourceRemaining&&currentProgress&&<div className="detail-resume">
+                    :selected.description&&<Description text={selected.description}/>;
+                  const progress=sourceRemaining&&currentProgress&&<div className="detail-resume">
                     <span><i style={{width:Math.min(100,currentProgress.position/currentProgress.duration*100)+'%'}}/></span>
                     {currentEpisodeTitle&&<b>{currentEpisodeTitle}</b>}{sourceRemaining}
-                  </div>}
-                  <div className="detail-actions">
-                    {primaryPlay}
-                    {sourceAction(false)}
-                    <button className={`button secondary${inLibrary?' is-saved':''}`} aria-pressed={inLibrary} aria-label={inLibrary?'Remove from Watch later':'Add to Watch later'} title={inLibrary?'Remove from Watch later':'Add to Watch later'} onClick={()=>onToggleSave(selected)}>{inLibrary?<Check size={18}/>:<Bookmark size={18}/>} {inLibrary?'Saved':'Watch later'}</button>
-                    {selected.type==='movie'&&<button className={`button secondary ${currentProgress?.completed?'is-saved':''}`} aria-pressed={!!currentProgress?.completed} onClick={()=>toggleWatched(undefined,!currentProgress?.completed)}>{currentProgress?.completed?<Check size={18}/>:<CircleCheck size={18}/>} {currentProgress?.completed?'Watched':'Mark as watched'}</button>}
-                  </div>
-                </header>
+                  </div>;
+                  return <header className="detail-heading">
+                    {isTizenStandalone?<><div className="tv-detail-intro"><div className="tv-detail-copy">{title}{description}{progress}</div>{art}</div>{titleActions}</>
+                      :<>{art}{title}{description}{progress}{titleActions}</>}
+                  </header>;
+                })()}
 
                 {selected.type!=='movie'&&<EpisodeList meta={selected} episode={episode} history={history} onSelect={chooseEpisode} onToggleWatched={toggleWatched} onMarkPrevious={markPreviousWatched} onMarkAll={()=>markPreviousWatched()} onMarkAllUnwatched={markAllUnwatched} onMarkSeason={markSeasonWatched}/>}
                 </>}
+
                 {(!isWebOS||sourcesOpen)&&<StreamPicker videoId={episode||selected.id} kind={qualityFor} key={`${selected.type}:${episode||selected.id}`} streams={streams} loading={streamLoading} error={streamError} automatic={automatic} episodes={episodeWait} expanded={sourcesOpen} onChooseQuality={selected.type==='movie'?openSourceSheet:undefined} recommended={quickSource&&usableSource(quickSource)?quickSource:undefined} onPlay={startPlayback} onRetry={episodeWait?reloadDetails:retryStreams} onManage={()=>{closeDetail();onManageExtensions();}}/>}
-                {!sourceSheetActive&&<TitleCast meta={selected} onSelect={person=>{closeDetail();onOpenActor(person);}}/>}
+                {!isTizenStandalone&&!sourceSheetActive&&<TitleCast meta={selected} onSelect={person=>{closeDetail();onOpenActor(person);}}/>}
                 {!sourceSheetActive&&moreLike.length>0&&<MediaShelf title="More like this" source="Similar genres">{moreLike.map(meta=><Poster key={meta.type+':'+meta.id} progress={cardProgress(meta)} meta={meta} saved={saved(meta)} onToggleSave={()=>onToggleSave(meta)} onToggleWatched={()=>onToggleWatched(meta)} onClick={()=>void open(meta,{rowKey:undefined})}/>)}</MediaShelf>}
               </div>
             </>}
@@ -637,3 +742,7 @@ const DetailDialog=React.memo(forwardRef<DetailDialogHandle,Props>(function Deta
 }));
 
 export default DetailDialog;
+
+
+
+

@@ -1,4 +1,5 @@
 import { engineBase } from './engine';
+import {isTizenStandalone,standaloneAddonAvailable,standaloneHttpsUrl} from './webos/platform';
 export type Video = { id: string; title?: string; name?: string; season?: number; seasonName?: string; episode?: number; released?: string; aired?: boolean; releaseSource?: 'tvmaze'; episodeDetailsSource?: 'tvmaze'; thumbnail?: string; overview?: string; description?: string; runtime?:string|number };
 export type Meta = { id: string; type: string; name: string; originalName?: string; animeFormat?: string; seriesName?: string; seasonLabel?: string; seriesKeys?: string[]; seasonIds?: string[]; episodeDatesVersion?: number; imdbIds?: string[]; aliases?: string[]; poster?: string; background?: string; description?: string; releaseInfo?: string; released?: string; imdbRating?: string; votes?: number; genres?: string[]; runtime?: string; videos?: Video[]; category?: 'anime'; sourceUrl?: string; metadataFetchedAt?: number; metadataError?: string; metadataPartial?: boolean };
 export type Resource = string | { name: string; types?: string[]; idPrefixes?: string[] };
@@ -12,7 +13,7 @@ export const titlesUrl = '/api/extensions/titles/manifest.json';
 export function releaseLabel(info?:string){return info?.trim().replace(/^(\d{4})\s*[-–—]$/,'$1');}
 export function manifestUrl(input: string) {
   const url = new URL(input.trim().replace(/^stremio:\/\//i, 'https://'));
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('Enter an HTTP or HTTPS manifest URL without embedded credentials.');
+  if ((isTizenStandalone&&!standaloneHttpsUrl(url.href)) || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('Enter an HTTP or HTTPS manifest URL without embedded credentials.');
   if (!url.pathname.endsWith('/manifest.json')) url.pathname = url.pathname.replace(/\/$/, '') + '/manifest.json';
   url.hash = ''; return url.toString();
 }
@@ -34,7 +35,7 @@ export function validateManifest(value: unknown): Manifest {
   return { ...m, description: typeof m.description === 'string' ? m.description : '', catalogs:m.catalogs ?? [] };
 }
 export function supports(addon: Addon, resource: string, type: string, id: string) {
-  return addon.enabled && addon.manifest.resources.some(r => {
+  return standaloneAddonAvailable(addon.url) && addon.enabled && addon.manifest.resources.some(r => {
     const entry = typeof r === 'string' ? { name: r } : r;
     const types = entry.types ?? addon.manifest.types;
     const prefixes = entry.idPrefixes ?? addon.manifest.idPrefixes;
@@ -76,7 +77,7 @@ export const openFilms: Meta[] = [
 ];
 export const demoAddon: Addon = { url: 'builtin:open-cinema', enabled: true, builtin: true, manifest: { id: 'org.hasimio.open', name: 'Open Cinema', version: '1.0.0', description: 'Two Creative Commons films from the Blender Foundation. Ready to play in your browser.', resources: ['catalog','meta','stream'], types: ['movie'], idPrefixes: ['open:'], catalogs: [{ id: 'open', type: 'movie', name: 'Open Cinema' }] } };
 export function demoStreams(id: string): Stream[] { return [{ name: 'Open Cinema · MP4', title: 'Blender Foundation · CC BY 3.0', url: id === 'open:bbb' ? 'https://media.w3.org/2010/05/bunny/movie.mp4' : 'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov' }]; }
-export function safeHttp(url?: string) { if (!url) return undefined; try { const parsed = new URL(url); return ['https:','http:'].includes(parsed.protocol) ? parsed.href : undefined; } catch { return undefined; } }
+export function safeHttp(url?: string) { if(isTizenStandalone)return standaloneHttpsUrl(url); if (!url) return undefined; try { const parsed = new URL(url); return ['https:','http:'].includes(parsed.protocol) ? parsed.href : undefined; } catch { return undefined; } }
 export function datedVideos(meta: Meta): Video[] {
   const videos = meta.type === 'movie' && validRelease(meta.released)
     ? [{id:meta.id,title:'Movie release',released:meta.released}]

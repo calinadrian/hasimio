@@ -1,0 +1,16 @@
+/* Legacy Tizen-safe, static cinema title card. No shimmer loop, blur, or extra downloads. */
+html[data-tizen-ui-size] .poster-row .tv-poster-frame[data-samsung-art]+.poster-fallback{
+  display:flex;top:0;right:0;bottom:0;left:0;padding:13px 10px 12px;
+  background:#232027;background:linear-gradient(148deg,hsl(var(--tint),24%,25%),#211e26 72%,#151419);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);
+}
+html[data-tizen-ui-size] .poster-row .tv-poster-frame[data-samsung-art]+.poster-fallback::after{
+  width:22px;height:2px;box-shadow:none;border:0;border-radius:0;background:rgba(255,255,255,.22);top:43px;left:10px;right:auto;bottom:auto
+}
+html[data-tizen-ui-size] .poster-row .tv-poster-frame[data-samsung-art]+.poster-fallback .poster-fallback-kind{
+  font-size:9px;line-height:1.2;color:#dbd5d9;letter-spacing:.1em
+}
+html[data-tizen-ui-size] .poster-row .tv-poster-frame[data-samsung-art]+.poster-fallback .poster-fallback-title{
+  font-size:16px;line-height:1.15;color:#f2eff0;-webkit-line-clamp:3;word-wrap:break-word
+}
+html[data-tizen-ui-size] .poster-row .tv-poster-frame[data-art="ready"]+.poster-fallback{display:none}

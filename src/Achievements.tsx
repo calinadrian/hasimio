@@ -6,6 +6,7 @@ import {backdropSources,posterSources} from './poster-artwork';
 import {episodeOrder,progressKey,restoreProgress,savedProgress,setWatched,type ProgressMap,type WatchTarget} from './playback-progress';
 import {formatWatchTime} from './watch-time';
 import {notify,watchSaveError,setToastContainer} from './Toast';
+import {isTizenStandalone} from './webos/platform';
 import {
   achievementsSummary,
   nextAchievement,
@@ -320,6 +321,7 @@ function SeriesChecklistDialog({
   onCatchUp:(title:string,entries:AchievementEntryProgress[],throughIndex:number)=>void;
 }){
   const dialogRef=useRef<HTMLDialogElement>(null);
+  const checklistReturn=useRef<{opener:HTMLElement;scroll:number}|undefined>(undefined);
   const open=Boolean(universe);
   const [bulk,setBulk]=useState(false);
   useEffect(()=>{setBulk(false);},[open,orderMode]);
@@ -328,11 +330,33 @@ function SeriesChecklistDialog({
     const dialog=dialogRef.current;
     if(!dialog)return;
     if(open){
-      if(!dialog.open)dialog.showModal();
+      if(!dialog.open){
+        // Samsung's dialog changes the body scroll lock. Save its opener's
+        // location before opening so Back never restores an offscreen focus.
+        const opener=document.activeElement;
+        if(isTizenStandalone&&opener instanceof HTMLElement)checklistReturn.current={opener,scroll:window.scrollY};
+        dialog.showModal();
+      }
       setToastContainer(dialog);
     }else{
       if(dialog.open)dialog.close();
       setToastContainer(null);
+      const resume=checklistReturn.current;
+      checklistReturn.current=undefined;
+      if(isTizenStandalone&&resume?.opener.isConnected){
+        const frame=requestAnimationFrame(()=>{
+          // Opening a title from the checklist transfers ownership to its
+          // own dialog. Do not steal its focus or modify its scroll lock.
+          const active=document.activeElement;
+          if(document.querySelector('dialog[open]')||!resume.opener.isConnected||
+            (active!==resume.opener&&active!==document.body&&active!==document.documentElement&&active?.isConnected))return;
+          window.scrollTo({top:resume.scroll,behavior:'instant'});
+          resume.opener.focus({preventScroll:true});
+          const rect=resume.opener.getBoundingClientRect();
+          if(rect.top<0||rect.bottom>innerHeight)resume.opener.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+        });
+        return ()=>{cancelAnimationFrame(frame);setToastContainer(null);};
+      }
     }
     return()=>{setToastContainer(null);};
   },[open]);

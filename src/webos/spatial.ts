@@ -44,3 +44,21 @@ export function pickTarget<T>(origin:Box,direction:Direction,candidates:readonly
   }
   return horizontal?(bestOnRow??(crossRows?best:undefined))?.item:best?.item;
 }
+
+/** A long settings form is read row-by-row. Vertical movement must never
+ * prefer a farther aligned field over the immediately preceding/next row. */
+export function pickSettingsRow<T>(origin:Box,direction:'ArrowUp'|'ArrowDown',candidates:readonly Candidate<T>[]):T|undefined{
+  const down=direction==='ArrowDown';
+  const cy=(b:Box)=>b.top+b.height/2;
+  const cx=(b:Box)=>b.left+b.width/2;
+  const eligible=candidates.filter(({box})=>{
+    const advance=(cy(box)-cy(origin))*(down?1:-1);
+    // Unequal-height controls on the same row are horizontal neighbours.
+    return advance>4&&overlap(box.top,box.top+box.height,origin.top,origin.top+origin.height)<Math.min(origin.height,box.height)/3;
+  });
+  if(!eligible.length)return;
+  const closest=eligible.reduce((best,c)=>Math.abs(cy(c.box)-cy(origin))<Math.abs(cy(best.box)-cy(origin))?c:best);
+  const row=eligible.filter(({box})=>overlap(box.top,box.top+box.height,closest.box.top,closest.box.top+closest.box.height)>Math.min(box.height,closest.box.height)/3);
+  const side=(box:Box)=>Math.max(0,-overlap(box.left,box.left+box.width,origin.left,origin.left+origin.width))*10+Math.abs(cx(box)-cx(origin));
+  return row.reduce((best,c)=>side(c.box)<side(best.box)?c:best,closest).item;
+}

@@ -49,3 +49,17 @@ it('only removes keys for the chosen profile and drops its sync identity before 
   expect(profiles()).toEqual([third]);
   expect(()=>removeProfile(third.id)).toThrow(/at least one/);
 });
+
+it('on Samsung, removing the original profile keeps the device-wide account for remaining profiles',async()=>{
+  vi.stubEnv('VITE_TIZEN_STANDALONE','true');vi.resetModules();
+  try{
+    const p=await import('./profile-storage'),d=await import('./debrid');
+    const other=p.createProfile('Test profile',1),otherLibrary='hasimio:profile:'+other.id+':library';
+    data.set('hasimio:library','original fixture library');data.set(otherLibrary,'other fixture library');
+    expect(d.saveDebrid({provider:'torbox',key:'fictional-settings-only'})).toBe(true);
+    p.removeProfile('default');
+    expect(data.has('hasimio:library')).toBe(false);expect(data.get(otherLibrary)).toBe('other fixture library');
+    expect(d.savedDebrid()?.provider).toBe('torbox');
+    expect(d.saveDebrid(undefined)).toBe(true);expect(d.savedDebrid()).toBeUndefined();
+  }finally{vi.unstubAllEnvs();vi.resetModules();}
+});

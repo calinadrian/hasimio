@@ -1,4 +1,5 @@
 import {forgetStreams} from './stream-cache';
+import {deviceDebridStorageKey as storageKey} from './profile-storage';
 import type {Stream} from './media';
 import {isWebOS} from './webos/platform';
 
@@ -15,7 +16,7 @@ export const debridProviders=[
   {id:'offcloud',name:'Offcloud',keyPage:'offcloud.com/#/account'},
 ] as const;
 export type Debrid={provider:string;key:string};
-const storageKey='hasimio:debrid';
+
 
 export function validDebridKey(key:string){return /^[A-Za-z0-9._:@-]{8,200}$/.test(key.trim());}
 export function savedDebrid(storage?:Pick<Storage,'getItem'>):Debrid|undefined{

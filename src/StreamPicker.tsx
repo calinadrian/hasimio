@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,useSyncExternalStore,type CSSProperties,type KeyboardEvent} from 'react';
+import {useEffect,useLayoutEffect,useId,useRef,useState,useSyncExternalStore,type CSSProperties,type KeyboardEvent} from 'react';
 import MediaChoiceMenu from './MediaChoiceMenu';
 import {playbackSourceKey} from './quick-play';
 import {CircleAlert,ArrowUpRight,AudioLines,BadgeCheck,Captions,Check,ChevronDown,ArrowRight,ExternalLink,HardDrive,ListVideo,LoaderCircle,Play,Puzzle,RefreshCw,Signal} from 'lucide-react';
@@ -9,7 +9,7 @@ import {type Quality} from '../shared/stream-info.mjs';
 import {describeStream,availableQualities,defaultQuality,formatSize,sortSources,sourceLanguageMatches} from './stream-options';
 
 import {sourceTrackInfo,subscribeTrackChanges,trackRevision,trackSourceKey} from './playback-tracks';
-import {isWebOS} from './webos/platform';
+import {isWebOS,isTizenStandalone} from './webos/platform';
 import {usePlayerSettings} from './use-player-settings';
 import {preferredQualityFor,type QualityKind} from './preferences';
 const mobileEngine=import.meta.env.VITE_ANDROID==='true';
@@ -71,7 +71,7 @@ function SourceNotice({episodes,loading,error,onRetry,onManage}:{
     :failed?'Source search failed':'No sources available yet';
   const detail=episodes==='loading'?'We’ll check sources when the episode list arrives.'
     :episodes?'Sources are specific to each episode.':pending?'Checking your installed extensions.'
-    :error||'Try another search or check your playback extensions.';
+    :error||(isTizenStandalone?'No compatible stream was found. Check direct sources or experimental peer search on this Samsung.':'Try another search or check your playback extensions.');
   return <div className={`source-notice${pending?' source-loading':''}${failed?' source-failure':''}`} role={failed?'alert':'status'}>
     <span className="notice-glyph"><Icon size={21} className={pending?'spin':''} aria-hidden="true"/></span>
     <div><h4>{title}</h4><p>{detail}</p></div>
@@ -91,6 +91,45 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
   const [checks,setChecks]=useState<Record<string,string>>({});const [checkAttempt,setCheckAttempt]=useState(0);useSyncExternalStore(subscribeTrackChanges,trackRevision);
   const [chosen,setChosen]=useState<Quality>();const [sort,setSort]=useState('seeders');
   const sheet=useRef<HTMLDivElement>(null);
+  const pickerRoot=useRef<HTMLElement>(null);
+  const refreshing=useRef<{anchor:HTMLElement;initial:Stream[];loadingSeen:boolean;id:string;dispose:()=>void}|undefined>(undefined);
+  const clearRefreshFocus=()=>{refreshing.current?.dispose();refreshing.current=undefined;};
+  function requestRefresh(){
+    if(isTizenStandalone&&expanded){
+      // Search deliberately clears its old results. Use the stable Back button
+      // while the results toolbar disappears rather than leaving focus on BODY.
+      clearRefreshFocus();
+      const anchor=pickerRoot.current?.closest('dialog[open]')?.querySelector<HTMLElement>('.source-title-back');
+      if(anchor){
+        anchor.focus({preventScroll:true});
+        const cancel=()=>clearRefreshFocus();
+        const dispose=()=>{document.removeEventListener('keydown',cancel,true);document.removeEventListener('pointerdown',cancel,true);};
+        refreshing.current={anchor,initial:streams,loadingSeen:false,id:videoId,dispose};
+        document.addEventListener('keydown',cancel,true);
+        document.addEventListener('pointerdown',cancel,true);
+      }
+    }
+    onRetry();
+  }
+  useLayoutEffect(()=>{
+    const intent=refreshing.current;if(!intent)return;
+    if(!expanded||videoId!==intent.id||!intent.anchor.isConnected||!intent.anchor.closest('dialog[open]')){clearRefreshFocus();return;}
+    if(loading){intent.loadingSeen=true;return;}
+    if(!intent.loadingSeen&&streams===intent.initial)return;
+    const target=pickerRoot.current?.querySelector<HTMLButtonElement>('.source-refresh:not(:disabled)');
+    const focused=document.activeElement;
+    clearRefreshFocus();
+    if(!target||focused!==intent.anchor&&focused!==document.body&&focused?.isConnected)return;
+    target.focus({preventScroll:true});
+    const modal=target.closest('dialog'),bar=modal?.querySelector('.dialog-bar');
+    if(modal){
+      const bounds=modal.getBoundingClientRect(),button=target.getBoundingClientRect();
+      const top=Math.max(bounds.top,bar?.getBoundingClientRect().bottom??bounds.top)+8;
+      if(button.top<top)modal.scrollTop+=button.top-top;
+      else if(button.bottom>bounds.bottom-8)modal.scrollTop+=button.bottom-bounds.bottom+8;
+    }
+  },[expanded,videoId,loading,streams]);
+  useEffect(()=>()=>clearRefreshFocus(),[]);
   function showFirstResult(){
     const list=sheet.current,dialog=list?.closest('dialog');
     if(!list||!dialog)return;
@@ -125,12 +164,35 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
   const [visible,setVisible]=useState(SOURCE_PAGE);const [requested,setRequested]=useState<Set<string>>(()=>new Set());const [engineDown,setEngineDown]=useState(false);
   useEffect(()=>{setVisible(SOURCE_PAGE);setReleaseDetails(new Set());},[quality,sort,videoId,expanded]);
   const shown=sources.slice(0,visible);
+  const paginationFocus=useRef<{offset:number;origin:Element|null}|undefined>(undefined);
+  const showMoreSources=()=>{
+    if(isTizenStandalone&&expanded)paginationFocus.current={offset:shown.length,origin:document.activeElement};
+    setVisible(count=>count+SOURCE_PAGE);
+  };
+  useLayoutEffect(()=>{
+    const intent=paginationFocus.current;if(!intent)return;
+    paginationFocus.current=undefined;
+    if(!expanded||shown.length<=intent.offset)return;
+    const active=document.activeElement;
+    if(active!==intent.origin&&active!==document.body&&active?.isConnected)return;
+    const fresh=sheet.current?.querySelectorAll<HTMLElement>('.source-sheet-row')[intent.offset];
+    const target=fresh?.querySelector<HTMLElement>('.source-sheet-play:not(:disabled),.source-release-toggle:not(:disabled)');
+    if(!target)return;
+    target.focus({preventScroll:true});
+    const modal=target.closest('dialog'),bar=modal?.querySelector('.dialog-bar');
+    if(modal){
+      const bounds=modal.getBoundingClientRect(),button=target.getBoundingClientRect();
+      const top=Math.max(bounds.top,bar?.getBoundingClientRect().bottom??bounds.top)+8;
+      if(button.top<top)modal.scrollTop+=button.top-top;
+      else if(button.bottom>bounds.bottom-8)modal.scrollTop+=button.bottom-bounds.bottom+8;
+    }
+  },[expanded,shown.length]);
   const autoChecked=new Set(shown.filter(o=>o.stream.infoHash&&o.seeders!==0).slice(0,AUTO_CHECKS).map(o=>trackSourceKey(o.stream,videoId)));
   const queued=(stream:Stream)=>{const hash=trackSourceKey(stream,videoId);return !!hash&&(autoChecked.has(hash)||requested.has(hash));};
   const sourceHashes=JSON.stringify(shown.filter(o=>queued(o.stream)).map(o=>trackSourceKey(o.stream,videoId)));
   useEffect(()=>{let live=true;const controller=new AbortController();
     // Checks connect to peers, so they wait until the source list is actually on screen.
-    if(!open||automatic)return;
+    if(isTizenStandalone||!open||automatic)return;
     const pending=[...new Map(shown.filter(o=>o.stream.infoHash&&queued(o.stream)).map(o=>[trackSourceKey(o.stream,videoId),o])).values()];
     async function checkSources(){while(live){const option=pending.shift();if(!option)return;const stream=option.stream,hash=trackSourceKey(stream,videoId);if(!live)return;if(!hash||sourceTrackInfo(stream,videoId).verified)continue;
       setChecks(previous=>({...previous,[hash]:CHECKING}));
@@ -172,16 +234,18 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
       })}
     </div>
     {engine.state!=='ready'&&<EnginePanel engine={engine}/>}
-    {error&&engine.state==='ready'&&<QualityWarning error={error} loading={loading} onRetry={onRetry}/>}
+    {error&&engine.state==='ready'&&<QualityWarning error={error} loading={loading} onRetry={requestRefresh}/>}
   </section>;
-  if(!open&&!error&&engine.state==='ready')return null;
-  return <section className="stream-picker source-redesign" data-source-palette={preferences.sourcePalette} aria-label="Playback sources">
-    {engine.state!=='ready'&&<EnginePanel engine={engine}/>}
+  if(!open&&!error&&(engine.state==='ready'||engine.state==='direct'))return null;
+  return <section ref={pickerRoot} className="stream-picker source-redesign" data-source-palette={preferences.sourcePalette} aria-label="Playback sources">
+    {engine.state!=='ready'&&(isTizenStandalone&&open&&engine.state==='direct'
+      ?<p className="tv-source-engine-note">Direct links play here. Experimental peer streams use Hasimio Player.</p>
+      :<EnginePanel engine={engine}/>)}
     {episodes||!options.length?
-      (episodes||engine.state==='ready'||loading)&&<SourceNotice episodes={episodes} loading={loading} error={error} onRetry={onRetry} onManage={onManage}/>
+      (episodes||engine.state==='ready'||engine.state==='direct'||loading)&&<SourceNotice episodes={episodes} loading={loading} error={error} onRetry={requestRefresh} onManage={onManage}/>
     :<>
     {open&&loading&&options.length>0&&<p className="loading" role="status"><LoaderCircle size={16} className="spin"/> Checking remaining extensions. You can play now.</p>}
-    {error&&options.length>0&&engine.state==='ready'&&<QualityWarning error={error} loading={loading} onRetry={onRetry}/>}
+    {error&&options.length>0&&engine.state==='ready'&&<QualityWarning error={error} loading={loading} onRetry={requestRefresh}/>}
     {open&&<div className="source-sheet" ref={sheet}>
       <div className="source-sheet-toolbar" role="group" aria-label="Choose quality and sort sources"><div className="source-quality-field" style={{'--quality-count':qualities.length} as CSSProperties}><div className="source-quality-group" role="group" aria-label="Quality" onKeyDown={moveQualityFocus}>{qualities.map(q=>{
         const count=tiers.get(q)!.count;
@@ -193,7 +257,7 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
         </button>;
       })}</div></div>
         <div className="source-sort-field"><MediaChoiceMenu label="Sort sources" value={sort} options={[{value:'seeders',label:'Most seeders'},{value:'size',label:'Smallest file'}]} onChange={value=>{showFirstResult();setSort(value);}}/></div>
-        <button type="button" className="source-refresh" aria-label="Refresh stream sources" title="Refresh sources" onClick={onRetry} disabled={loading}><RefreshCw size={17} className={loading?'spin':''} aria-hidden="true"/></button>
+        <button type="button" className="source-refresh" aria-label="Refresh stream sources" title="Refresh sources" onClick={requestRefresh} disabled={loading}><RefreshCw size={17} className={loading?'spin':''} aria-hidden="true"/></button>
       </div>
       <div className="source-sheet-summary" role="status">
         <strong>{sourceCount(sources.length)} <span>·</span> {qualityLabel(quality)}</strong>
@@ -218,7 +282,7 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
               <button type="button" className="source-release-toggle" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={()=>setReleaseDetails(previous=>{const next=new Set(previous);if(next.has(identity))next.delete(identity);else next.add(identity);return next;})}>Release details <ChevronDown size={13} aria-hidden="true"/></button>
             </div>
             <div className="source-row-facts"><strong><HardDrive size={15} aria-hidden="true"/>{formatSize(option.sizeBytes)}</strong>{option.seeders!=null?<span className={option.seeders>0?'source-seeders':'source-seeders source-neutral'}><Signal size={15} aria-hidden="true"/>{option.seeders.toLocaleString()} {option.seeders===1?'seeder':'seeders'}</span>:direct&&!stream.infoHash?<small>Direct video</small>:!stream.infoHash?<small>{external?'External source':'Missing link'}</small>:<small>Seeders not reported</small>}</div>
-            <div className="source-row-tracks" title={info.detail}>{info.verified?<><TrackLine label="Audio" names={info.audioNames} count={info.audioCount}/><TrackLine label="Subtitles" names={info.subtitleNames} count={info.subtitleCount}/><small className="source-verified" title={verificationSummary}><BadgeCheck size={15} aria-hidden="true"/><span>{verificationSummary}</span></small></>:stream.infoHash&&!check&&(!queued(stream)||engineDown)?<><span className="source-track-status">Tracks not checked</span><button type="button" className="source-track-retry" onClick={()=>{checkSource(stream);setCheckAttempt(n=>n+1);}}>Check tracks</button></>:stream.infoHash?<><span className="source-track-status" role="status" title={check||'Queued for track check.'}>{!check||check===CHECKING?<><LoaderCircle size={13} aria-hidden="true" className="spin"/> {check||'Queued for track check.'}</>:check}</span>{check&&check!==CHECKING&&<button type="button" className="source-track-retry" onClick={()=>setCheckAttempt(n=>n+1)}>Retry track check</button>}</>:<span className="source-track-status">{matches.subtitles?'Preferred subtitles included':direct?'Check tracks in the player':external?'Opens in your browser':'Tracks unavailable'}</span>}</div>
+            <div className="source-row-tracks" title={info.detail}>{isTizenStandalone&&stream.infoHash?<span className="source-track-status">Peer stream · TV player</span>:info.verified?<><TrackLine label="Audio" names={info.audioNames} count={info.audioCount}/><TrackLine label="Subtitles" names={info.subtitleNames} count={info.subtitleCount}/><small className="source-verified" title={verificationSummary}><BadgeCheck size={15} aria-hidden="true"/><span>{verificationSummary}</span></small></>:stream.infoHash&&!check&&(!queued(stream)||engineDown)?<><span className="source-track-status">Tracks not checked</span><button type="button" className="source-track-retry" onClick={()=>{checkSource(stream);setCheckAttempt(n=>n+1);}}>Check tracks</button></>:stream.infoHash?<><span className="source-track-status" role="status" title={check||'Queued for track check.'}>{!check||check===CHECKING?<><LoaderCircle size={13} aria-hidden="true" className="spin"/> {check||'Queued for track check.'}</>:check}</span>{check&&check!==CHECKING&&<button type="button" className="source-track-retry" onClick={()=>setCheckAttempt(n=>n+1)}>Retry track check</button>}</>:<span className="source-track-status">{matches.subtitles?'Preferred subtitles included':direct?'Check tracks in the player':external?'Opens in your browser':'Tracks unavailable'}</span>}</div>
             {direct||stream.infoHash?<button className="source-sheet-play" aria-label={`Play ${option.provider} ${quality} source ${index+1}`} onClick={()=>onPlay(stream)}><Play size={14} fill="currentColor" aria-hidden="true"/> Play</button>:external?<a className="source-sheet-play" href={external} target="_blank" rel="noreferrer">Open <ExternalLink size={14}/></a>:<span className="source-unavailable">Unavailable</span>}
           </div>
           <div className="source-release-panel" id={detailsId} hidden={!detailsOpen}>
@@ -237,9 +301,10 @@ export default function StreamPicker({streams,loading,error,automatic,onPlay,onR
           </div>
         </article>;
       })}</div>
-      {sources.length>shown.length&&<div className="source-sheet-footer"><span>Showing {shown.length} of {sources.length} sources</span><button type="button" className="source-sheet-more" onClick={()=>setVisible(count=>count+SOURCE_PAGE)}>Show {Math.min(SOURCE_PAGE,sources.length-shown.length)} more</button></div>}
+      {sources.length>shown.length&&<div className="source-sheet-footer"><span>Showing {shown.length} of {sources.length} sources</span><button type="button" className="source-sheet-more" onClick={showMoreSources}>Show {Math.min(SOURCE_PAGE,sources.length-shown.length)} more</button></div>}
     </div>}
     {open&&sources.some(o=>o.stream.infoHash||o.codec==='HEVC'||o.codec==='AV1')&&<p className="source-note">{sources.some(o=>o.stream.infoHash)?((isWebOS||mobileEngine)?'More seeders can help playback start faster. Video buffers in the TV’s bounded memory cache. ':'More seeders can help playback start faster. Torrent sources buffer locally. Public-source track checks connect to peers and read file headers. '):''}{sources.some(o=>o.codec==='HEVC'||o.codec==='AV1')?'HEVC and AV1 require a compatible browser and device.':''}</p>}
     </>}
   </section>;
 }
+

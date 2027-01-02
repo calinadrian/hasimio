@@ -1,8 +1,10 @@
 /// <reference types="vite/client" />
 import { engineCompatible } from '../shared/engine-api.mjs';
+import {isTizenStandalone,standaloneEngineOrigin} from './webos/platform';
 // Where the torrent streaming API lives. Unset: the same origin, as with npm run dev / preview.
 // Hosted builds set VITE_ENGINE_URL=http://127.0.0.1:11475 so each visitor's own Hasimio Engine does the work.
 export function engineBase(configured: string | undefined = import.meta.env.VITE_ENGINE_URL) {
+  if(isTizenStandalone)return standaloneEngineOrigin;
   if (configured) return new URL(configured).origin;
   return typeof location === 'undefined' ? 'http://127.0.0.1' : location.origin;
 }
@@ -14,8 +16,9 @@ export function engineDownloadUrl(configured: string | undefined = import.meta.e
   try { const url = new URL(configured, typeof location === 'undefined' ? undefined : location.href); return ['https:', 'http:'].includes(url.protocol) ? url.href : undefined; } catch { return undefined; }
 }
 
-export type EngineState = { state: 'checking' } | { state: 'missing' } | { state: 'ready' | 'outdated'; version: string };
+export type EngineState = { state: 'checking' } | { state: 'missing' | 'direct' } | { state: 'ready' | 'outdated'; version: string };
 export async function checkEngine(fetcher: typeof fetch = fetch): Promise<EngineState> {
+  if(isTizenStandalone)return {state:'direct'};
   try {
     const response = await fetcher(engineUrl('/api/streaming/health'), { cache: 'no-store', signal: AbortSignal.timeout(4000) });
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return { state: 'missing' };

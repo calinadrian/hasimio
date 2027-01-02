@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {Maximize,Minimize} from 'lucide-react';
 import {playerSettings,savePlayerSettings} from './preferences';
-import {isWebOS,tvVideoBufferBytes} from './webos/platform';
+import {isWebOS,isTizenStandalone,tvVideoBufferBytes} from './webos/platform';
+import {tvHlsBufferLimits} from './webos/tv-buffer';
 
 import {androidHlsLimits,isAndroid,isAndroidArm32,isAndroidTV} from './android/platform';
 
@@ -90,7 +91,7 @@ export default function LiveVideo({url,onLoading,onError}:{url:string;onLoading:
     else void import('hls.js').then(({default:Hls})=>{
       if(!active)return;
       if(!Hls.isSupported()){playNative();return;}
-      const limits=isWebOS?{maxBufferLength:15,maxMaxBufferLength:20,maxBufferSize:tvVideoBufferBytes,backBufferLength:0,enableWorker:false}
+      const limits=isTizenStandalone?tvHlsBufferLimits():isWebOS?{maxBufferLength:15,maxMaxBufferLength:20,maxBufferSize:tvVideoBufferBytes,backBufferLength:0,enableWorker:false}
         :isAndroidTV||isAndroidArm32?{...androidHlsLimits,startLevel:0}:{maxBufferLength:30,backBufferLength:30};
       hls=new Hls({liveSyncDurationCount:3,liveMaxLatencyDurationCount:8,...limits});
       hls.on(Hls.Events.MANIFEST_PARSED,play);

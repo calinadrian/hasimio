@@ -7,7 +7,7 @@ import {backdropSources,posterSources} from './poster-artwork';
 import {posterTitles} from './poster-registry';
 import {type CardProgress,isFinishedProgress} from './playback-progress';
 import {playbackTime} from './player-utils';
-import {isWebOS} from './webos/platform';
+import {isWebOS,isTizenStandalone} from './webos/platform';
 import './poster.css';
 import './poster-caption.css';
 
@@ -249,10 +249,11 @@ export default function Poster({meta,onClick,saved,hideSavedMark=false,progress,
   const episode=watching?shortEpisode(progress.episode):undefined;
   const progressLine=watching?<span className="poster-meta is-progress" title={status}>{episode&&<><b>{episode}</b><i aria-hidden="true"/></>}{timeLeft(progress.duration-progress.position)}</span>:undefined;
   const card=<button ref={element=>{if(element)posterTitles.set(element,meta);}} className={'poster-card'+(overlay?' overlay-caption':'')+(watching?' is-watching':'')+(rank?' ranked':'')+(peek?' has-peek':'')} aria-label={accessibleLabel} onClick={onClick}>
-    {rank!==undefined&&<span className="rank-number" aria-hidden="true">{rank}</span>}
+    {rank!==undefined&&!isTizenStandalone&&<span className="rank-number" aria-hidden="true">{rank}</span>}
     <div className="poster-image">
       <PosterImage meta={meta}/>
       <TitleCard meta={meta}/>
+      {rank!==undefined&&isTizenStandalone&&<span aria-hidden="true" className="samsung-rank-badge">{rank}</span>}
       {saved&&!hideSavedMark&&pinnedStatus!=='watch-later'&&<span className="saved-mark" title="In Watch later" aria-hidden="true"><Bookmark size={14} strokeWidth={2} fill="currentColor"/></span>}
       <span className="poster-open" aria-hidden="true"><Play size={28} fill="currentColor" aria-hidden="true"/></span>
       {(peek||overlay)&&<Peek meta={meta} caption={overlay} progressLine={progressLine} showFacts={peek}/>}

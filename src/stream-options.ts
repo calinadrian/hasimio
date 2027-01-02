@@ -54,7 +54,9 @@ ${stream.filename??''}`);
   if(release.multi)return 0.5;
   return release.languages.length?-1:0;
 }
+import {isTizenStandalone,standaloneHttpsUrl} from './webos/platform';
 export function usableSource(stream:Stream){
+  if(isTizenStandalone)return stream.debrid!=='uncached'&&!!standaloneHttpsUrl(stream.url);
   // A debrid file the service does not hold yet would first have to download there.
   if(stream.debrid==='uncached')return false;
   return stream.infoHash?(describeStream(stream).seeders??1)>0:!!safeHttp(stream.url);

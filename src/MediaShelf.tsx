@@ -2,19 +2,24 @@ import {Children,useEffect,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,LoaderCircle,RefreshCw} from 'lucide-react';
 import './media-shelf.css';
 import ProgressiveList from './ProgressiveList';
-import {isWebOS} from './webos/platform';
+import {isTizenStandalone,isWebOS} from './webos/platform';
+import {isSamsungRemoteFocus} from './webos/remote-focus';
 import {isAndroidArm32,isAndroidTV} from './android/platform';
 
 const pagedCatalog=isWebOS||isAndroidArm32;
 const detailOpen=()=>document.documentElement.classList.contains('hasimio-detail-open')||!!document.querySelector('dialog.detail-dialog[open]');
 
-export default function MediaShelf({initialCount,onExpand,title,source,children,wrap=false,hasMore=false,onMore,onBrowse,onBack,backLabel='Back to Discover',expanded=false,variant,availabilityMode=false,initialScan=false,emptyMessage}:{initialCount?:number;onExpand?:(count:number)=>void;title:string;source?:string;children:ReactNode;wrap?:boolean;hasMore?:boolean;onMore?:(signal?:AbortSignal)=>Promise<boolean>;onBrowse?:()=>void;onBack?:()=>void;backLabel?:string;expanded?:boolean;variant?:'wide'|'ranked';availabilityMode?:boolean;initialScan?:boolean;emptyMessage?:string}){
+export default function MediaShelf({initialCount,onExpand,title,shelfKey,source,children,wrap=false,hasMore=false,onMore,onBrowse,onBack,backLabel='Back to Discover',expanded=false,variant,availabilityMode=false,initialScan=false,emptyMessage}:{initialCount?:number;onExpand?:(count:number)=>void;title:string;shelfKey?:string;source?:string;children:ReactNode;wrap?:boolean;hasMore?:boolean;onMore?:(signal?:AbortSignal)=>Promise<boolean>;onBrowse?:()=>void;onBack?:()=>void;backLabel?:string;expanded?:boolean;variant?:'wide'|'ranked';availabilityMode?:boolean;initialScan?:boolean;emptyMessage?:string}){
   const section=useRef<HTMLElement>(null),row=useRef<HTMLDivElement>(null),busy=useRef(false),loader=useRef(onMore);
   const scrollTarget=useRef<{left:number;until:number}|null>(null);
   const scheduleMeasure=useRef<()=>void>(()=>{});
   loader.current=onMore;
   const childCount=Children.count(children);
   const [shownCount,setShownCount]=useState(40);
+  const [mounted,setMounted]=useState(12);
+  const limited=isTizenStandalone&&!wrap&&!expanded&&mounted<childCount;
+  const nextIndex=useRef(0);
+  const extend=()=>{if(limited)setMounted(n=>Math.min(childCount,n+12));};
   const [loading,setLoading]=useState(false),[failed,setFailed]=useState(false),[edges,setEdges]=useState({left:false,right:false});
   const visibleRef=useRef(false),activeCheck=useRef<AbortController|undefined>(undefined),autoRuns=useRef(0);
   const [visible,setVisible]=useState(false);
@@ -92,7 +97,7 @@ export default function MediaShelf({initialCount,onExpand,title,source,children,
       element.removeEventListener('pointerdown',clearTarget);
     };
   },[wrap]);
-  useEffect(()=>{if(!wrap)scheduleMeasure.current();},[childCount,wrap]);
+  useEffect(()=>{if(!wrap)scheduleMeasure.current();},[childCount,wrap,mounted]);
   useEffect(()=>{
     const element=row.current,last=element?.lastElementChild;
     if(availabilityMode||pagedCatalog||!element||!last||!hasMore||failed||loading||(wrap&&childCount>shownCount&&!isAndroidTV))return;
@@ -140,16 +145,23 @@ export default function MediaShelf({initialCount,onExpand,title,source,children,
   useEffect(()=>{
     const element=row.current;if(!isWebOS||!element)return;
     const edge=(event:Event)=>{
-      if((event as CustomEvent<string>).detail!=='ArrowRight'||!more.current.hasMore||more.current.loading)return;
+      if((event as CustomEvent<string>).detail!=='ArrowRight'||more.current.loading)return;
+      if(limited){nextIndex.current=mounted;focusFirst.current=true;extend();return;}
+      if(!more.current.hasMore)return;
+      nextIndex.current=isTizenStandalone?childCount:0;
+      if(isTizenStandalone)setMounted(n=>Math.max(n,childCount+12));
       focusFirst.current=!availabilityMode;void load();
     };
     element.addEventListener('hasimio:edge',edge);return()=>element.removeEventListener('hasimio:edge',edge);
-  },[availabilityMode]);
+  },[availabilityMode,limited,mounted,childCount]);
   // The new page has rendered: continue from its first poster.
   useEffect(()=>{
     const element=row.current;if(!focusFirst.current||!element||loading)return;
-    focusFirst.current=false;element.scrollLeft=0;element.querySelector<HTMLElement>('.poster-card')?.focus();
-  },[childCount,loading]);
+    focusFirst.current=false;
+    const cards=element.querySelectorAll<HTMLElement>('.poster-card');
+    if(!nextIndex.current)element.scrollLeft=0;
+    cards[Math.min(nextIndex.current,cards.length-1)]?.focus();
+  },[childCount,loading,mounted]);
   const scroll=(direction:number)=>{
     const element=row.current;if(!element)return;
     const maxScroll=Math.max(0,element.scrollWidth-element.clientWidth);
@@ -185,13 +197,15 @@ export default function MediaShelf({initialCount,onExpand,title,source,children,
     scrollTarget.current=instant?null:{left:next,until:Date.now()+900};
     element.scrollTo({left:next,behavior:instant?'instant':'smooth'});
   };
-  return <section ref={section} className={'media-section media-shelf'+(wrap?' shelf-grid':'')+(availabilityMode?' availability-shelf':'')} aria-label={title}>
+  return <section ref={section} className={'media-section media-shelf'+(wrap?' shelf-grid':'')+(availabilityMode?' availability-shelf':'')} aria-label={title} data-shelf-key={shelfKey}>
     {onBack&&<button className="shelf-back" onClick={onBack}><ChevronLeft size={17}/>{backLabel}</button>}
     <div className="row-heading"><>{expanded?<h1>{title}</h1>:<h3>{onBrowse?<button className="shelf-heading-button" onClick={onBrowse} aria-label={`Browse all ${title}`}>{title}<ChevronRight size={18}/></button>:title}</h3>}</>{source&&<span>{source}</span>}<span className="shelf-status" role="status">{loading&&<><LoaderCircle className="spin" size={15}/>{availabilityMode?'Checking sources.':'Loading titles.'}</>}</span>{failed&&<button className="shelf-retry" onClick={()=>void load()}><RefreshCw size={14}/>Retry loading titles</button>}{((!wrap&&(edges.left||edges.right))||(availabilityMode&&hasMore))&&<div className="shelf-controls"><button className="shelf-arrow" disabled={!edges.left} aria-label={`Scroll ${title} left`} onClick={()=>scroll(-1)}><ChevronLeft size={20}/></button><button className="shelf-arrow" disabled={!edges.right&&(!availabilityMode||!hasMore||loading)} aria-label={`Scroll ${title} right`} onClick={()=>scroll(1)}><ChevronRight size={20}/></button></div>}</div>
     <div className="shelf-stage" style={availabilityMode&&!childCount?{display:'none'}:undefined}>
       
       <div className={`poster-row${wrap?' wrap':''}${variant&&!wrap?' '+variant+'-row':''}`} ref={row} aria-label={`${title} titles`} onScroll={event=>{
-        const element=event.currentTarget;if(!wrap&&element.scrollLeft>0&&element.scrollWidth-element.clientWidth-element.scrollLeft<220)nearEnd();
+        const element=event.currentTarget;
+        if(limited&&element.scrollWidth-element.clientWidth-element.scrollLeft<600)extend();
+        if(!wrap&&element.scrollLeft>0&&element.scrollWidth-element.clientWidth-element.scrollLeft<220)nearEnd();
       }} onKeyDown={event=>{
         if(wrap||!['ArrowLeft','ArrowRight'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
         const cards=Array.from(row.current?.querySelectorAll<HTMLButtonElement>('.poster-card')??[]);
@@ -200,13 +214,19 @@ export default function MediaShelf({initialCount,onExpand,title,source,children,
         if(next)next.focus({preventScroll:true});
         else if(event.key==='ArrowRight'&&availabilityMode&&hasMore)void load();
       }} onFocusCapture={event=>{
-        if(!wrap)(event.target as HTMLElement).scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+        if(limited){
+          const cards=event.currentTarget.querySelectorAll('.poster-card');
+          if(Array.from(cards).indexOf(event.target as Element)>=mounted-4)extend();
+        }
+        if(!wrap&&!(isTizenStandalone&&isSamsungRemoteFocus()))(event.target as HTMLElement).scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
       }}>{wrap&&!pagedCatalog&&!isAndroidTV
         ?<ProgressiveList items={Children.toArray(children)} step={40} initial={initialCount} label="Show more titles" onExpand={count=>{setShownCount(count);onExpand?.(count)}}>{item=>item}</ProgressiveList>
-        :children}</div>
+        :isTizenStandalone&&!wrap&&!expanded?Children.toArray(children).slice(0,mounted):children}</div>
 
     </div>
     {availabilityMode&&!childCount&&emptyMessage&&<p className="romanian-availability-note" role="status">{loading?'Checking sources...':emptyMessage}</p>}
     {!availabilityMode&&pagedCatalog&&!isWebOS&&hasMore&&<button className="button secondary" disabled={loading} onClick={()=>void load()}>Next page</button>}
   </section>;
 }
+
+

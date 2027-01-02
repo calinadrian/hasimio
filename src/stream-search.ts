@@ -1,5 +1,6 @@
 import {getJson,resourceUrl,safeHttp,type Addon,type Stream} from './media';
 import {debridHeaders} from './debrid';
+import {peerMode,isTizenStandalone,standaloneHttpsUrl} from './webos/platform';
 
 export const SOURCE_TIMEOUT_MS=20000;
 export type StreamSearchState={streams:Stream[];pending:number;failed:string[]};
@@ -22,6 +23,9 @@ function readStream(value:unknown):Stream|undefined{
     if(typeof row[key]==='string'&&safeHttp(row[key]))stream[key]=row[key];
   }
   if(typeof row.ytId==='string'&&/^[\w-]+$/.test(row.ytId))stream.ytId=row.ytId;
+  if(isTizenStandalone){if(standaloneHttpsUrl(stream.url)){delete stream.infoHash;delete stream.fileIdx;}
+    else if(peerMode() && stream.infoHash && (stream.fileIdx??0)<=255){delete stream.url;}
+    else return;delete stream.externalUrl;delete stream.ytId;}
   if(!stream.infoHash&&!stream.url&&!stream.externalUrl&&!stream.ytId)return;
 
   for(const key of ['name','title','provider','quality','codec','filename'] as const){
@@ -73,9 +77,10 @@ export async function searchStreams(sources:Addon[],type:string,id:string,signal
       const payload=await getJson<{streams:unknown}>(resourceUrl(source.url,'stream',type,id),signal,SOURCE_TIMEOUT_MS,debridHeaders(source.url));
       if(!Array.isArray(payload?.streams))throw new Error('Invalid stream response.');
       const valid=payload.streams.map(readStream).filter(stream=>stream!==undefined);
-      if(payload.streams.length&&!valid.length)throw new Error('No valid stream entries.');
+      if(!isTizenStandalone&&payload.streams.length&&!valid.length)throw new Error('No valid stream entries.');
       results[index]=valid;
     }catch{failed.push(source.manifest.name);}
     finally{pending--;publish();}
   }));
 }
+

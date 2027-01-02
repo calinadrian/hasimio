@@ -49,7 +49,14 @@ export default function PagedCollection<T>({items,label,viewKey,className,size='
     return ()=>observer.disconnect();
   },[]);
   const {width,height}=dimensions;
-  const layout=list?{columns:width>730?2:1,rows:Math.max(1,Math.floor(height/82)),gap:0,artHeight:82}:collectionLayout(width||750,height||400,size,wide,captions);
+  // Samsung scales the CSS caption area and grid spacing in rem, while
+  // ResizeObserver measures physical pixels. Normalize only the TV Progress
+  // grid to the design coordinate system and convert measured lengths back.
+  const storedScale=typeof document!=='undefined'&&className.startsWith('progress-')?Number(document.documentElement.dataset.tizenUiSize)/100:1;
+  const scale=storedScale>=1&&storedScale<=1.5?storedScale:1;
+  const w=width/scale,h=height/scale;
+  const logical=list?{columns:w>730?2:1,rows:Math.max(1,Math.floor(h/82)),gap:0,artHeight:82}:collectionLayout(w||750,h||400,size,wide,captions);
+  const layout={...logical,gap:logical.gap*scale,artHeight:logical.artHeight*scale};
   const count=layout.columns*layout.rows;
   const pages=Math.ceil(items.length/count);
   const page=Math.max(0,Math.min(pages-1,Math.floor(offset/count)));
